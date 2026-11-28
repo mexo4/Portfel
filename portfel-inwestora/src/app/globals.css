@@ -4561,8 +4561,37 @@ textarea {
   text-decoration: underline;
 }
 
+/* The review queue: the notice on the left, its reasons one per line across the rest of the width. */
+.espi-missing-list.admin-review-list > li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+.espi-missing-list.admin-review-list ul li {
+  display: list-item;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+}
+
+.espi-missing-list.admin-review-list ul {
+  margin: 0;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+/* A long list scrolls inside its own box instead of lengthening the whole panel. */
+.admin-scroll-list {
+  max-height: min(560px, 70vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
 @media (max-width: 640px) {
-  .espi-missing-list li {
+  .espi-missing-list li,
+  .espi-missing-list.admin-review-list > li {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }

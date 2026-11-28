@@ -108,9 +108,11 @@ export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: Gp
           {changesApplied.length > 0 ? (
             <details className="mt-4">
               <summary className="field-note">Zastosowane zmiany ({changesApplied.length})</summary>
-              <ul className="espi-missing-list mt-2">
-                {changesApplied.map((change) => <ReportChangeRow key={change.sourceUrl} change={change} />)}
-              </ul>
+              <div className="admin-scroll-list mt-2" tabIndex={0} role="region" aria-label="Zastosowane zmiany">
+                <ul className="espi-missing-list">
+                  {changesApplied.map((change) => <ReportChangeRow key={change.sourceUrl} change={change} />)}
+                </ul>
+              </div>
             </details>
           ) : null}
         </div>
@@ -152,17 +154,19 @@ export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: Gp
       {reportRows.length > 0 ? (
         <div className="mt-6">
           <h3 className="admin-subtitle">Raporty opublikowane poza dniem z kalendarza</h3>
-          <ul className="espi-missing-list">
-            {reportRows.map((row) => (
-              <li key={row.sourceUrl}>
-                <div>
-                  <a href={row.sourceUrl} target="_blank" rel="noreferrer noopener">{row.issuer}</a>
-                  <span className="field-note">raport {REPORT_TYPE_LABELS[row.reportType] ?? row.reportType} opublikowany {row.publishedOn}</span>
-                </div>
-                <span className="field-note">{row.label}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="admin-scroll-list" tabIndex={0} role="region" aria-label="Raporty poza dniem z kalendarza">
+            <ul className="espi-missing-list">
+              {reportRows.map((row) => (
+                <li key={row.sourceUrl}>
+                  <div>
+                    <a href={row.sourceUrl} target="_blank" rel="noreferrer noopener">{row.issuer}</a>
+                    <span className="field-note">raport {REPORT_TYPE_LABELS[row.reportType] ?? row.reportType} opublikowany {row.publishedOn}</span>
+                  </div>
+                  <span className="field-note">{row.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       ) : null}
     </section>

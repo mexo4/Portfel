@@ -6,7 +6,9 @@
 
 const POLISH_MONTHS = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
 const ENGLISH_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const MONTH_NUMBERS = new Map([...POLISH_MONTHS, ...ENGLISH_MONTHS].map((name, index) => [name, (index % 12) + 1]));
+/** "21 wrzesień 2026" (Bumech Defense Partners): some issuers write the month in the nominative. */
+const POLISH_MONTHS_NOMINATIVE = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+const MONTH_NUMBERS = new Map([...POLISH_MONTHS, ...ENGLISH_MONTHS, ...POLISH_MONTHS_NOMINATIVE].map((name, index) => [name, (index % 12) + 1]));
 
 const flatten = (text: string) => text.toLocaleLowerCase("pl-PL").replace(/\s+/g, " ");
 
@@ -19,6 +21,7 @@ export const noticeStatesDate = (text: string, isoDate: string) => {
   return [
     isoDate, `${dd}.${mm}.${year}`, `${day}.${mm}.${year}`, `${dd}-${mm}-${year}`, `${dd}/${mm}/${year}`,
     `${day} ${POLISH_MONTHS[month - 1]} ${year}`, `${dd} ${POLISH_MONTHS[month - 1]} ${year}`,
+    `${day} ${POLISH_MONTHS_NOMINATIVE[month - 1]} ${year}`, `${dd} ${POLISH_MONTHS_NOMINATIVE[month - 1]} ${year}`,
     `${day} ${ENGLISH_MONTHS[month - 1]} ${year}`, `${ENGLISH_MONTHS[month - 1]} ${day}, ${year}`,
   ].some((form) => {
     // "5.01.2027" must not be found inside "15.01.2027".
@@ -29,7 +32,7 @@ export const noticeStatesDate = (text: string, isoDate: string) => {
   });
 };
 
-const DATE_IN_TEXT = /(\d{1,2})\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)\s+(20\d\d)|(\d{1,2})[.\-/](\d{1,2})[.\-/](20\d\d)|(20\d\d)-(\d\d)-(\d\d)/gu;
+const DATE_IN_TEXT = /(\d{1,2})\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia|styczeń|luty|marzec|kwiecień|maj|czerwiec|lipiec|sierpień|wrzesień|październik|listopad|grudzień)\s+(20\d\d)|(\d{1,2})[.\-/](\d{1,2})[.\-/](20\d\d)|(20\d\d)-(\d\d)-(\d\d)/gu;
 /** Words that put a date to a dividend: its payment, its dividend day, who is entitled. */
 const DIVIDEND_DAY_WORDS = /(?:wypłat|wyplat|wypłacon|dzień dywidendy|dnia dywidendy|dniem dywidendy|uprawnion|uprawnien|ustalenia praw|nabycia praw|record date|payment date)/u;
 
@@ -62,6 +65,51 @@ export const getAnnouncedDividendDays = (text: string, fromDate: string) => {
   return [...days].sort();
 };
 
+/** Every date a text writes, from the given day on, sorted. */
+export const getDatesInText = (text: string, fromDate: string) => {
+  const days = new Set<string>();
+  for (const match of flatten(text).matchAll(DATE_IN_TEXT)) {
+    const date = match[1] ? toIso(match[3]!, MONTH_NUMBERS.get(match[2]!)!, match[1])
+      : match[4] ? toIso(match[6]!, Number(match[5]), match[4]) : toIso(match[7]!, Number(match[8]), match[9]!);
+    if (date >= fromDate) days.add(date);
+  }
+  return [...days].sort();
+};
+
+/** A title that announces a moved report date ("Zmiana terminu publikacji raportu…", "Przesunięcie terminu…"). */
+export const isReportDateChangeTitle = (title: string) => {
+  const flat = flatten(title);
+  return /(?:zmian|przesunię|przesunie|nowy|nowego|nowe)\p{L}*[\s\S]{0,60}(?:termin|dat|harmonogram)\p{L}*[\s\S]{0,100}(?:raport|sprawozda)/u.test(flat) ||
+    /(?:termin|dat)\p{L}*[\s\S]{0,60}(?:publikacj|przekazan)\p{L}*[\s\S]{0,80}raport\p{L}*[\s\S]{0,60}zmian/u.test(flat);
+};
+
+export type ReportChangeStatus = "APPLIED" | "DATE_NOT_IN_NOTICE" | "NOT_APPLIED";
+
+/**
+ * What the calendar did with a change notice: its rows that cite the notice, and whether their dates are
+ * written in it. A notice no row cites was not applied (unread, or held for review).
+ */
+export const classifyReportChange = (noticeText: string, linkedDates: string[]): ReportChangeStatus => {
+  if (linkedDates.length === 0) return "NOT_APPLIED";
+  return linkedDates.every((date) => noticeStatesDate(noticeText, date)) ? "APPLIED" : "DATE_NOT_IN_NOTICE";
+};
+
+export type IntegrityReportChange = {
+  issuer: string;
+  sourceUrl: string;
+  publishedAt: string;
+  title: string;
+  status: ReportChangeStatus;
+  /** A date the notice writes, or a date the calendar shows for the company, is still ahead. */
+  ahead: boolean;
+  /** The calendar's rows that cite the notice, as "Q3 2026: 2026-11-30". */
+  calendarRows: string[];
+  /** The company's next report dates in the calendar, whatever their source. */
+  upcoming: string[];
+  noticeDates: string[];
+  projectionStatus: string | null;
+};
+
 /** A notice about an advance on a dividend, by its words alone ("zaliczka", "interim dividend"). */
 export const isAdvanceNoticeText = (text: string) => /zaliczk|interim dividend/u.test(flatten(text));
 
@@ -87,6 +135,13 @@ export type GpwCalendarIntegrity = {
     onCalendarDay: number;
     differentDay: IntegrityReportMismatch[];
     notInCalendar: IntegrityReportMismatch[];
+  };
+  /** Report date change notices of the last 90 days, the latest per company, problems first. */
+  reportChanges?: {
+    since: string;
+    checked: number;
+    applied: number;
+    list: IntegrityReportChange[];
   };
 };
 
@@ -119,6 +174,11 @@ export const assessGpwCalendarIntegrity = (integrity: GpwCalendarIntegrity) => {
   // the lists below without raising the alarm. Only a drop of the whole share does.
   if (reports.published >= REPORT_SHARE_MIN_FILINGS && reports.onCalendarDay / reports.published < REPORT_DAY_SHARE_EXPECTED) {
     findings.push(`Raporty: tylko ${reports.onCalendarDay} z ${reports.published} wyszło w dniu z kalendarza.`);
+  }
+  // A change still ahead that the calendar did not take, or took with a date the notice does not write.
+  const openChanges = (integrity.reportChanges?.list ?? []).filter((change) => change.ahead && change.status !== "APPLIED");
+  if (openChanges.length > 0) {
+    findings.push(`Raporty: ${polishCount(openChanges.length, "zmiana terminu przed publikacją nie jest", "zmiany terminów przed publikacją nie są", "zmian terminów przed publikacją nie jest")} poprawnie w kalendarzu.`);
   }
   return { level: findings.length === 0 ? ("OK" as const) : ("ATTENTION" as const), findings };
 };

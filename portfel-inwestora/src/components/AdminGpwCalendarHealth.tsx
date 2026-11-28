@@ -2,6 +2,7 @@ import {
   assessGpwCalendarHealth,
   describeGpwReviewCode,
   type GpwCalendarHealth,
+  type GpwReviewEntry,
 } from "@/lib/gpw-calendar-health";
 
 const LANE_LABELS = { reports: "Raporty okresowe", meetings: "Walne zgromadzenia", dividends: "Dywidendy" } as const;
@@ -11,6 +12,20 @@ const REPORT_TYPE_LABELS: Record<string, string> = {
 };
 
 const formatDate = (value: string | null | undefined) => value ? value.slice(0, 10) : "—";
+
+const describeReviewEntry = (entry: GpwReviewEntry) => [
+  describeGpwReviewCode(entry.code),
+  entry.eventType ? ` — raport ${REPORT_TYPE_LABELS[entry.eventType] ?? entry.eventType} ${[entry.fiscalPeriod, entry.fiscalYearLabel].filter(Boolean).join(" ")} ${entry.eventDate ?? ""}` : "",
+  entry.published === true ? " (widoczny w kalendarzu bez roku)" : entry.published === false ? " (wstrzymany)" : "",
+  entry.rowIds?.length ? ` — ${entry.rowIds.length} wierszy` : "",
+].join("");
+
+/** A notice can repeat one reason many times (the same report read twice): show it once, with the count. */
+const countRepeatedLines = (lines: string[]) => {
+  const counts = new Map<string, number>();
+  for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1);
+  return [...counts].map(([line, count]) => ({ line, count }));
+};
 
 /** Operator view of the GPW events calendar: backlog, review queue and row invariants. Read-only. */
 export default function AdminGpwCalendarHealth({ health }: { health: GpwCalendarHealth }) {
@@ -80,25 +95,22 @@ export default function AdminGpwCalendarHealth({ health }: { health: GpwCalendar
       {health.reviewQueue.items.length === 0 ? (
         <p className="field-note">Brak dokumentów wymagających przeglądu.</p>
       ) : (
-        <div className="admin-transaction-list">
-          {health.reviewQueue.items.map((document) => (
-            <div key={document.sourceId} className="admin-transaction-row">
-              <div>
-                <a href={document.sourceUrl} target="_blank" rel="noreferrer noopener">{document.title}</a>
-                <p className="field-note">{document.issuerName ?? "emitent nieustalony"} · {formatDate(document.publishedAt)}</p>
-              </div>
-              <ul className="field-note">
-                {document.entries.map((entry, index) => (
-                  <li key={`${entry.code}-${entry.eventDate ?? ""}-${index}`}>
-                    {describeGpwReviewCode(entry.code)}
-                    {entry.eventType ? ` — raport ${REPORT_TYPE_LABELS[entry.eventType] ?? entry.eventType} ${[entry.fiscalPeriod, entry.fiscalYearLabel].filter(Boolean).join(" ")} ${entry.eventDate ?? ""}` : ""}
-                    {entry.published === true ? " (widoczny w kalendarzu bez roku)" : entry.published === false ? " (wstrzymany)" : ""}
-                    {entry.rowIds?.length ? ` — ${entry.rowIds.length} wierszy` : ""}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className="admin-scroll-list" tabIndex={0} role="region" aria-label="Kolejka przeglądu">
+          <ul className="espi-missing-list admin-review-list">
+            {health.reviewQueue.items.map((document) => (
+              <li key={document.sourceId}>
+                <div>
+                  <a href={document.sourceUrl} target="_blank" rel="noreferrer noopener">{document.title}</a>
+                  <span className="field-note">{document.issuerName ?? "emitent nieustalony"} · {formatDate(document.publishedAt)}</span>
+                </div>
+                <ul className="field-note">
+                  {countRepeatedLines(document.entries.map(describeReviewEntry)).map(({ line, count }) => (
+                    <li key={line}>{line}{count > 1 ? ` (×${count})` : ""}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

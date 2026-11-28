@@ -3,11 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   addCalendarDays,
-  getStatutoryMeetingRegistrationDate,
   getWarsawDate,
   isCalendarWindowDays,
   parseCorporateEventDocument,
 } from "../src/lib/corporate-events.ts";
+import { getStatutoryMeetingRegistrationDate } from "../src/lib/meeting-registration.ts";
 import { isTrustedMeetingPdfUrl } from "../src/lib/server/general-meeting-pdf.ts";
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");

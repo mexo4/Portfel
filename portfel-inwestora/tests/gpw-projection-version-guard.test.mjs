@@ -54,3 +54,13 @@ test("the fingerprint corpus is not trivially empty for any lane", () => {
     assert.ok(fingerprint.events >= 10, `${lane}: ${fingerprint.events} events`);
   }
 });
+
+// npm run gpw:mutation loads a mutated copy of the parser from a temporary directory without the "@/" loader: a
+// runtime import there makes every mutant fail, which only the GPW workflow showed (PR #76).
+test("the parser file has no runtime import, so the mutation test can load a copy of it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/lib/corporate-events.ts", import.meta.url), "utf8");
+  const runtime = source.split(/\r?\n/).filter((line) => /^(?:import|export)\b.*\bfrom\s+["']|^\}\s*from\s+["']|^import\s+["']/.test(line))
+    .filter((line) => !/^(?:import|export)\s+type\b/.test(line));
+  assert.deepEqual(runtime, []);
+});

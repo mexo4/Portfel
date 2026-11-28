@@ -9,7 +9,6 @@ import {
   type CorporateEventsResponse,
   getCorporateEventIdentityKey,
   isDividendAdvanceIdentity,
-  resolveMeetingRegistrationDate,
   getReportScheduleNonPublicationDates,
   resolveCorporateEventStatus,
   getDividendAmendmentEvidence,
@@ -19,6 +18,7 @@ import {
   type NonPublicationDate,
   type ParsedCorporateEvent,
 } from "@/lib/corporate-events";
+import { resolveMeetingRegistrationDate } from "@/lib/meeting-registration";
 import { getGpwTickerCore, isGpwSymbol, normalizeGpwSymbol } from "@/lib/ticker";
 import { execute, query, queryOne, withTransaction, type DatabaseTransaction } from "@/lib/server/db";
 import {

@@ -30,13 +30,11 @@ export const GENERAL_MEETING_ACTIONS = [
 
 export type GeneralMeetingAction = (typeof GENERAL_MEETING_ACTIONS)[number];
 
-export {
-  getStatutoryMeetingRegistrationDate,
-  isPolishIssuerIsin,
-  resolveMeetingRegistrationDate,
-  type GeneralMeetingRegistrationSource,
-} from "@/lib/meeting-registration";
+// Types only: this file must have no runtime import. The mutation test (npm run gpw:mutation) loads a copy of it
+// from a temporary directory, where "@/..." cannot be resolved.
 import type { GeneralMeetingRegistrationSource } from "@/lib/meeting-registration";
+
+export type { GeneralMeetingRegistrationSource };
 
 export type CorporateEventSourceType =
   | "ISSUER_CURRENT_REPORT"

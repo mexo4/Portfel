@@ -78,3 +78,6 @@ html[data-theme="dark"] :is(.text-zinc-600, .text-zinc-500, .text-slate-500) { c
 html[data-theme="dark"] :is(.border-zinc-200, .border-zinc-400) { border-color: var(--line); }
 
 }
+
+/* The same eight hues stepped for the dark surface. */
+html[data-theme="dark"] .workspace-shell .dividends-by-instrument { --dbi-1: #338ced; --dbi-2: #e76624; --dbi-3: #00a888; --dbi-4: #d28e05; --dbi-5: #e24d8b; --dbi-6: #0aac23; --dbi-7: #9887ef; --dbi-8: #eb6263; --dbi-other: #6f7a8a; }

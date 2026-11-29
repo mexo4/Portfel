@@ -7,6 +7,8 @@ import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent as R
 import PageViewTabs from "@/components/PageViewTabs";
 import { getPageViews, withPageView } from "@/lib/page-views";
 import { getWorkspaceRoute, type WorkspaceRouteKey } from "@/lib/workspace-routes";
+import PageHelp from "@/components/PageHelp";
+import { PAGE_HELP } from "@/lib/page-help";
 import { getPortfolioScopeIds, getWorkspaceReadHref, type PortfolioScopeSelection } from "@/lib/portfolio-selection";
 import { findOperationsHeldTwice } from "@/lib/xtb-import-valuation";
 import PortfolioScopePicker from "@/components/PortfolioScopePicker";
@@ -502,7 +504,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
       </header>
       <main className="workspace-content" id="workspace-content" tabIndex={-1}>
         <div className="workspace-page-bar">
-          <header className="workspace-page-header"><div><span className="workspace-breadcrumb">{meta.breadcrumb}</span><h1>{meta.title} <span className="workspace-page-help" title={meta.description} aria-label={`O stronie: ${meta.description}`} role="img">?</span></h1><p>{meta.description}</p></div></header>
+          <header className="workspace-page-header"><div><span className="workspace-breadcrumb">{meta.breadcrumb}</span><h1>{meta.title} <PageHelp title={meta.title} description={meta.description} points={PAGE_HELP[route]} /></h1><p>{meta.description}</p></div></header>
           {showSectionTabs ? <nav ref={sectionTabsRef} className="workspace-section-tabs" aria-label={`Sekcja ${currentNavigationGroup.label}`}>{currentNavigationGroup.items.map((item) => <Link key={item.key} href={getWorkspaceHref(item.href)} prefetch={false} className={route === item.key ? "is-active" : undefined} aria-current={route === item.key ? "page" : undefined}>{item.label}</Link>)}</nav> : null}
         </div>
         <Suspense fallback={null}><PageViewTabs route={route} getHref={getWorkspaceHref} label={meta.title} /></Suspense>

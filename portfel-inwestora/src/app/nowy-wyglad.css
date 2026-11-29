@@ -170,7 +170,15 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-page-header h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 700; line-height: 1.2; }
 .workspace-breadcrumb,
 .workspace-page-header p { display: none; }
-.workspace-page-help { display: inline-grid; width: 17px; height: 17px; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted); font-size: 11px; font-weight: 700; cursor: help; }
+/* A real button, with a larger area to press than the circle drawn. */
+.workspace-page-help { position: relative; display: inline-grid; width: 19px; height: 19px; min-height: 0; padding: 0; place-items: center; vertical-align: middle; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted); background: transparent; font: inherit; font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer; }
+.workspace-page-help::after { content: ""; position: absolute; inset: -9px; }
+.workspace-page-help:hover, .workspace-page-help[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.workspace-page-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page-help-popover { position: fixed; z-index: 1300; overflow-y: auto; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text); background: var(--surface-strong); box-shadow: 0 18px 44px rgba(16, 24, 40, 0.22); font-size: 13.5px; line-height: 1.5; text-align: left; }
+.page-help-popover strong { display: block; font-size: 15px; }
+.page-help-popover p { margin: 6px 0 8px; color: var(--muted); }
+.page-help-popover ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
 .workspace-section-tabs { width: auto; flex: 1 1 auto; align-self: stretch; gap: 0; margin: 0; border-bottom: 0; }
 .workspace-section-tabs a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 14px; font-weight: 500; }
 .workspace-section-tabs a::after { right: 8px; left: 8px; bottom: 0; height: 2px; }
@@ -626,6 +634,25 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .periods-benchmark { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; margin-bottom: 10px; }
 .workspace-shell .periods-benchmark .field { min-width: min(280px, 100%); }
 .workspace-shell .periods-benchmark .field-note { margin: 0 0 8px; }
+
+/* Paid dividends by instrument: stacked years, a legend below and the table. */
+.workspace-shell .dividends-by-instrument { margin-top: 12px; --dbi-1: #257de0; --dbi-2: #f47230; --dbi-3: #00b894; --dbi-4: #f2a600; --dbi-5: #ee7fac; --dbi-6: #008a17; --dbi-7: #6a4ce2; --dbi-8: #ec4647; --dbi-other: #8b95a3; }
+.workspace-shell .dividends-by-instrument-chart { height: 300px; margin-top: 12px; }
+.workspace-shell .dividends-by-instrument-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+.workspace-shell .dividends-by-instrument-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.workspace-shell .dividends-by-instrument-legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+@media (min-width: 768px) { .workspace-shell .dividends-by-instrument-table { table-layout: auto; width: 100%; } .workspace-shell .dividends-by-instrument-table td:first-child { width: 100%; } .workspace-shell .dividends-by-instrument-table .num { white-space: nowrap; } }
+
+/* A dividend in the history: net, gross and tax side by side, so a row stays two lines high. */
+.workspace-shell .income-aggregate-dividend-values { display: grid; grid-template-columns: repeat(3, minmax(118px, auto)); column-gap: 28px; align-items: start; max-width: none; }
+.workspace-shell .income-aggregate-dividend-values > .income-aggregate-dividend-detail { justify-items: end; align-content: start; text-align: right; }
+.workspace-shell .income-aggregate-dividend-values .income-currency-pair { align-items: flex-end; margin: 0; }
+@media (max-width: 767px) {
+  .workspace-shell .workspace-aggregate-dividend-list > li { flex-direction: column; align-items: stretch; gap: 8px; }
+  .workspace-shell .income-aggregate-dividend-values { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; }
+  .workspace-shell .income-aggregate-dividend-values > .income-aggregate-dividend-detail { justify-items: start; text-align: left; }
+  .workspace-shell .income-aggregate-dividend-values .income-currency-pair { align-items: flex-start; }
+}
 
 /* The two cash modes as cards, the panel that asks for one and the question about missing cash. */
 .workspace-shell .cash-mode-choice, .portfolio-create-modal .cash-mode-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }

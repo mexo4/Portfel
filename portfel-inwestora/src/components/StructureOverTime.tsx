@@ -7,6 +7,7 @@ import { usePortfolioStructure } from "@/components/usePortfolioStructure";
 import { monthTick } from "@/components/instrument-chart-parts";
 import { buildStructureSeries, rangeStartIndex, sharesAt, type StructureRange, type StructureSeries, type StructureView } from "@/lib/portfolio-structure-series";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /**
  * Struktura w czasie: how the portfolio was made up week by week, by asset class, instrument or
@@ -16,8 +17,8 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 const VIEW_LABELS: Record<StructureView, string> = { classes: "Klasy aktywów", instruments: "Walory", portfolios: "Portfele" };
 const RANGE_LABELS: Record<StructureRange, string> = { "6M": "6M", "1Y": "1R", "3Y": "3L", ALL: "Wszystko" };
 
-const percent = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const compact = new Intl.NumberFormat("pl-PL", { notation: "compact", maximumFractionDigits: 1 });
+const percent = createNumberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const compact = createNumberFormat({ notation: "compact", maximumFractionDigits: 1 });
 const toTime = (date: string) => Date.parse(`${date}T00:00:00.000Z`);
 const AXIS = { fill: "#5e6975", fontSize: 11 };
 

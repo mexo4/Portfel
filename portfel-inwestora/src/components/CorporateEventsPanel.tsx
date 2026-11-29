@@ -15,6 +15,7 @@ import {
   type GeneralMeetingScope,
 } from "@/lib/corporate-events";
 import { fetchCorporateEvents, fetchGeneralMeetings, fetchGpwReports } from "@/lib/api";
+import { createDateFormat } from "@/lib/regional-format";
 
 type CorporateEventsPanelProps = {
   portfolioId: string;
@@ -25,12 +26,12 @@ type CorporateEventsPanelProps = {
 const formatEventDateParts = (date: string) => {
   const value = new Date(`${date}T00:00:00`);
   return {
-    day: new Intl.DateTimeFormat("pl-PL", { day: "2-digit" }).format(value),
-    month: new Intl.DateTimeFormat("pl-PL", { month: "short" })
+    day: createDateFormat({ day: "2-digit" }).format(value),
+    month: createDateFormat({ month: "short" })
       .format(value)
       .replace(".", "")
       .toUpperCase(),
-    long: new Intl.DateTimeFormat("pl-PL", {
+    long: createDateFormat({
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -73,7 +74,7 @@ const formatSyncTime = (value?: string) => {
   if (!value) return undefined;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return undefined;
-  return new Intl.DateTimeFormat("pl-PL", {
+  return createDateFormat({
     timeZone: "Europe/Warsaw",
     day: "2-digit",
     month: "2-digit",

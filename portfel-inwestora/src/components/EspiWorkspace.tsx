@@ -15,6 +15,7 @@ import {
   type EspiReportSummary,
   type EspiSourceStatus,
 } from "@/lib/espi";
+import { createDateFormat } from "@/lib/regional-format";
 
 type FeedScope = "all" | "watchlist" | "portfolio";
 type MarketScope = Exclude<EspiMarket, "UNKNOWN">;
@@ -57,14 +58,14 @@ const formatPublication = (value: string) => {
   const today = warsawDay(new Date());
   const yesterdayDate = new Date();
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const time = new Intl.DateTimeFormat("pl-PL", {
+  const time = createDateFormat({
     timeZone: "Europe/Warsaw",
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
   if (day === today) return `Dzisiaj, ${time}`;
   if (day === warsawDay(yesterdayDate)) return `Wczoraj, ${time}`;
-  return new Intl.DateTimeFormat("pl-PL", {
+  return createDateFormat({
     timeZone: "Europe/Warsaw",
     day: "2-digit",
     month: "2-digit",

@@ -6,9 +6,10 @@ import { getQuantityUnit } from "@/lib/cfd";
 import { buildClosedInvestments, listImportedCfdCloses, type ClosedInvestmentTrade } from "@/lib/closed-investments";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { InvestmentPortfolio } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
-const percentFormatter = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const quantityFormatter = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 6 });
+const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const quantityFormatter = createNumberFormat({ maximumFractionDigits: 6 });
 
 const formatPercent = (value: number | null) => (value === null ? "—" : `${value > 0 ? "+" : ""}${percentFormatter.format(value)}%`);
 const tone = (value: number) => (value > 0 ? "tone-positive" : value < 0 ? "tone-negative" : undefined);

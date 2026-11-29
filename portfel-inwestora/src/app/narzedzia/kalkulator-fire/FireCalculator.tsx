@@ -16,6 +16,7 @@ import {
   calculateFire,
   type FireInputs,
 } from "./fire-calculator";
+import { createNumberFormat } from "@/lib/regional-format";
 
 const DEFAULT_INPUTS: FireInputs = {
   age: 30,
@@ -28,19 +29,19 @@ const DEFAULT_INPUTS: FireInputs = {
   useRealValues: true,
 };
 
-const money = new Intl.NumberFormat("pl-PL", {
+const money = createNumberFormat({
   style: "currency",
   currency: "PLN",
   maximumFractionDigits: 0,
 });
 
-const compactMoney = new Intl.NumberFormat("pl-PL", {
+const compactMoney = createNumberFormat({
   notation: "compact",
   maximumFractionDigits: 1,
 });
 
 const formatPercent = (value: number, digits = 1) =>
-  `${value.toLocaleString("pl-PL", { maximumFractionDigits: digits })}%`;
+  `${createNumberFormat({ maximumFractionDigits: digits }).format(value)}%`;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(Number.isFinite(value) ? value : min, min), max);
@@ -104,7 +105,7 @@ function SliderField({
     <div className={styles.sliderField}>
       <div className={styles.sliderHead}>
         <label htmlFor={id}>{label}</label>
-        <strong>{value.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}{suffix}</strong>
+        <strong>{createNumberFormat({ maximumFractionDigits: 1 }).format(value)}{suffix}</strong>
       </div>
       <input
         id={id}
@@ -234,7 +235,7 @@ export default function FireCalculator() {
               <CartesianGrid stroke="rgba(20, 35, 48, 0.08)" vertical={false} />
               <XAxis dataKey="year" axisLine={false} tickLine={false} minTickGap={28} tick={{ fill: "#617180", fontSize: 12 }} tickFormatter={(value) => Number(value) === 0 ? "Dziś" : `${value} r.`} />
               <YAxis width={60} axisLine={false} tickLine={false} tick={{ fill: "#617180", fontSize: 12 }} tickFormatter={(value) => compactMoney.format(Number(value))} />
-              <Tooltip cursor={{ stroke: "rgba(20, 35, 48, 0.16)" }} contentStyle={{ border: "1px solid rgba(20, 35, 48, 0.12)", borderRadius: 12, background: "#fffdf8", boxShadow: "0 14px 36px rgba(20, 35, 48, 0.12)" }} labelFormatter={(value) => Number(value) === 0 ? "Dziś" : `Po ${Number(value).toLocaleString("pl-PL")} latach`} formatter={(value, name) => [money.format(Number(value)), name === "value" ? "Portfel" : "Cel FIRE"]} />
+              <Tooltip cursor={{ stroke: "rgba(20, 35, 48, 0.16)" }} contentStyle={{ border: "1px solid rgba(20, 35, 48, 0.12)", borderRadius: 12, background: "#fffdf8", boxShadow: "0 14px 36px rgba(20, 35, 48, 0.12)" }} labelFormatter={(value) => Number(value) === 0 ? "Dziś" : `Po ${createNumberFormat().format(Number(value))} latach`} formatter={(value, name) => [money.format(Number(value)), name === "value" ? "Portfel" : "Cel FIRE"]} />
               <Line type="monotone" dataKey="target" stroke="#d38d38" strokeWidth={2} strokeDasharray="7 7" dot={false} />
               <Line type="monotone" dataKey="value" stroke="#0f766e" strokeWidth={3} dot={false} activeDot={{ r: 5, strokeWidth: 2 }} />
               {firstFirePoint ? <ReferenceLine x={firstFirePoint.year} stroke="#0f766e" strokeDasharray="3 5" label={{ value: "FIRE", fill: "#0f766e", fontSize: 12 }} /> : null}

@@ -4,9 +4,10 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Pit38Report, Pit38SecurityTransaction } from "@/lib/tax-pit38";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { InvestmentPortfolio } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
-const rateFormatter = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-const quantityFormatter = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 6 });
+const rateFormatter = createNumberFormat({ minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const quantityFormatter = createNumberFormat({ maximumFractionDigits: 6 });
 const tone = (value: number) => (value > 0 ? "tone-positive" : value < 0 ? "tone-negative" : undefined);
 const pln = (value: number) => formatCurrency(value, "PLN");
 

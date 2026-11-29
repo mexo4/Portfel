@@ -40,6 +40,7 @@ import { ESPI_CATEGORY_LABELS, type EspiReportSummary } from "@/lib/espi";
 import { canAccessFeature } from "@/lib/entitlements";
 import { isCurrentWarsawDayGpwSession } from "@/lib/gpw-market-calendar";
 import type { PortfolioHistoryResponse, PortfolioOperation } from "@/types/portfolio";
+import { createDateFormat, createNumberFormat, formatFixed } from "@/lib/regional-format";
 
 const CATEGORY_LABELS: Record<DashboardWidgetCategory, string> = {
   summary: "Stan", charts: "Wykresy", portfolio: "Portfel", activity: "Aktywność",
@@ -256,7 +257,7 @@ function Metric({ label, value, detail, tone }: {
 }
 
 const formatPercent = (value: number | null | undefined) =>
-  value === null || value === undefined || !Number.isFinite(value) ? "Brak danych" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+  value === null || value === undefined || !Number.isFinite(value) ? "Brak danych" : `${value >= 0 ? "+" : ""}${formatFixed(value, 2)}%`;
 
 const formatEventTime = (eventTime: string) => {
   if (!/^\d{1,2}:\d{2}$/.test(eventTime.trim())) return eventTime.trim();
@@ -342,7 +343,7 @@ function DashboardChartTooltip({
         if (!Number.isFinite(value)) return null;
         return <div key={key} className="line-chart-tooltip-row">
           <span className="line-chart-tooltip-key"><span className="line-chart-tooltip-dot" style={{ background: entry.color }} /><span className="line-chart-tooltip-label">{labels[key] ?? key}</span></span>
-          <strong className="line-chart-tooltip-value">{mode === "benchmark" ? `${value >= 0 ? "+" : ""}${value.toFixed(2)}%` : formatCurrency(value, currency)}</strong>
+          <strong className="line-chart-tooltip-value">{mode === "benchmark" ? `${value >= 0 ? "+" : ""}${formatFixed(value, 2)}%` : formatCurrency(value, currency)}</strong>
         </div>;
       })}
     </div>
@@ -410,7 +411,7 @@ function AllocationWidget({ mode }: { mode: "combined" | "classes" | "geography"
   return <WidgetShell eyebrow="Koncentracja" title={title} href={workspace.getReadHref("/analytics/structure")}>
     {items.length ? <div className="dashboard-allocation-list">{items.slice(0, mode === "combined" ? 4 : 6).map((item) => {
       const percent = total > 0 ? (item.value / total) * 100 : 0;
-      return <div key={item.label}><span><strong>{item.label}</strong><small>{percent.toFixed(1)}%</small></span><i><b style={{ width: `${percent}%` }} /></i></div>;
+      return <div key={item.label}><span><strong>{item.label}</strong><small>{formatFixed(percent, 1)}%</small></span><i><b style={{ width: `${percent}%` }} /></i></div>;
     })}</div> : <EmptyState>Brak potwierdzonych danych do tej struktury.</EmptyState>}
   </WidgetShell>;
 }
@@ -420,10 +421,10 @@ function ConcentrationWidget() {
   const value = useDashboardData().model.concentration;
   return <WidgetShell eyebrow="Portfel" title="Koncentracja" href={workspace.getReadHref("/analytics/structure")}>
     {value.largest ? <div className="dashboard-concentration-grid">
-      <div><span>Największa pozycja</span><strong>{value.largest.label}</strong><small>{value.largest.percent.toFixed(1)}%</small></div>
-      <div><span>Top 3</span><strong>{value.topThreePercent.toFixed(1)}%</strong></div>
-      <div><span>Dominująca klasa</span><strong>{value.dominantClass?.label ?? "Brak danych"}</strong><small>{value.dominantClass ? `${value.dominantClass.percent.toFixed(1)}%` : ""}</small></div>
-      <div><span>Geografia</span><strong>{value.dominantGeography?.label ?? "Brak danych"}</strong><small>{value.dominantGeography ? `${value.dominantGeography.percent.toFixed(1)}%` : ""}</small></div>
+      <div><span>Największa pozycja</span><strong>{value.largest.label}</strong><small>{formatFixed(value.largest.percent, 1)}%</small></div>
+      <div><span>Top 3</span><strong>{formatFixed(value.topThreePercent, 1)}%</strong></div>
+      <div><span>Dominująca klasa</span><strong>{value.dominantClass?.label ?? "Brak danych"}</strong><small>{value.dominantClass ? `${formatFixed(value.dominantClass.percent, 1)}%` : ""}</small></div>
+      <div><span>Geografia</span><strong>{value.dominantGeography?.label ?? "Brak danych"}</strong><small>{value.dominantGeography ? `${formatFixed(value.dominantGeography.percent, 1)}%` : ""}</small></div>
     </div> : <EmptyState>Koncentracja pojawi się po dodaniu pozycji.</EmptyState>}
   </WidgetShell>;
 }
@@ -463,7 +464,7 @@ const formatOperationDetail = (row: DashboardOperationRow) => {
   const { operation } = row;
   const symbol = getOperationSymbol(row);
   if ((operation.operationType === "BUY" || operation.operationType === "SELL") && operation.quantity) {
-    return `${symbol} · ${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 8 }).format(operation.quantity)} szt.`;
+    return `${symbol} · ${createNumberFormat({ maximumFractionDigits: 8 }).format(operation.quantity)} szt.`;
   }
   if (operation.operationType === "DIVIDEND") {
     const net = getMetadataNumber(operation, "netAmount") ?? operation.amount;
@@ -506,7 +507,7 @@ function EventsWidget({ mode }: { mode: "reports" | "dividends" | "timeline" | "
   return <WidgetShell eyebrow="Kalendarz" title={title} href={workspace.getReadHref(mode === "dividends" ? "/portfolio/dividends" : "/market/events")}>
     {data.isEventsLoading ? <EmptyState>Wczytywanie jednego wspólnego kalendarza…</EmptyState> : data.eventsError ? <EmptyState>Kalendarz jest chwilowo niedostępny.</EmptyState> : items.length ? <div className="dashboard-event-list">{items.map((event) => {
       const date = event.eventType === "UPCOMING_DIVIDEND" ? getUpcomingDividendRelevantDate(event) ?? event.eventDate : event.eventDate;
-      return <article key={event.id}><time dateTime={date}><strong>{new Date(`${date}T00:00:00`).getDate()}</strong><span>{new Intl.DateTimeFormat("pl-PL", { month: "short" }).format(new Date(`${date}T00:00:00`)).replace(".", "")}</span></time><div><strong>{event.companyName}</strong><span>{event.eventType === "UPCOMING_DIVIDEND" ? `${formatCurrency(event.dividendPerShare ?? 0, event.dividendCurrency ?? "PLN")} / akcję` : getCorporateEventLabel(event)}</span><small>{event.eventType === "GENERAL_MEETING" && event.eventTime ? `godz. ${formatEventTime(event.eventTime)} · ` : ""}{trackingLabel(event)}</small></div></article>;
+      return <article key={event.id}><time dateTime={date}><strong>{new Date(`${date}T00:00:00`).getDate()}</strong><span>{createDateFormat({ month: "short" }).format(new Date(`${date}T00:00:00`)).replace(".", "")}</span></time><div><strong>{event.companyName}</strong><span>{event.eventType === "UPCOMING_DIVIDEND" ? `${formatCurrency(event.dividendPerShare ?? 0, event.dividendCurrency ?? "PLN")} / akcję` : getCorporateEventLabel(event)}</span><small>{event.eventType === "GENERAL_MEETING" && event.eventTime ? `godz. ${formatEventTime(event.eventTime)} · ` : ""}{trackingLabel(event)}</small></div></article>;
     })}</div> : <EmptyState>Brak przyszłych wydarzeń w tym zakresie.</EmptyState>}
   </WidgetShell>;
 }
@@ -547,7 +548,7 @@ function LatestEspiWidget() {
   return <WidgetShell eyebrow="Rynek" title="Najnowsze ESPI" href={workspace.getReadHref("/market/espi")}>
     {state === "loading" ? <EmptyState>Wczytywanie raportów ESPI…</EmptyState>
       : state === "error" ? <EmptyState>Raporty ESPI są chwilowo niedostępne.</EmptyState>
-      : items.length ? <div className="dashboard-espi-list">{items.map((report) => <Link key={report.id} href={workspace.getReadHref(`/market/espi/${report.id}`)} prefetch={false}><span><strong>{report.issuerName}</strong><small>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(report.publishedAt))}</small></span><b>{report.title}</b><em>{ESPI_CATEGORY_LABELS[report.category]}</em><small>Źródło: {report.sourceLabel}</small></Link>)}</div>
+      : items.length ? <div className="dashboard-espi-list">{items.map((report) => <Link key={report.id} href={workspace.getReadHref(`/market/espi/${report.id}`)} prefetch={false}><span><strong>{report.issuerName}</strong><small>{createDateFormat({ timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(report.publishedAt))}</small></span><b>{report.title}</b><em>{ESPI_CATEGORY_LABELS[report.category]}</em><small>Źródło: {report.sourceLabel}</small></Link>)}</div>
           : <EmptyState>Brak nowych raportów posiadanych lub obserwowanych spółek.</EmptyState>}
   </WidgetShell>;
 }

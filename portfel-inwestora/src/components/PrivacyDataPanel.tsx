@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { acquireBodyScrollLock } from "@/lib/client/body-scroll-lock";
 import type { AuthenticatedUser } from "@/types/portfolio";
 import styles from "./PrivacyDataPanel.module.css";
+import { createDateFormat } from "@/lib/regional-format";
 
 type Props = { account: AuthenticatedUser; positionsCount: number; assetsCount: number };
 
@@ -225,7 +226,7 @@ export default function PrivacyDataPanel({ account, positionsCount, assetsCount 
         <div className={styles.summary}>
           <span><strong>{account.email}</strong><small>konto Mexo · {account.role === "admin" ? "administrator" : account.testerAccess ? "Tester" : "użytkownik"}</small></span>
           <span><strong>{assetsCount}</strong><small>aktywa w bieżącym widoku · {positionsCount} pozycji</small></span>
-          <span><strong>{new Date(account.createdAt).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" })}</strong><small>data utworzenia konta</small></span>
+          <span><strong>{createDateFormat({ timeZone: "Europe/Warsaw" }).format(new Date(account.createdAt))}</strong><small>data utworzenia konta</small></span>
         </div>
         <div className={styles.actions}>
           <button className="primary-button" type="button" onClick={() => void downloadExport()} disabled={exportBusy} aria-busy={exportBusy}>{exportBusy ? "Przygotowuję eksport…" : "Pobierz moje dane"}</button>

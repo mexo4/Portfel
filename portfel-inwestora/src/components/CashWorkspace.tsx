@@ -21,6 +21,7 @@ import { formatCurrency, formatDate, getTodayDateInputValue, toCurrencyCode } fr
 import type { AccountFlowKind, CurrencyCode, FxRates, InvestmentPortfolio, PortfolioAccount, PortfolioOperation, PortfolioAccountType } from "@/types/portfolio";
 import Link from "next/link";
 import { getDueRecurringOccurrences } from "@/lib/recurring-operations";
+import { formatFixed } from "@/lib/regional-format";
 
 type Props = {
   portfolio?: InvestmentPortfolio | null;
@@ -552,7 +553,7 @@ export default function CashWorkspace({
     <section className="cash-workspace">
       <div className="panel cash-summary-panel">
         <div className="sprint-panel-head"><div><p className="eyebrow">Gotówka</p><h2 className="section-title">Saldo gotówkowe</h2><p className="section-copy">Środki są liczone z tego samego dziennika operacji co portfel.</p></div>{aggregate ? <span className="tag">Widok łączny</span> : <span className="account-type-badge account-type-badge-strong">{PORTFOLIO_ACCOUNT_TYPE_LABELS[selectedAccountType]}</span>}</div>
-        <div className="workspace-performance-metric-grid cash-summary-grid mt-6"><article><span>Łączna gotówka</span><strong>{formatCurrency(cashValue, baseCurrency)}</strong></article><article><span>Udział w portfelu</span><strong>{cashShare.toFixed(1)}%</strong></article><article><span>Aktywne konta</span><strong>{activeAccountCount}</strong></article></div>
+        <div className="workspace-performance-metric-grid cash-summary-grid mt-6"><article><span>Łączna gotówka</span><strong>{formatCurrency(cashValue, baseCurrency)}</strong></article><article><span>Udział w portfelu</span><strong>{formatFixed(cashShare, 1)}%</strong></article><article><span>Aktywne konta</span><strong>{activeAccountCount}</strong></article></div>
         <div className="income-cash-currency-breakdown mt-5" aria-label="Saldo według waluty źródłowej"><div className="income-cash-section-heading"><strong>Saldo według waluty</strong><small>Kwoty źródłowe nie są sumowane między walutami</small></div><div className="income-cash-currency-grid">{cashByCurrency.length ? cashByCurrency.map(([currency, amount]) => <article key={currency}><span>{currency}</span><strong>{formatCurrency(amount, currency)}</strong><small>{formatCurrency(convertCurrency(amount, currency, baseCurrency, fxRates), baseCurrency)} w walucie prezentacji</small></article>) : <p className="field-note">Brak sald gotówkowych.</p>}</div></div>
         {aggregate ? <div className="income-cash-portfolio-breakdown mt-5"><div className="income-cash-section-heading"><strong>Gotówka według portfela</strong><small>Przeliczono do {baseCurrency}</small></div>{portfolioCashDistribution.map((item) => <div className="income-cash-portfolio-row" key={item.id}><span>{item.name}</span><strong>{formatCurrency(item.value, baseCurrency)}</strong></div>)}</div> : null}
         {balances.some((item) => item.amount < 0) ? <p className="field-note field-note-error mt-4">Saldo ujemne jest dozwolone, ale wymaga weryfikacji.</p> : null}

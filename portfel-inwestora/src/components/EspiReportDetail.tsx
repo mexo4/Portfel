@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { fetchEspiReport } from "@/lib/api";
 import { ESPI_CATEGORY_LABELS, ESPI_REPORT_TYPE_LABELS, getEspiSourceLabel, type EspiReport } from "@/lib/espi";
+import { createDateFormat } from "@/lib/regional-format";
 
-const formatDateTime = (value: string) => new Intl.DateTimeFormat("pl-PL", {
+const formatDateTime = (value: string) => createDateFormat({
   timeZone: "Europe/Warsaw",
   day: "numeric",
   month: "long",

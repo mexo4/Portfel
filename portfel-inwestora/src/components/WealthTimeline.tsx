@@ -7,6 +7,7 @@ import { usePortfolioStructure } from "@/components/usePortfolioStructure";
 import { SERIES_COLORS, OTHER_COLOR } from "@/lib/portfolio-structure-series";
 import { buildWealthTimeline, WEALTH_TIMELINE_KEYS, WEALTH_TIMELINE_LABELS, type WealthTimelineKey, type WealthTimelinePoint } from "@/lib/wealth-timeline";
 import { formatCurrency, formatDate, getTodayDateInputValue } from "@/lib/utils";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /** Wartość majątku i zobowiązań w czasie: assets stacked up, debts down, net worth as a line. */
 
@@ -22,7 +23,7 @@ const COLORS: Record<WealthTimelineKey, string> = {
 const NET = "var(--chart-net)";
 const AXIS = { fill: "#5e6975", fontSize: 11 };
 const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
-const compact = new Intl.NumberFormat("pl-PL", { notation: "compact", maximumFractionDigits: 1 });
+const compact = createNumberFormat({ notation: "compact", maximumFractionDigits: 1 });
 const monthLabel = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(2, 4)}`;
 
 type Row = WealthTimelinePoint & { debt: number };

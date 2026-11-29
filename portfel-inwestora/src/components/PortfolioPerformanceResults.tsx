@@ -13,6 +13,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import ProfitBreakdownPanel from "@/components/ProfitBreakdownPanel";
 import { usePageView } from "@/components/usePageView";
 import type { CurrencyCode, FxRates, InvestmentPortfolio, PortfolioAccount, PortfolioAccountType, PortfolioAsset, PortfolioBenchmarkDefinition, PortfolioHistoryResponse, PortfolioHistoryScope, PortfolioOperation, PortfolioRealizedAdjustment, PortfolioSale } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
 type Props = {
   assets: PortfolioAsset[]; sales: PortfolioSale[]; realizedAdjustments: PortfolioRealizedAdjustment[];
@@ -39,8 +40,8 @@ const XIRR_UNAVAILABLE_LABELS: Record<XirrUnavailableCode, string> = {
   NO_BRACKET: "Nie udało się wyznaczyć rozwiązania",
   NO_CONVERGENCE: "Nie udało się obliczyć stabilnego wyniku",
 };
-const percentFormatter = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ratioFormatter = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ratioFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const formatPercent = (value: number, signed = true) => `${signed && value > 0 ? "+" : ""}${percentFormatter.format(value * 100)}%`;
 const toneForValue = (value: number | null | undefined) => value === null || value === undefined || value === 0 ? "tone-neutral" : value > 0 ? "tone-positive" : "tone-negative";
 const metricCoverage = <T,>(metric: RiskMetric<T>) => metric.dateFrom && metric.dateTo ? `${formatDate(metric.dateFrom)} – ${formatDate(metric.dateTo)} · ${metric.observationCount} obserwacji` : `${metric.observationCount} obserwacji`;

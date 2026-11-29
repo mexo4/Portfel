@@ -21,6 +21,7 @@ import { convertFromPln } from "@/lib/pricing";
 import { formatCurrency, formatDate, getTodayDateInputValue } from "@/lib/utils";
 import type { CurrencyCode, FxRates, InvestmentPortfolio, PortfolioDividend } from "@/types/portfolio";
 import type { TooltipContentProps } from "recharts";
+import { createDateFormat, createNumberFormat } from "@/lib/regional-format";
 
 type RangeKey = "YTD" | "1Y" | "3Y" | "5Y" | "MAX";
 type AmountMode = "net" | "gross";
@@ -62,7 +63,7 @@ const getRangeStart = (range: RangeKey, today: string) => {
 
 const getMonthLabel = (month: string) => {
   const [year, monthNumber] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("pl-PL", { month: "short" }).format(new Date(year, monthNumber - 1, 1));
+  return createDateFormat({ month: "short" }).format(new Date(year, monthNumber - 1, 1));
 };
 
 const getPortfolioColor = (portfolioId: string) => {
@@ -288,7 +289,7 @@ export default function DividendIncomeDashboard({ dividends, portfolios, fxRates
               <BarChart data={chartModel.data} margin={{ top: 12, right: 8, left: -14, bottom: 2 }}>
                 <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
                 <XAxis dataKey="monthLabel" axisLine={false} tickLine={false} minTickGap={18} tick={{ fill: "var(--muted)", fontSize: 11 }} />
-                <YAxis axisLine={false} tickLine={false} width={48} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(value: number) => new Intl.NumberFormat("pl-PL", { notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 0 }).format(value)} />
+                <YAxis axisLine={false} tickLine={false} width={48} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(value: number) => createNumberFormat({ notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 0 }).format(value)} />
                 <Tooltip content={(tooltipProps) => <DividendChartTooltip {...tooltipProps} amountMode={amountMode} currency={currency} fxRates={fxRates} mode={mode} portfolioById={portfolioById} sourceBreakdown={chartModel.sourceBreakdown} verifiedFxCurrencies={verifiedFxCurrencies} />} />
                 {mode === "aggregate" ? chartModel.portfolioIds.map((portfolioId, index) => <Bar key={portfolioId} dataKey={portfolioId} name={portfolioById.get(portfolioId)?.name ?? "Portfel"} stackId="income" fill={getPortfolioColor(portfolioId)} maxBarSize={30} radius={index === chartModel.portfolioIds.length - 1 ? [4, 4, 0, 0] : undefined} />) : <Bar dataKey="__total" name={amountMode === "net" ? "Netto" : "Brutto"} fill="var(--accent)" maxBarSize={34} radius={[5, 5, 0, 0]} />}
               </BarChart>
@@ -300,7 +301,7 @@ export default function DividendIncomeDashboard({ dividends, portfolios, fxRates
           <div className="income-dashboard-heading"><div><p className="eyebrow">Źródła dochodu</p><h3 className="section-title">{mode === "aggregate" ? "Wkład portfeli" : "Największe wypłaty"}</h3></div><span className="tag">netto</span></div>
           {rankings.length ? <div className="income-source-ranking mt-5">{rankings.slice(0, 6).map((row, index) => {
             const share = rankingTotal > 0 ? (row.amountPln / rankingTotal) * 100 : 0;
-            return <div className="income-source-row" key={row.key}><div className="income-source-row-top"><span><i className={`income-source-dot income-source-dot-${index % 6}`} style={mode === "aggregate" ? { backgroundColor: getPortfolioColor(row.key) } : undefined} aria-hidden="true" /><span><strong>{row.name}</strong><small>{row.detail}</small></span></span><strong>{formatCurrency(convertFromPln(row.amountPln, currency, fxRates), currency)}</strong></div><div className="income-source-track" aria-label={`${share.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}% udziału`}><i style={{ width: `${Math.max(0, Math.min(100, share))}%` }} /></div><small className="income-source-share">{share.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}% udziału w netto</small></div>;
+            return <div className="income-source-row" key={row.key}><div className="income-source-row-top"><span><i className={`income-source-dot income-source-dot-${index % 6}`} style={mode === "aggregate" ? { backgroundColor: getPortfolioColor(row.key) } : undefined} aria-hidden="true" /><span><strong>{row.name}</strong><small>{row.detail}</small></span></span><strong>{formatCurrency(convertFromPln(row.amountPln, currency, fxRates), currency)}</strong></div><div className="income-source-track" aria-label={`${createNumberFormat({ maximumFractionDigits: 1 }).format(share)}% udziału`}><i style={{ width: `${Math.max(0, Math.min(100, share))}%` }} /></div><small className="income-source-share">{createNumberFormat({ maximumFractionDigits: 1 }).format(share)}% udziału w netto</small></div>;
           })}</div> : <div className="income-source-empty">Po zaksięgowaniu pierwszej dywidendy zobaczysz tu jej źródło.</div>}
         </section>
       </div>

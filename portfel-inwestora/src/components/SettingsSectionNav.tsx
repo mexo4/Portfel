@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 const SECTIONS = [
   { id: "avatar", label: "Avatar" },
   { id: "wyglad", label: "Wygląd" },
+  { id: "regionalne", label: "Ustawienia regionalne" },
   { id: "skroty", label: "Przyciski skrótów" },
   { id: "profil", label: "Nazwa i profil" },
   { id: "haslo", label: "Hasło" },

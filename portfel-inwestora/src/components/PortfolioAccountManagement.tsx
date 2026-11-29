@@ -25,6 +25,7 @@ import type {
   PortfolioAccountType,
   PortfolioSummary,
 } from "@/types/portfolio";
+import { formatFixed } from "@/lib/regional-format";
 
 type AccountDraft = {
   accountType: PortfolioAccountType;
@@ -316,7 +317,7 @@ function OkiCard({
       <div className="account-contribution-metrics">
         <div><span>Wartość dziś</span><strong>{typeof currentValuePln === "number" ? formatCurrency(currentValuePln, "PLN") : "—"}</strong></div>
         <div><span>Łączne zwolnienie</span><strong>{formatCurrency(rule.totalExemptionPln, "PLN")}</strong></div>
-        <div><span>Stawka 2027</span><strong>{(rule.taxRate * 100).toFixed(2)}%</strong></div>
+        <div><span>Stawka 2027</span><strong>{formatFixed(rule.taxRate * 100, 2)}%</strong></div>
       </div>
       <p className="field-note">W limicie łącznym część oszczędnościowa ma własny próg {formatCurrency(rule.savingsExemptionPln, "PLN")} i pierwszeństwo. Wartość bieżąca nie jest ustawową średnią roczną.</p>
       <strong className="account-rule-state">Brak pełnej historii dziennych wycen</strong>

@@ -34,6 +34,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { getPortfolioDividends } from "@/lib/dividend-engine";
 import { ensurePortfolioCoreModel } from "@/lib/operation-engine";
 import { convertFromPln } from "@/lib/pricing";
+import { createNumberFormat } from "@/lib/regional-format";
 
 // The calculators load only on their own pages.
 const FireCalculator = dynamic(() => import("@/app/narzedzia/kalkulator-fire/FireCalculator"), { loading: () => <p className="workspace-empty-state">Wczytywanie kalkulatora…</p> });
@@ -271,7 +272,7 @@ function SelectedPortfolioOverview() {
     </div>
     {workspace.selectedPortfolioSummaries.length ? <div className="portfolio-scope-breakdown mt-5" aria-label="Wartość według portfela">{workspace.selectedPortfolioSummaries.map(({ portfolio, summary }) => {
       const share = totalValuePln > 0 ? Math.max(0, Math.min(100, summary.totalValuePln / totalValuePln * 100)) : 0;
-      return <button key={portfolio.id} type="button" onClick={() => workspace.onPortfolioChange(portfolio.id)}><span><strong>{portfolio.name}</strong><small>{formatCurrency(convertFromPln(summary.totalValuePln, workspace.presentationCurrency, workspace.fxRates), workspace.presentationCurrency)} · {share.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}%</small></span><span className="portfolio-scope-breakdown-track" aria-hidden="true"><i style={{ width: `${share}%` }} /></span><span aria-hidden="true">›</span></button>;
+      return <button key={portfolio.id} type="button" onClick={() => workspace.onPortfolioChange(portfolio.id)}><span><strong>{portfolio.name}</strong><small>{formatCurrency(convertFromPln(summary.totalValuePln, workspace.presentationCurrency, workspace.fxRates), workspace.presentationCurrency)} · {createNumberFormat({ maximumFractionDigits: 1 }).format(share)}%</small></span><span className="portfolio-scope-breakdown-track" aria-hidden="true"><i style={{ width: `${share}%` }} /></span><span aria-hidden="true">›</span></button>;
     })}</div> : null}
   </section>;
 }

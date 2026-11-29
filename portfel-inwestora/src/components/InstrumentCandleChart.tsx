@@ -19,6 +19,7 @@ import {
 import { AXIS, BUY, CANDLE_DOWN, CANDLE_UP, MAX, MIN, eventDots, monthTick, tradeDots } from "@/components/instrument-chart-parts";
 import { getQuantityUnit } from "@/lib/cfd";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /**
  * Candles of an instrument with the user's purchases, sales and average purchase price. A rising
@@ -35,8 +36,8 @@ export const INTERVAL_LABELS: Record<CandleInterval, string> = { D: "dzienne", W
 const maxBarsFor = (width: number) => Math.min(260, Math.max(50, Math.round(width / 3.6)));
 
 const toTime = (date: string) => Date.parse(`${date}T00:00:00.000Z`);
-const percent = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const quantity = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 6 });
+const percent = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const quantity = createNumberFormat({ maximumFractionDigits: 6 });
 
 function CandleShape({ x = 0, y = 0, width = 0, height = 0, payload }: { x?: number; y?: number; width?: number; height?: number; payload?: CandleRow }) {
   if (!payload) return null;

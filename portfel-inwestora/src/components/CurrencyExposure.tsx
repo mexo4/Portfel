@@ -9,11 +9,12 @@ import { calculateCashBalances, ensurePortfolioCoreModel } from "@/lib/operation
 import { convertCurrency } from "@/lib/pricing";
 import { formatCurrency } from "@/lib/utils";
 import type { EtfCurrencyWeight } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /** Ekspozycja walutowa: what the money is really in, with ETFs split into their currencies. */
 
 const WEIGHT_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CHF", "PLN", "CAD", "AUD", "HKD", "CNY", "TWD", "INR", "KRW", "BRL", "SEK", "DKK", "NOK", "SGD", "ZAR", "MXN"];
-const percent = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const percent = createNumberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 type DraftWeight = { currency: string; percent: string };
 

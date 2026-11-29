@@ -213,6 +213,8 @@ const UserProfilePanel = dynamic<ComponentProps<typeof import("@/components/User
 const PrivacyDataPanel = dynamic<ComponentProps<typeof import("@/components/PrivacyDataPanel").default>>(() => import("@/components/PrivacyDataPanel"));
 const WealthWorkspace = dynamic(() => import("@/components/WealthWorkspace"));
 import type { ImportedBrokerOperation } from "@/lib/import-operations";
+import { createDateFormat, isDefaultRegionalFormat, setRegionalFormat } from "@/lib/regional-format";
+import { normalizeUiPreferences } from "@/lib/ui-preferences";
 
 type PortfolioAppProps = {
   account: AuthenticatedUser;
@@ -1008,6 +1010,9 @@ const buildInitialPortfolioBook = ({
         }
   );
 
+/** For useSyncExternalStore when only "is this the browser" is asked: the answer never changes. */
+const subscribeToNothing = () => () => {};
+
 export default function PortfolioApp({
   account,
   isAdmin = false,
@@ -1089,6 +1094,13 @@ export default function PortfolioApp({
     () => initialPortfolioBook.portfolios
   );
   const [profile, setProfile] = useState<UserProfile>(() => initialProfile);
+  const { numberStyle, dateStyle, displayCurrency } = normalizeUiPreferences(profile.uiPreferences);
+  // The chosen number and date notation is a browser-side setting: the server's variables are shared
+  // between everybody's requests. So it is set once the page runs in the browser, and a page with
+  // another notation than the Polish one waits for that, rather than showing one and then the other.
+  const isInBrowser = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  if (isInBrowser) setRegionalFormat({ numberStyle, dateStyle });
+  const isRegionalFormatReady = isInBrowser || isDefaultRegionalFormat({ numberStyle, dateStyle });
   const [activePortfolioId, setActivePortfolioId] = useState(
     initialPortfolioBook.activePortfolioId
   );
@@ -1258,7 +1270,7 @@ export default function PortfolioApp({
   const isAllRealPortfoliosSelected = portfolioScope.mode === "ALL";
   const activePortfolioBaseCurrency = toCurrencyCode(activePortfolio?.baseCurrency, "PLN");
   const presentationCurrency = toCurrencyCode(
-    searchParams.get("currency") ?? undefined,
+    searchParams.get("currency") ?? (displayCurrency === "portfolio" ? undefined : displayCurrency),
     activePortfolioBaseCurrency
   );
   // Backward-compatible alias: consumers use this for display only. Writes
@@ -6081,7 +6093,7 @@ export default function PortfolioApp({
   const importWorkspace = <BrokerImportPanel onImport={handleImportBrokerOperations} />;
   const wealthWorkspace = <WealthWorkspace profile={profile} fxRates={fxRates} onChange={setProfile} portfolioSummaries={portfolioSummaries} />;
   const effectivePlan = resolveEffectiveEntitlements(account);
-  const settingsWorkspace = <><SettingsSectionNav /><AccountPreferencesPanel profile={profile} email={account.email} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} /><div id="profil" className="settings-section"><UserProfilePanel account={account} profile={profile} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} isLoggingOut={isLoggingOut} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} onReset={() => setProfile((current) => ({ ...current, displayName: "", country: "", preferredBroker: "", investmentGoal: "", monthlyContributionPln: 0, updatedAt: new Date().toISOString() }))} onLogout={() => { void handleLogout(); }} /></div><div id="haslo" className="settings-section"><ChangePasswordPanel hasPassword={account.hasPassword} /></div><div id="prywatnosc" className="settings-section"><PrivacyDataPanel account={account} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} /></div><section id="plan" className="panel panel-compact workspace-plan-placeholder settings-section"><p className="eyebrow">Plan</p><h2 className="section-title">{account.testerAccess ? "Tester · " : ""}Mexo {effectivePlan.effectivePlan[0]?.toUpperCase()}{effectivePlan.effectivePlan.slice(1)}</h2><p className="section-copy">{effectivePlan.isExpired ? "Płatny okres wygasł. Twoje dane pozostają zapisane; obowiązują limity Free." : account.testerAccess ? "Dostęp testowy przypisany do tego konta. Rola administratora i plan abonamentowy są niezależnymi ustawieniami." : "Plan i rola konta są rozdzielone. Zakup płatnych planów będzie dostępny po uruchomieniu płatności."}</p>{account.subscriptionExpiresAt ? <p className="field-note">Dostęp do planu do: {new Date(account.subscriptionExpiresAt).toLocaleDateString("pl-PL")}</p> : null}</section></>;
+  const settingsWorkspace = <><SettingsSectionNav /><AccountPreferencesPanel profile={profile} email={account.email} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} /><div id="profil" className="settings-section"><UserProfilePanel account={account} profile={profile} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} isLoggingOut={isLoggingOut} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} onReset={() => setProfile((current) => ({ ...current, displayName: "", country: "", preferredBroker: "", investmentGoal: "", monthlyContributionPln: 0, updatedAt: new Date().toISOString() }))} onLogout={() => { void handleLogout(); }} /></div><div id="haslo" className="settings-section"><ChangePasswordPanel hasPassword={account.hasPassword} /></div><div id="prywatnosc" className="settings-section"><PrivacyDataPanel account={account} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} /></div><section id="plan" className="panel panel-compact workspace-plan-placeholder settings-section"><p className="eyebrow">Plan</p><h2 className="section-title">{account.testerAccess ? "Tester · " : ""}Mexo {effectivePlan.effectivePlan[0]?.toUpperCase()}{effectivePlan.effectivePlan.slice(1)}</h2><p className="section-copy">{effectivePlan.isExpired ? "Płatny okres wygasł. Twoje dane pozostają zapisane; obowiązują limity Free." : account.testerAccess ? "Dostęp testowy przypisany do tego konta. Rola administratora i plan abonamentowy są niezależnymi ustawieniami." : "Plan i rola konta są rozdzielone. Zakup płatnych planów będzie dostępny po uruchomieniu płatności."}</p>{account.subscriptionExpiresAt ? <p className="field-note">Dostęp do planu do: {createDateFormat().format(new Date(account.subscriptionExpiresAt))}</p> : null}</section></>;
 
   const workspaceValue: PortfolioWorkspaceValue = {
     account, isAdmin, portfolios, selectedPortfolios, portfolioSummaries, selectedPortfolioSummaries,
@@ -6123,5 +6135,5 @@ export default function PortfolioApp({
     onUpdateEtfCurrencyProfiles: (etfCurrencyProfiles) => setProfile((current) => ({ ...current, etfCurrencyProfiles, updatedAt: new Date().toISOString() })),
   };
 
-  return <PortfolioWorkspaceProvider value={workspaceValue}><AppWorkspaceShell account={account} portfolios={portfolios} selectedPortfolioId={selectedPortfolioId} portfolioScope={portfolioScope} activeBaseCurrency={activeBaseCurrency} isPortfolioMutationPending={isPortfolioMutationPending} isLoggingOut={isLoggingOut} isAdmin={isAdmin} preferences={profile.uiPreferences} onPortfolioScopeChange={workspaceValue.onPortfolioScopeChange} onBaseCurrencyChange={workspaceValue.onBaseCurrencyChange} onQuickAdd={workspaceValue.onQuickAdd} onLogout={workspaceValue.onLogout}>{children}<TradeNoticeToast notice={tradeNotice} onClose={closeTradeNotice} /></AppWorkspaceShell></PortfolioWorkspaceProvider>;
+  return <PortfolioWorkspaceProvider value={workspaceValue}><AppWorkspaceShell account={account} portfolios={portfolios} selectedPortfolioId={selectedPortfolioId} portfolioScope={portfolioScope} activeBaseCurrency={activeBaseCurrency} isPortfolioMutationPending={isPortfolioMutationPending} isLoggingOut={isLoggingOut} isAdmin={isAdmin} preferences={profile.uiPreferences} onPortfolioScopeChange={workspaceValue.onPortfolioScopeChange} onBaseCurrencyChange={workspaceValue.onBaseCurrencyChange} onQuickAdd={workspaceValue.onQuickAdd} onLogout={workspaceValue.onLogout}>{isRegionalFormatReady ? children : <div className="workspace-page" aria-busy="true" />}<TradeNoticeToast notice={tradeNotice} onClose={closeTradeNotice} /></AppWorkspaceShell></PortfolioWorkspaceProvider>;
 }

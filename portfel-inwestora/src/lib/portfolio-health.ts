@@ -1,4 +1,5 @@
 import { round } from "@/lib/utils";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /**
  * Kondycja portfela: fixed rules about concentration, currencies, cash and data quality. Every
@@ -56,7 +57,7 @@ export const HEALTH_LIMITS = {
   staleDays: 7,
 } as const;
 
-const percent = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const percent = createNumberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const share = (value: number) => `${percent.format(value)}%`;
 const daysBetween = (from: string, to: string) => (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86_400_000;
 

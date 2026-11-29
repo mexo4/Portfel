@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import styles from "./page.module.css";
+import { createNumberFormat, formatFixed } from "@/lib/regional-format";
 
 type ProjectionPoint = {
   year: number;
@@ -20,13 +21,13 @@ type ProjectionPoint = {
   gain: number;
 };
 
-const money = new Intl.NumberFormat("pl-PL", {
+const money = createNumberFormat({
   style: "currency",
   currency: "PLN",
   maximumFractionDigits: 0,
 });
 
-const compactMoney = new Intl.NumberFormat("pl-PL", {
+const compactMoney = createNumberFormat({
   notation: "compact",
   maximumFractionDigits: 1,
 });
@@ -123,7 +124,7 @@ function SliderField({
     <div className={styles.sliderField}>
       <div className={styles.sliderHead}>
         <span>{label}</span>
-        <strong>{value.toLocaleString("pl-PL")}{suffix}</strong>
+        <strong>{createNumberFormat().format(value)}{suffix}</strong>
       </div>
       <input
         className={styles.range}
@@ -221,7 +222,7 @@ export default function CompoundInterestCalculator() {
           <span>Wartość inwestycji po {years} latach</span>
           <strong>{money.format(final.value)}</strong>
           <p>
-            Przy założonej stopie zwrotu {annualReturn.toLocaleString("pl-PL")}% rocznie.
+            Przy założonej stopie zwrotu {createNumberFormat().format(annualReturn)}% rocznie.
           </p>
         </div>
 
@@ -304,7 +305,7 @@ export default function CompoundInterestCalculator() {
                   fontFamily: "var(--font-sans)",
                 }}
                 labelFormatter={(value) =>
-                  Number(value) === 0 ? "Dziś" : `Po ${Number(value).toLocaleString("pl-PL")} latach`
+                  Number(value) === 0 ? "Dziś" : `Po ${createNumberFormat().format(Number(value))} latach`
                 }
                 formatter={(value, name) => [
                   money.format(Number(value)),
@@ -334,7 +335,7 @@ export default function CompoundInterestCalculator() {
 
         <div className={styles.chartSummary}>
           <p>
-            Po {years} latach około <strong>{Math.max(0, gainShare).toFixed(0)}%</strong>{" "}
+            Po {years} latach około <strong>{formatFixed(Math.max(0, gainShare), 0)}%</strong>{" "}
             wartości końcowej pochodzi z wypracowanego wzrostu, a reszta z wpłat.
           </p>
         </div>

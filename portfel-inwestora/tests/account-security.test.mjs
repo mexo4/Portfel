@@ -11,6 +11,7 @@ import {
   isSessionIdle,
 } from "../src/lib/security-settings.ts";
 import { normalizeUserProfile } from "../src/lib/profile.ts";
+import { AUTH_RATE_LIMIT_POLICIES } from "../src/lib/server/auth-rate-limit.ts";
 
 test("only the offered idle limits are accepted, and none is the default", () => {
   for (const value of [null, 15, 30, 60, 240, 1440]) assert.equal(isIdleLogoutChoice(value), true, String(value));
@@ -48,6 +49,8 @@ test("the sign-in route asks for the code before it makes a session; the changes
     assert.match(await read(file), /isSameOriginMutation\(request\)/, file);
   }
   assert.match(await read("app/api/auth/login/verify/route.ts"), /applyAuthRateLimit\(request, "signInCode"/);
+  assert.ok(login.indexOf('"signInCodeSend", user.id') > 0 && login.indexOf('"signInCodeSend", user.id') < login.indexOf("sendNewSignInCode(user.id"));
+  assert.deepEqual(AUTH_RATE_LIMIT_POLICIES.signInCodeSend, { limit: 20, identityLimit: 6, windowMs: 60 * 60_000 });
   const auth = await read("lib/server/auth.ts");
   assert.match(auth, /isSessionIdle\(sessionUser\.last_seen_at, sessionUser\.idle_logout_minutes\)/);
   assert.equal(auth.match(/DELETE FROM sign_in_codes WHERE user_id = \$1/g).length, 2, "both password changes drop waiting codes");

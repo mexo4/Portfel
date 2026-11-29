@@ -5,10 +5,11 @@ import { ACTIVITY_HEARTBEAT_MS } from "@/lib/security-settings";
 
 /** Shared between tabs, so work in one tab keeps the others signed in. */
 const STORAGE_KEY = "mexo.last-activity";
-const INPUT_EVENTS = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"] as const;
+// Not "scroll": the app scrolls on its own too. The wheel and a finger cover the user's scrolling.
+const INPUT_EVENTS = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "touchmove"] as const;
 
 /**
- * Signs out after the chosen time without a click, key, pointer move or scroll. It also tells the
+ * Signs out after the chosen time without a click, key, pointer move, wheel or touch. It also tells the
  * server about real activity (at most once a minute), which ends an idle session even if this tab
  * was closed or asleep.
  */

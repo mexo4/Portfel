@@ -29,6 +29,8 @@ export async function POST(request: Request) {
 
     // The password was right, but this account also wants the code from its mailbox.
     if (user.security?.twoFactorEmail) {
+      const tooMany = await applyAuthRateLimit(request, "signInCodeSend", user.id);
+      if (tooMany) return tooMany;
       const pending = await sendNewSignInCode(user.id, "login", getPublicOrigin(request));
       return NextResponse.json({ twoFactorRequired: true, ...pending });
     }

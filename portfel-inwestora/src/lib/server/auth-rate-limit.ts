@@ -18,6 +18,8 @@ export const AUTH_RATE_LIMIT_POLICIES = {
   accountExport: { limit: 4, identityLimit: 2, windowMs: 60 * 60_000 },
   accountDeletion: { limit: 8, identityLimit: 8, windowMs: 60 * 60_000 },
   signInCode: { limit: 12, identityLimit: 12, windowMs: 15 * 60_000 },
+  // Every new code brings five new tries, so the number of codes per account is limited too.
+  signInCodeSend: { limit: 20, identityLimit: 6, windowMs: 60 * 60_000 },
 } satisfies Record<string, AuthRateLimitPolicy>;
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };

@@ -90,3 +90,14 @@ test("a CFD with a quote history is priced from it, not from a stored price", as
   const source = await (await import("node:fs/promises")).readFile(new URL("../src/lib/server/portfolio-history.ts", import.meta.url), "utf8");
   assert.match(source, /const filePrice = date === today && !historyPoints\.length \? segment\.resultOnly\?\.filePrice : undefined;/);
 });
+
+test("the sources of the result list an imported result once", async () => {
+  const { buildProfitBreakdown } = await import("../src/lib/profit-breakdown.ts");
+  const portfolio = {
+    id: "p", assets: [], sales: [], accounts: [account], instruments: [],
+    realizedAdjustments: [saved("a1", "2026-03-05", 300, { importKey: "xtb:close:1:result" }), saved("a3", "2026-03-06", -7, { importKey: "fee-row:result" })],
+    operations: [...operations, operation("fee-row", "FEE", "2026-03-06", 7), operation("own-fee", "FEE", "2026-03-07", 2)],
+  };
+  const breakdown = buildProfitBreakdown({ portfolios: [portfolio], fxRates: { PLN: 1 }, flowsProfitLossPln: 291 });
+  assert.deepEqual(Object.fromEntries(breakdown.sources.map((item) => [item.key, item.amountPln])), { "manual-results": 293, "cash-fees": -2 });
+});

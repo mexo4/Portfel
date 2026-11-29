@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import FormattedNumberInput from "@/components/FormattedNumberInput";
 import {
   formatCurrency,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/utils";
 import { addMonths, getDepositState, getLoanState, getWealthItemValue } from "@/lib/wealth-instruments";
 import WealthReportPanel from "@/components/WealthReportPanel";
-import { usePageView } from "@/components/usePageView";
+import { buildWealthSectionTotals, getWealthSectionOf, WEALTH_SECTION_IDS, WEALTH_SECTIONS, type WealthSectionId } from "@/lib/wealth-sections";
 import type {
   CurrencyCode,
   FxRates,
@@ -31,6 +32,10 @@ type WealthWorkspaceProps = {
   onChange: (profile: UserProfile) => void;
   /** Every real portfolio with its summary, for the wealth report. */
   portfolioSummaries?: Array<{ portfolio: InvestmentPortfolio; summary: PortfolioSummary }>;
+  /** One kind of holding with its form and list; without it, the overview of everything. */
+  section?: WealthSectionId;
+  /** Keeps the chosen portfolios and currency in a link. */
+  getHref?: (href: string) => string;
 };
 
 type WealthDraft = {
@@ -79,11 +84,11 @@ const LIABILITY_CATEGORIES: Array<{ value: WealthCategory; label: string }> = [
 
 const CURRENCY_OPTIONS = ["PLN", "USD", "EUR", "GBP", "CHF", "CZK"];
 
-const createEmptyWealthDraft = (): WealthDraft => ({
+const createEmptyWealthDraft = (section?: WealthSectionId): WealthDraft => ({
   editingId: null,
-  kind: "asset",
+  kind: section ? WEALTH_SECTIONS[section].kind : "asset",
   name: "",
-  category: "house",
+  category: section ? WEALTH_SECTIONS[section].categories[0] : "house",
   value: 0,
   currency: "PLN",
   addedAt: getTodayDateInputValue(),
@@ -146,13 +151,16 @@ export default function WealthWorkspace({
   fxRates,
   onChange,
   portfolioSummaries = [],
+  section,
+  getHref = (href) => href,
 }: WealthWorkspaceProps) {
-  const { view: openView } = usePageView("wealth");
+  const sectionConfig = section ? WEALTH_SECTIONS[section] : null;
   const nameRef = useRef<HTMLInputElement | null>(null);
   const valueRef = useRef<HTMLInputElement | null>(null);
   const dateRef = useRef<HTMLInputElement | null>(null);
-  const [draft, setDraft] = useState<WealthDraft>(() => createEmptyWealthDraft());
+  const [draft, setDraft] = useState<WealthDraft>(() => createEmptyWealthDraft(section));
   const [error, setError] = useState<string | null>(null);
+  const categoryOptions = getCategoriesForKind(draft.kind).filter((option) => !sectionConfig || (sectionConfig.categories as readonly string[]).includes(option.value));
 
   const rows = useMemo(
     () =>
@@ -227,16 +235,7 @@ export default function WealthWorkspace({
   };
 
   const resetDraft = () => {
-    setDraft(createEmptyWealthDraft());
-    setError(null);
-  };
-
-  const handleKindChange = (kind: WealthItemKind) => {
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      kind,
-      category: kind === "asset" ? "house" : "mortgage",
-    }));
+    setDraft(createEmptyWealthDraft(section));
     setError(null);
   };
 
@@ -351,78 +350,86 @@ export default function WealthWorkspace({
     }
   };
 
-  // Both groups stay mounted, so a half-filled form survives a visit to another tab.
-  const group = (view: "pulpit" | "lista") => ({ display: openView === view ? "contents" : "none" });
+  const today = getTodayDateInputValue();
+  const rateToPln = (currency: string) => getCurrencyRate(currency, fxRates);
+  const totalsOf = (id: WealthSectionId) => buildWealthSectionTotals(profile.wealthItems, id, today, rateToPln);
+  const fxNote = missingFxCurrencies.length > 0 ? (
+    <p className="field-note mt-4">
+      Brak kursu FX dla {missingFxCurrencies.join(", ")}. Do czasu
+      odświeżenia kursów przeliczenie używa 1:1.
+    </p>
+  ) : null;
+  const metric = (label: string, value: string, tone?: string) => (
+    <article className="metric-card" key={label}><span>{label}</span><strong className={tone}>{value}</strong></article>
+  );
+
+  if (!section || !sectionConfig) {
+    return (
+      <section className="wealth-workspace">
+        <WealthReportPanel portfolioSummaries={portfolioSummaries} wealthItems={profile.wealthItems} fxRates={fxRates} />
+        <section className="panel wealth-summary-panel">
+          <div className="sprint-panel-head">
+            <div>
+              <p className="eyebrow">Majątek</p>
+              <h2 className="section-title">Poza portfelami</h2>
+            </div>
+            <span className="tag">{profile.wealthItems.length} pozycji</span>
+          </div>
+
+          <div className="wealth-summary-grid mt-6">
+            {metric("Wartość aktywów", formatCurrency(summary.assetsValuePln))}
+            {metric("Wartość pasywów", formatCurrency(summary.liabilitiesValuePln))}
+            {metric("Majątek netto", formatCurrency(summary.netWorthPln), summary.netWorthPln >= 0 ? "tone-positive" : "tone-negative")}
+            {metric("Prognoza za rok", formatCurrency(summary.projectedNetWorthNextYearPln))}
+          </div>
+
+          <nav className="wealth-sections mt-4" aria-label="Rodzaje majątku">
+            {WEALTH_SECTION_IDS.map((id) => {
+              const totals = totalsOf(id);
+              return (
+                <Link key={id} href={getHref(WEALTH_SECTIONS[id].href)} prefetch={false}>
+                  <span>{WEALTH_SECTIONS[id].label}</span>
+                  <strong>{formatCurrency(totals.valuePln)}</strong>
+                  <small>{totals.count === 0 ? "Dodaj pierwszą pozycję" : `Pozycji: ${totals.count}`}</small>
+                </Link>
+              );
+            })}
+          </nav>
+          {fxNote}
+        </section>
+      </section>
+    );
+  }
+
+  const totals = totalsOf(section);
+  const sectionRows = rows.filter((row) => getWealthSectionOf(row.item) === section);
+  const sectionMetrics = section === "deposits"
+    ? [metric("Wartość teraz", formatCurrency(totals.valuePln)), metric("Wpłacony kapitał", formatCurrency(totals.principalPln)), metric("Narosłe odsetki netto", formatCurrency(totals.interestPln), totals.interestPln > 0 ? "tone-positive" : undefined), metric("Odsetki netto na koniec lokat", formatCurrency(totals.interestAtMaturityPln))]
+    : section === "loans"
+      ? [metric("Do spłaty", formatCurrency(totals.valuePln)), metric("Najbliższe raty", formatCurrency(totals.nextInstallmentsPln)), metric("Odsetki zapłacone", formatCurrency(totals.paidInterestPln)), metric("Odsetki do zapłaty", formatCurrency(totals.remainingInterestPln))]
+      : [metric("Wartość teraz", formatCurrency(totals.valuePln)), metric("Prognoza za rok", formatCurrency(totals.nextYearPln)), metric("Zmiana w rok", `${totals.nextYearPln > totals.valuePln ? "+" : ""}${formatCurrency(round(totals.nextYearPln - totals.valuePln, 2))}`, totals.nextYearPln > totals.valuePln ? "tone-positive" : totals.nextYearPln < totals.valuePln ? "tone-negative" : undefined), metric("Liczba pozycji", String(totals.count))];
 
   return (
     <section className="wealth-workspace">
-      <div style={group("pulpit")}>
-      <WealthReportPanel portfolioSummaries={portfolioSummaries} wealthItems={profile.wealthItems} fxRates={fxRates} />
-      <section className="panel wealth-summary-panel">
-        <div className="sprint-panel-head">
-          <div>
-            <p className="eyebrow">Majątek</p>
-            <h2 className="section-title">Pulpit majątku</h2>
-          </div>
-          <span className="tag">{profile.wealthItems.length} pozycji</span>
-        </div>
-
-        <div className="wealth-summary-grid mt-6">
-          <article className="metric-card">
-            <span>Wartość aktywów</span>
-            <strong>{formatCurrency(summary.assetsValuePln)}</strong>
-          </article>
-          <article className="metric-card">
-            <span>Wartość pasywów</span>
-            <strong>{formatCurrency(summary.liabilitiesValuePln)}</strong>
-          </article>
-          <article className="metric-card">
-            <span>Majątek netto</span>
-            <strong
-              className={summary.netWorthPln >= 0 ? "tone-positive" : "tone-negative"}
-            >
-              {formatCurrency(summary.netWorthPln)}
-            </strong>
-          </article>
-          <article className="metric-card metric-card-muted">
-            <span>Prognoza za rok</span>
-            <strong>{formatCurrency(summary.projectedNetWorthNextYearPln)}</strong>
-          </article>
-        </div>
-
-        {missingFxCurrencies.length > 0 ? (
-          <p className="field-note mt-4">
-            Brak kursu FX dla {missingFxCurrencies.join(", ")}. Do czasu
-            odświeżenia kursów przeliczenie używa 1:1.
-          </p>
-        ) : null}
+      <section className="panel wealth-summary-panel" aria-label={`Podsumowanie: ${sectionConfig.label}`}>
+        <div className="wealth-summary-grid">{sectionMetrics}</div>
+        {totals.nextDate ? <p className="field-note mt-4">{section === "deposits" ? "Najbliższy koniec lokaty" : "Najbliższa rata"}: {formatDate(totals.nextDate)}.</p> : null}
+        {section === "loans" ? <p className="field-note">Raty i odsetki liczymy dla kredytów z harmonogramem spłat.</p> : null}
+        <p className="field-note">Te pozycje liczą się do majątku. Nie zmieniają gotówki ani wyników portfeli inwestycyjnych.</p>
+        {fxNote}
       </section>
-
-      </div>
-      <div style={group("lista")}>
       <section className="panel wealth-entry-panel">
         <div className="sprint-panel-head">
           <div>
             <p className="eyebrow">Pozycje poza portfelem</p>
             <h2 className="section-title">
-              {draft.editingId ? "Edytuj pozycje" : "Dodaj aktywo lub pasywo"}
+              {draft.editingId ? sectionConfig.editTitle : sectionConfig.addTitle}
             </h2>
           </div>
-          <span className="tag">{draft.kind === "asset" ? "aktywo" : "pasywo"}</span>
         </div>
 
         <div className="wealth-form-grid mt-6">
-          <label className="field">
-            <span>Typ</span>
-            <select
-              value={draft.kind}
-              onChange={(event) => handleKindChange(event.target.value as WealthItemKind)}
-            >
-              <option value="asset">Aktywo</option>
-              <option value="liability">Pasywo</option>
-            </select>
-          </label>
-
+          {categoryOptions.length > 1 ? (
           <label className="field">
             <span>Kategoria</span>
             <select
@@ -434,13 +441,14 @@ export default function WealthWorkspace({
                 }))
               }
             >
-              {getCategoriesForKind(draft.kind).map((option) => (
+              {categoryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
           </label>
+          ) : null}
 
           <label className="field">
             <span>Nazwa</span>
@@ -453,7 +461,7 @@ export default function WealthWorkspace({
                   name: event.target.value,
                 }))
               }
-              placeholder="np. mieszkanie, samochód, kredyt"
+              placeholder={sectionConfig.namePlaceholder}
             />
           </label>
 
@@ -596,16 +604,15 @@ export default function WealthWorkspace({
       <section className="panel wealth-list-panel">
         <div className="sprint-panel-head">
           <div>
-            <p className="eyebrow">Lista majątku</p>
-            <h2 className="section-title">Aktywa i pasywa</h2>
+            <p className="eyebrow">Lista</p>
+            <h2 className="section-title">{sectionConfig.label}</h2>
           </div>
         </div>
 
         <div className="wealth-list mt-6">
-          {rows.map(({ item, value, projectedValue, projectedValuePln, valuePln, detail }) => (
+          {sectionRows.map(({ item, value, projectedValue, projectedValuePln, valuePln, detail }) => (
             <article key={item.id} className="wealth-item-card">
               <div>
-                <span className="tag">{item.kind === "asset" ? "aktywo" : "pasywo"}</span>
                 <h3>{item.name}</h3>
                 <p className="table-note">
                   {getCategoryLabel(item.category, item.kind)} / dodano{" "}
@@ -655,14 +662,11 @@ export default function WealthWorkspace({
             </article>
           ))}
 
-          {rows.length === 0 ? (
-            <p className="field-note">
-              Nie dodano jeszcze pozycji majątku poza inwestycjami.
-            </p>
+          {sectionRows.length === 0 ? (
+            <p className="field-note">{sectionConfig.empty}</p>
           ) : null}
         </div>
       </section>
-      </div>
     </section>
   );
 }

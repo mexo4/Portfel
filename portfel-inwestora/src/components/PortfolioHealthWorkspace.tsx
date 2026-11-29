@@ -6,6 +6,7 @@ import { buildCurrencyExposure } from "@/lib/currency-exposure";
 import { getPortfolioInstrumentClass } from "@/lib/geographic-allocation";
 import { instrumentKeyOf } from "@/lib/instrument-chart";
 import { calculateCashBalances, ensurePortfolioCoreModel } from "@/lib/operation-engine";
+import { getLedgerOperations } from "@/lib/cash-mode";
 import { assessPortfolioHealth, HEALTH_SEVERITY_LABELS, HEALTH_WEIGHTS, type HealthInput } from "@/lib/portfolio-health";
 import { convertCurrency } from "@/lib/pricing";
 
@@ -29,7 +30,7 @@ export default function PortfolioHealthWorkspace() {
     }));
     const cash = workspace.selectedPortfolios.flatMap((portfolio) => {
       const core = ensurePortfolioCoreModel(portfolio);
-      return calculateCashBalances(core.operations ?? [], core.accounts).map((balance) => ({
+      return calculateCashBalances(getLedgerOperations(core), core.accounts).map((balance) => ({
         account: `${core.accounts?.find((account) => account.id === balance.accountId)?.name ?? "Konto"} (${portfolio.name})`,
         currency: balance.currency,
         value: convertCurrency(balance.amount, balance.currency, base, workspace.fxRates),

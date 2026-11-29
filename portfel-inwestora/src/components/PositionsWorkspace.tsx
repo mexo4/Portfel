@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { CfdSourceNote, ChartEventNotes, ChartReportList, ChartStyleSwitch, InstrumentChartLegend, InstrumentPriceChartBody, RangePicker, useInstrumentChartData, type RangeKey } from "@/components/InstrumentChartsWorkspace";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
-import { getAssetEntryHref, getDividendEntryHref, getLatestLot, type AssetEntrySide } from "@/lib/asset-entry-prefill";
+import { getAssetEntryHref, getDividendEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide } from "@/lib/asset-entry-prefill";
 import { getCfdFigures, getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
 import { getCfdDailyPercent, getCfdHeldValue } from "@/lib/cfd-holding";
 import { getAssetClassGroup } from "@/lib/geographic-allocation";
@@ -83,9 +83,11 @@ function useHoldingActions(group: PortfolioAssetGroup, showPortfolio: boolean, h
   if (targetId) operationsParams.set("cel", targetId);
   const actions: HoldingAction[] = [];
   if (lot) {
+    const variant = getEntryVariant(lot);
+    const [buyLabel, sellLabel] = variant === "cfd" ? ["Dołóż do pozycji", "Zamknij pozycję"] : variant === "short" ? ["Sprzedaj więcej", "Odkup"] : ["Kup", "Sprzedaj"];
     actions.push(
-      { key: "buy", label: "Kup", shortLabel: "Kup", entrySide: "buy", href: workspace.getReadHref(getAssetEntryHref(lot.id, "buy", targetId)) },
-      { key: "sell", label: "Sprzedaj", shortLabel: "Sprzedaj", entrySide: "sell", href: workspace.getReadHref(getAssetEntryHref(lot.id, "sell", targetId)) },
+      { key: "buy", label: buyLabel, shortLabel: variant === "cfd" ? "Dołóż" : variant === "short" ? "Sprzedaj" : "Kup", entrySide: "buy", href: workspace.getReadHref(getAssetEntryHref(lot.id, "buy", targetId, variant)) },
+      { key: "sell", label: sellLabel, shortLabel: variant === "cfd" ? "Zamknij" : variant === "short" ? "Odkup" : "Sprzedaj", entrySide: "sell", href: workspace.getReadHref(getAssetEntryHref(lot.id, "sell", targetId, variant)) },
     );
     if (paysDividends) actions.push({ key: "dividend", label: "Dodaj dywidendę", shortLabel: "Dywidenda", href: workspace.getReadHref(getDividendEntryHref(lot.id, targetId)) });
   }
@@ -94,7 +96,8 @@ function useHoldingActions(group: PortfolioAssetGroup, showPortfolio: boolean, h
   // With the form already open it changes on the click itself. Waiting for the new address would
   // leave the previous instrument in the form for a moment, ready to be bought or sold.
   const applyToOpenForm = (action: HoldingAction, event: MouseEvent) => {
-    if (!action.entrySide || !lot || searchParams.get("add") !== "asset") return;
+    // A CFD or a short opens its own page, so the form open here is not filled with it.
+    if (!action.entrySide || !lot || getEntryVariant(lot) !== "asset" || searchParams.get("add") !== "asset") return;
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     workspace.prefillAssetEntry({ lotId: lot.id, targetPortfolioId: targetId ?? null, side: action.entrySide, again: true });
   };

@@ -99,7 +99,8 @@ test("single and aggregate income views render source-first pairs and keep watch
   assert.match(cash, /amountInPln=\{dividend\.hasReliablePlnAnchor \? dividend\.netAmountPln : undefined\}/);
   assert.match(dashboard, /amountInPln=\{forecast\.nextPayment\.hasReliablePlnAnchor \? forecast\.nextPayment\.netAmountPln : undefined\}/);
   assert.match(route, /presentationCurrency=\{workspace\.presentationCurrency\} fxRates=\{workspace\.fxRates\}/);
-  assert.match(route, /suffix="netto"/);
+  // Each of the three amounts in a history row is named above it.
+  assert.match(route, /<small>Netto<\/small>/);
   assert.match(upcoming, /!isWatchlistOnly && event\.estimatedGrossAmount !== undefined/);
   assert.match(upcoming, /Szacowana dywidenda brutto/);
   assert.match(upcoming, /Szacowany podatek/);

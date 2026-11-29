@@ -38,6 +38,7 @@ import {
   getPortfolioAccountArchivedDate,
   getPortfolioInstrumentId,
 } from "@/lib/operation-engine";
+import { applyCashFreeMode, type CashMode } from "@/lib/cash-mode";
 import { createHash } from "node:crypto";
 import https from "node:https";
 import {
@@ -2223,7 +2224,8 @@ export const buildPortfolioHistory = async ({
   assets,
   sales,
   realizedAdjustments,
-  operations = [],
+  operations: storedOperations = [],
+  cashMode = "unset",
   accounts = [],
   benchmarks = [],
   presentationCurrency = "PLN",
@@ -2234,6 +2236,8 @@ export const buildPortfolioHistory = async ({
   sales: PortfolioSale[];
   realizedAdjustments: PortfolioRealizedAdjustment[];
   operations?: PortfolioOperation[];
+  /** "off": the cash is not kept, so every trade and income is money paid in or taken out. */
+  cashMode?: CashMode;
   accounts?: PortfolioAccount[];
   benchmarks?: PortfolioBenchmarkDefinition[];
   presentationCurrency?: CurrencyCode;
@@ -2241,6 +2245,8 @@ export const buildPortfolioHistory = async ({
   includeAssetSeries?: boolean;
   onProgress?: (progress: PortfolioHistoryProgressUpdate) => void;
 }): Promise<PortfolioHistoryResponse> => {
+  const isCashFree = cashMode === "off";
+  const operations = isCashFree ? applyCashFreeMode(storedOperations) : storedOperations;
   const normalizedPresentationCurrency = toCurrencyCode(presentationCurrency, "PLN");
   const buildStartedAt = performance.now();
   const today = toDateInputValue(new Date().toISOString());
@@ -2354,6 +2360,9 @@ export const buildPortfolioHistory = async ({
     fxSeriesByCode,
     operations
   );
+  // Without cash, the trades that have no cash row are money paid in and taken out as well, and
+  // XIRR has to see them. The map is copied before the ledger's flows are added to it.
+  const unrecordedFlows = isCashFree ? Array.from(legacyCashflows.events) : [];
   const netInvestedEvents = legacyCashflows.events;
   if (legacyCashflows.hasUnmirroredSale) {
     // It is not known whether the cash ledger already holds this money, so neither
@@ -2694,7 +2703,12 @@ export const buildPortfolioHistory = async ({
   // Keep the external ledger movements alongside the derived history. This is
   // intentionally a narrow feed: buys, sells, dividends and internal
   // transfers stay inside the portfolio and must never become XIRR cash flows.
-  const externalCashFlows = cashLedgerEvents.externalCashFlowEntries
+  const externalCashFlows = [
+    ...cashLedgerEvents.externalCashFlowEntries,
+    ...unrecordedFlows
+      .filter(([, amountPln]) => round(amountPln) !== 0)
+      .map(([date, amountPln]) => ({ date, amountPln, kind: amountPln > 0 ? "DEPOSIT" as const : "WITHDRAW" as const })),
+  ]
     .sort((left, right) => left.date.localeCompare(right.date))
     .map(({ date, amountPln, kind }) => {
       const presentationRateToPln = getHistoricalFxRateForDate(
@@ -2784,7 +2798,7 @@ export const buildPortfolioHistory = async ({
         : {}),
     externalCashFlows,
     ...(cashShortfallSince ? { cashShortfallSince } : {}),
-    ...(legacyCashflows.salesWithoutCashRecord > 0
+    ...(!isCashFree && legacyCashflows.salesWithoutCashRecord > 0
       ? { salesWithoutCashRecord: legacyCashflows.salesWithoutCashRecord }
       : {}),
   };
@@ -2999,6 +3013,7 @@ export const buildAggregatePortfolioHistory = async ({
         sales: scope.sales,
         realizedAdjustments: scope.realizedAdjustments,
         operations: scope.operations ?? [],
+        cashMode: scope.cashMode,
         accounts: scope.accounts ?? [],
         presentationCurrency: normalizedPresentationCurrency,
         includeAssetSeries: false,

@@ -7,6 +7,8 @@ import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent as R
 import PageViewTabs from "@/components/PageViewTabs";
 import { getPageViews, withPageView } from "@/lib/page-views";
 import { getWorkspaceRoute, type WorkspaceRouteKey } from "@/lib/workspace-routes";
+import PageHelp from "@/components/PageHelp";
+import { PAGE_HELP } from "@/lib/page-help";
 import { getPortfolioScopeIds, getWorkspaceReadHref, type PortfolioScopeSelection } from "@/lib/portfolio-selection";
 import { findOperationsHeldTwice } from "@/lib/xtb-import-valuation";
 import PortfolioScopePicker from "@/components/PortfolioScopePicker";
@@ -66,6 +68,12 @@ type WorkspaceIconName =
   | "dividendCalendar"
   | "calendarFeeds"
   | "recurring"
+  | "cfd"
+  | "shortSelling"
+  | "deposits"
+  | "loans"
+  | "realEstate"
+  | "movables"
   | "fire"
   | "compoundInterest"
   | "settings"
@@ -107,6 +115,12 @@ const WORKSPACE_ICON_DRAWINGS: Record<WorkspaceIconName, ReactNode> = {
   dividendCalendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /><circle cx="12" cy="15.500" r="2.500" /></>,
   calendarFeeds: <><path d="M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8" /><circle cx="6" cy="18" r="1.500" /></>,
   recurring: <><path d="M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4" /><path d="M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4" /></>,
+  cfd: <><path d="M3 17l6-6 4 4 8-9" /><path d="M15 6h6v6" /><path d="M3 21h18" /></>,
+  shortSelling: <><path d="M3 7l6 6 4-4 8 9" /><path d="M15 18h6v-6" /></>,
+  deposits: <><rect x="3" y="4" width="18" height="15" rx="2" /><circle cx="12" cy="11.500" r="3.500" /><path d="M12 8v1.500M12 13.500V15M6 19v2M18 19v2" /></>,
+  loans: <><path d="M3 9 12 4l9 5H3Z" /><path d="M6 9v8M10 9v8M14 9v8M18 9v8M3 20h18" /></>,
+  realEstate: <><path d="M4 21V4h10v17" /><path d="M14 10h6v11M2 21h20M7 8h1M10 8h1M7 12h1M10 12h1M7 16h1M10 16h1" /></>,
+  movables: <><path d="M5 16v2M19 16v2" /><path d="M3 16v-4l2-5h14l2 5v4H3Z" /><path d="M3 12h18M7 14h1M16 14h1" /></>,
   fire: <path d="M12 3c1 4 6 5.500 6 11a6 6 0 0 1-12 0c0-2.500 1.200-4 2.500-5 .200 2 1.300 3 2.500 3-.500-3 .000-6 1-9Z" />,
   compoundInterest: <><path d="M6 18 18 6" /><circle cx="7.500" cy="7.500" r="2.500" /><circle cx="16.500" cy="16.500" r="2.500" /></>,
   admin: <><path d="M12 3 4 6v5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6z" /><path d="m9 12 2 2 4-4" /></>,
@@ -120,12 +134,13 @@ export function WorkspaceIcon({ name }: { name: WorkspaceIconName }) {
 }
 
 type NavigationItem = { key: WorkspaceRouteKey; href: string; label: string; icon: WorkspaceIconName; keywords?: string; featureGate?: EntitlementFeature };
-type NavigationGroupId = "portfolio" | "analysis" | "instruments" | "market" | "tools";
+type NavigationGroupId = "portfolio" | "wealth" | "analysis" | "instruments" | "market" | "tools";
 type NavigationGroup = { id: NavigationGroupId; label: string; items: NavigationItem[] };
 
 const NAV_GROUPS_STORAGE_KEY = "mexo.workspace.nav-groups";
 const DEFAULT_NAV_GROUP_STATE: Record<NavigationGroupId, boolean> = {
   portfolio: true,
+  wealth: true,
   analysis: true,
   instruments: true,
   market: true,
@@ -157,11 +172,19 @@ const navigationGroups: NavigationGroup[] = [
   { id: "portfolio", label: "Portfel", items: [
     { key: "portfolios", href: "/portfolios", label: "Portfele", icon: "portfolios", keywords: "rachunki konta" },
     { key: "positions", href: "/portfolio/positions", label: "Pozycje", icon: "positions", keywords: "aktywa bieżące" },
+    { key: "cfd", href: "/portfolio/cfd", label: "Forex / CFD", icon: "cfd", keywords: "forex cfd kontrakty dźwignia lot indeksy waluty surowce" },
+    { key: "shortSelling", href: "/portfolio/short", label: "Krótka sprzedaż", icon: "shortSelling", keywords: "short pozycja krótka odkup spadki" },
     { key: "operations", href: "/portfolio/operations", label: "Operacje", icon: "operations", keywords: "historia transakcje" },
     { key: "dividends", href: "/portfolio/dividends", label: "Dywidendy", icon: "dividends", keywords: "dywidendy dochód wypłaty spółek" },
     { key: "cash", href: "/portfolio/cash", label: "Gotówka", icon: "cash", keywords: "gotówka saldo wpłaty wypłaty przelewy" },
     { key: "recurring", href: "/portfolio/recurring", label: "Operacje cykliczne", icon: "recurring", keywords: "stałe wpłaty plan dca ike co miesiąc" },
-    { key: "wealth", href: "/wealth", label: "Majątek", icon: "wealth", keywords: "aktywa netto" },
+  ] },
+  { id: "wealth", label: "Majątek", items: [
+    { key: "wealth", href: "/wealth", label: "Przegląd majątku", icon: "wealth", keywords: "majątek netto aktywa pasywa raport" },
+    { key: "deposits", href: "/wealth/deposits", label: "Lokaty", icon: "deposits", keywords: "lokata bankowa oszczędności odsetki kapitalizacja" },
+    { key: "loans", href: "/wealth/loans", label: "Kredyty", icon: "loans", keywords: "kredyt hipoteczny pożyczka zobowiązania raty harmonogram" },
+    { key: "realEstate", href: "/wealth/real-estate", label: "Nieruchomości", icon: "realEstate", keywords: "mieszkanie dom działka" },
+    { key: "movables", href: "/wealth/movables", label: "Ruchomości", icon: "movables", keywords: "samochód motocykl złoto sztuka kolekcje" },
   ] },
   { id: "analysis", label: "Analiza", items: [
     { key: "performance", href: "/analytics/performance", label: "Wyniki", icon: "performance", keywords: "wynik stopa zwrotu xirr cagr" },
@@ -231,7 +254,13 @@ const routeMeta: Record<WorkspaceRouteKey, { eyebrow: string; title: string; bre
   events: { eyebrow: "Rynek", title: "Kalendarz raportów", breadcrumb: "Rynek / Kalendarz raportów", description: "Nadchodzące raporty okresowe spółek GPW." },
   meetings: { eyebrow: "Rynek", title: "Walne zgromadzenia", breadcrumb: "Rynek / Walne zgromadzenia", description: "Nadchodzące zwyczajne i nadzwyczajne walne zgromadzenia spółek GPW." },
   portfolios: { eyebrow: "Portfel", title: "Portfele", breadcrumb: "Portfel / Portfele", description: "Zarządzaj realnymi portfelami i typami rachunków." },
-  wealth: { eyebrow: "Portfel", title: "Majątek", breadcrumb: "Portfel / Majątek", description: "Łączny obraz aktywów ujętych w Mexo." },
+  wealth: { eyebrow: "Majątek", title: "Przegląd majątku", breadcrumb: "Majątek / Przegląd", description: "Portfele inwestycyjne, lokaty, nieruchomości, ruchomości i kredyty razem." },
+  cfd: { eyebrow: "Portfel", title: "Forex i CFD", breadcrumb: "Portfel / Forex i CFD", description: "Otwieranie i zamykanie kontraktów CFD, także na pary walutowe." },
+  shortSelling: { eyebrow: "Portfel", title: "Krótka sprzedaż", breadcrumb: "Portfel / Krótka sprzedaż", description: "Sprzedaż pożyczonych walorów i ich późniejszy odkup." },
+  deposits: { eyebrow: "Majątek", title: "Lokaty", breadcrumb: "Majątek / Lokaty", description: "Lokaty z narosłymi odsetkami i terminem zakończenia." },
+  loans: { eyebrow: "Majątek", title: "Kredyty", breadcrumb: "Majątek / Kredyty", description: "Kredyty i pożyczki: saldo, raty i odsetki." },
+  realEstate: { eyebrow: "Majątek", title: "Nieruchomości", breadcrumb: "Majątek / Nieruchomości", description: "Mieszkania, domy i działki z ich wartością w czasie." },
+  movables: { eyebrow: "Majątek", title: "Ruchomości", breadcrumb: "Majątek / Ruchomości", description: "Samochody, złoto, kolekcje i inne rzeczy o wartości." },
   settings: { eyebrow: "Ustawienia", title: "Konto i preferencje", breadcrumb: "Ustawienia", description: "Ustawienia konta i preferencje aplikacji." },
 };
 
@@ -475,7 +504,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
       </header>
       <main className="workspace-content" id="workspace-content" tabIndex={-1}>
         <div className="workspace-page-bar">
-          <header className="workspace-page-header"><div><span className="workspace-breadcrumb">{meta.breadcrumb}</span><h1>{meta.title} <span className="workspace-page-help" title={meta.description} aria-label={`O stronie: ${meta.description}`} role="img">?</span></h1><p>{meta.description}</p></div></header>
+          <header className="workspace-page-header"><div><span className="workspace-breadcrumb">{meta.breadcrumb}</span><h1>{meta.title} <PageHelp title={meta.title} description={meta.description} points={PAGE_HELP[route]} /></h1><p>{meta.description}</p></div></header>
           {showSectionTabs ? <nav ref={sectionTabsRef} className="workspace-section-tabs" aria-label={`Sekcja ${currentNavigationGroup.label}`}>{currentNavigationGroup.items.map((item) => <Link key={item.key} href={getWorkspaceHref(item.href)} prefetch={false} className={route === item.key ? "is-active" : undefined} aria-current={route === item.key ? "page" : undefined}>{item.label}</Link>)}</nav> : null}
         </div>
         <Suspense fallback={null}><PageViewTabs route={route} getHref={getWorkspaceHref} label={meta.title} /></Suspense>
@@ -486,7 +515,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
 
     <nav className="workspace-bottom-nav" aria-label="Nawigacja mobilna">
       <NavigationLink item={withWorkspaceContext(directNavigation[0]!)} active={route === "dashboard"} />
-      <NavigationLink item={withWorkspaceContext({ key: "positions", href: "/portfolio/positions", label: "Portfel", icon: "positions" })} active={isGroupActive(route, groupById("portfolio"))} />
+      <NavigationLink item={withWorkspaceContext({ key: "positions", href: "/portfolio/positions", label: "Portfel", icon: "positions" })} active={isGroupActive(route, groupById("portfolio")) || isGroupActive(route, groupById("wealth"))} />
       <NavigationLink item={withWorkspaceContext({ key: "watchlist", href: "/market/watchlist", label: "Rynek", icon: "watchlist" })} active={isGroupActive(route, groupById("market")) || isGroupActive(route, groupById("instruments"))} />
       <NavigationLink item={withWorkspaceContext({ key: "performance", href: "/analytics/performance", label: "Analiza", icon: "performance" })} active={isGroupActive(route, groupById("analysis"))} />
       <button ref={moreTriggerRef} type="button" className={isMoreOpen || route === "settings" || currentNavigationGroup?.id === "tools" ? "workspace-mobile-more is-active" : "workspace-mobile-more"} onClick={() => { closeAllOverlays(); setIsMoreOpen(true); }} aria-haspopup="dialog" aria-expanded={isMoreOpen}><WorkspaceIcon name="more" /><small>Więcej</small></button>

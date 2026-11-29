@@ -456,6 +456,50 @@ const buildRiskFreeLookup = (rates: RiskFreeRatePoint[] | null) => {
   };
 };
 
+/** The benchmark's day-to-day changes, keyed by the days they join, and those within the range. */
+const getBenchmarkDailyReturns = (
+  benchmark: PortfolioBenchmarkHistorySeries,
+  periodStart: string | undefined,
+  periodEnd: string | undefined
+) => {
+  const byDays = new Map<string, number>();
+  const inRange: PortfolioDailyReturn[] = [];
+  const points = [...benchmark.points].sort((left, right) => left.date.localeCompare(right.date));
+  for (let index = 1; index < points.length; index += 1) {
+    const previous = points[index - 1]!;
+    const point = points[index]!;
+    if (!(previous.pricePln > 0) || !Number.isFinite(point.pricePln)) continue;
+    const returnDecimal = point.pricePln / previous.pricePln - 1;
+    byDays.set(`${previous.date}|${point.date}`, returnDecimal);
+    if ((!periodStart || previous.date >= periodStart) && (!periodEnd || point.date <= periodEnd)) {
+      inRange.push({
+        startDate: previous.date,
+        endDate: point.date,
+        returnDecimal,
+        resultPln: 0,
+        previousValuePln: previous.pricePln,
+        valuePln: point.pricePln,
+      });
+    }
+  }
+  return { byDays, inRange };
+};
+
+/**
+ * The benchmark's yearly returns over the same days as the portfolio's, for the calendar table.
+ * Unlike the risk metrics it needs no matched observations and works for several portfolios.
+ */
+export const buildBenchmarkCalendarReturns = (
+  benchmark: PortfolioBenchmarkHistorySeries | undefined,
+  portfolioReturns: PortfolioDailyReturn[]
+) => {
+  if (!benchmark || !portfolioReturns.length) return [];
+  return buildCalendarReturns(
+    getBenchmarkDailyReturns(benchmark, portfolioReturns[0]!.startDate, portfolioReturns.at(-1)!.endDate).inRange,
+    "year"
+  );
+};
+
 const calculateBenchmarkRiskMetrics = ({
   returns,
   benchmark,
@@ -485,28 +529,11 @@ const calculateBenchmarkRiskMetrics = ({
       yearlyReturns: [],
     };
   }
-  const benchmarkReturns = new Map<string, number>();
-  const points = [...benchmark.points].sort((left, right) => left.date.localeCompare(right.date));
-  const periodStart = returns[0]?.startDate;
-  const periodEnd = returns.at(-1)?.endDate;
-  const benchmarkDailyReturns: PortfolioDailyReturn[] = [];
-  for (let index = 1; index < points.length; index += 1) {
-    const previous = points[index - 1]!;
-    const point = points[index]!;
-    if (!(previous.pricePln > 0) || !Number.isFinite(point.pricePln)) continue;
-    const returnDecimal = point.pricePln / previous.pricePln - 1;
-    benchmarkReturns.set(`${previous.date}|${point.date}`, returnDecimal);
-    if ((!periodStart || previous.date >= periodStart) && (!periodEnd || point.date <= periodEnd)) {
-      benchmarkDailyReturns.push({
-        startDate: previous.date,
-        endDate: point.date,
-        returnDecimal,
-        resultPln: 0,
-        previousValuePln: previous.pricePln,
-        valuePln: point.pricePln,
-      });
-    }
-  }
+  const { byDays: benchmarkReturns, inRange: benchmarkDailyReturns } = getBenchmarkDailyReturns(
+    benchmark,
+    returns[0]?.startDate,
+    returns.at(-1)?.endDate
+  );
   const aligned = returns.flatMap((portfolioReturn) => {
     const benchmarkReturn = benchmarkReturns.get(`${portfolioReturn.startDate}|${portfolioReturn.endDate}`);
     return benchmarkReturn === undefined ? [] : [{ portfolioReturn, benchmarkReturn }];

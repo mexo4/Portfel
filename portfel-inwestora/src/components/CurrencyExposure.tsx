@@ -8,6 +8,7 @@ import { instrumentKeyOf } from "@/lib/instrument-chart";
 import { calculateCashBalances, ensurePortfolioCoreModel } from "@/lib/operation-engine";
 import { convertCurrency } from "@/lib/pricing";
 import { formatCurrency } from "@/lib/utils";
+import { getLedgerOperations } from "@/lib/cash-mode";
 import type { EtfCurrencyWeight } from "@/types/portfolio";
 import { createNumberFormat } from "@/lib/regional-format";
 
@@ -62,7 +63,7 @@ export default function CurrencyExposure() {
     }));
     const cash = workspace.selectedPortfolios.flatMap((portfolio) => {
       const core = ensurePortfolioCoreModel(portfolio);
-      return calculateCashBalances(core.operations ?? [], core.accounts).map((balance) => ({ currency: balance.currency, value: convertCurrency(balance.amount, balance.currency, base, workspace.fxRates) }));
+      return calculateCashBalances(getLedgerOperations(core), core.accounts).map((balance) => ({ currency: balance.currency, value: convertCurrency(balance.amount, balance.currency, base, workspace.fxRates) }));
     });
     return buildCurrencyExposure({ holdings, cash, profiles });
   }, [base, profiles, workspace.fxRates, workspace.groupedAssets, workspace.selectedPortfolios]);

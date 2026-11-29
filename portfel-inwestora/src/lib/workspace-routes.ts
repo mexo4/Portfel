@@ -30,6 +30,12 @@ export type WorkspaceRouteKey =
   | "dividendCalendar"
   | "calendarFeeds"
   | "recurring"
+  | "cfd"
+  | "shortSelling"
+  | "deposits"
+  | "loans"
+  | "realEstate"
+  | "movables"
   | "fire"
   | "compoundInterest"
   | "settings";
@@ -42,6 +48,8 @@ export const getWorkspaceRoute = (pathname: string | null): WorkspaceRouteKey =>
   if (pathname.startsWith("/portfolio/dividends")) return "dividends";
   if (pathname.startsWith("/portfolio/cash")) return "cash";
   if (pathname.startsWith("/portfolio/recurring")) return "recurring";
+  if (pathname.startsWith("/portfolio/cfd")) return "cfd";
+  if (pathname.startsWith("/portfolio/short")) return "shortSelling";
   if (pathname.startsWith("/portfolio/import")) return "import";
   if (pathname.startsWith("/analytics/performance")) return "performance";
   if (pathname.startsWith("/analytics/health")) return "health";
@@ -69,6 +77,10 @@ export const getWorkspaceRoute = (pathname: string | null): WorkspaceRouteKey =>
   if (pathname.startsWith("/market/general-meetings")) return "meetings";
   if (pathname.startsWith("/market/events")) return "events";
   if (pathname.startsWith("/portfolios")) return "portfolios";
+  if (pathname.startsWith("/wealth/deposits")) return "deposits";
+  if (pathname.startsWith("/wealth/loans")) return "loans";
+  if (pathname.startsWith("/wealth/real-estate")) return "realEstate";
+  if (pathname.startsWith("/wealth/movables")) return "movables";
   if (pathname.startsWith("/wealth")) return "wealth";
   if (pathname.startsWith("/settings")) return "settings";
   return "dashboard";

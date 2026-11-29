@@ -28,7 +28,7 @@ test("account names saved with the old ASCII defaults are shown with Polish lett
 test("the screens named in the 2026-11-25 report use Polish letters", () => {
   const expectations = [
     ["src/components/AssetTable.tsx", ["Bieżące pozycje", "Średni zakup", ">Ilość<"], ["Biezace pozycje", "Sredni zakup"]],
-    ["src/components/WealthWorkspace.tsx", ["Pulpit majątku", "Działka", "Samochód", "Złoto"], ["Dashboard majatku", "Dzialka", "Samochod", "Zloto"]],
+    ["src/components/WealthWorkspace.tsx", ["Majątek netto", "Działka", "Samochód", "Złoto"], ["Dashboard majatku", "Dzialka", "Samochod", "Zloto"]],
     ["src/components/DividendCashWorkspace.tsx", ["Konto wpływu", "Ilość akcji", "Dzień wypłaty"], ["Konto wplywu", "Ilosc akcji", "Payment date"]],
     ["src/components/UserProfilePanel.tsx", ["Imię i nazwisko"], ["Imie i nazwisko"]],
     ["src/components/ChangePasswordPanel.tsx", ["Zmiana hasła"], ["Zmiana hasla"]],

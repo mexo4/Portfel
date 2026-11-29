@@ -1,5 +1,6 @@
 "use client";
 
+import { CashDeclinedError } from "@/lib/cash-mode";
 import { useMemo, useState } from "react";
 import {
   RECURRING_FREQUENCIES,
@@ -47,8 +48,8 @@ export default function RecurringOperationsPanel({
       await onPortfolioChange(next);
       setMessage({ text: success, isError: false });
       return true;
-    } catch {
-      setMessage({ text: "Nie udało się zapisać zmian. Spróbuj ponownie.", isError: true });
+    } catch (error) {
+      setMessage({ text: error instanceof CashDeclinedError ? error.message : "Nie udało się zapisać zmian. Spróbuj ponownie.", isError: true });
       return false;
     } finally {
       setSaving(false);

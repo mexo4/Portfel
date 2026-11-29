@@ -21,6 +21,7 @@ import {
   getDefaultCurrencyAccountId,
   getPortfolioInstrumentId,
 } from "@/lib/operation-engine";
+import { CashDeclinedError, getLedgerOperations } from "@/lib/cash-mode";
 import { convertCurrency, convertFromPln } from "@/lib/pricing";
 import { normalizeSymbol } from "@/lib/ticker";
 import {
@@ -327,8 +328,8 @@ export default function DividendCashWorkspace({
           : right.paymentDate.localeCompare(left.paymentDate));
   }, [dividendHistoryCurrency, dividendHistoryEndDate, dividendHistoryQuery, dividendHistorySort, dividendHistoryStartDate, dividends]);
   const cashBalances = useMemo(
-    () => calculateCashBalances(portfolio.operations ?? [], portfolio.accounts ?? []),
-    [portfolio.accounts, portfolio.operations]
+    () => calculateCashBalances(getLedgerOperations(portfolio), portfolio.accounts ?? []),
+    [portfolio]
   );
   const cashHistory = useMemo(() => buildCashHistory(portfolio), [portfolio]);
   const selectedDividendInstrument =
@@ -787,8 +788,8 @@ export default function DividendCashWorkspace({
     try {
       await replaceOperations([...(portfolio.operations ?? []), operation]);
       setCashDraft(getDefaultCashDraft(portfolio));
-    } catch {
-      setCashError("Nie udało się zapisać operacji gotówkowej. Dane formularza pozostały zachowane.");
+    } catch (error) {
+      setCashError(error instanceof CashDeclinedError ? error.message : "Nie udało się zapisać operacji gotówkowej. Dane formularza pozostały zachowane.");
     } finally {
       setIsSavingCash(false);
     }

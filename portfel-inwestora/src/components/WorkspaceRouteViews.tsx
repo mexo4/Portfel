@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { cloneElement, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
 import AssetTable from "@/components/AssetTable";
@@ -13,6 +13,10 @@ import ConfigurableDashboard from "@/components/ConfigurableDashboard";
 import CurrencyExposure from "@/components/CurrencyExposure";
 import StructureOverTime from "@/components/StructureOverTime";
 import WealthTimeline from "@/components/WealthTimeline";
+import type { WealthSectionId } from "@/lib/wealth-sections";
+import DerivativeWorkspace from "@/components/DerivativeWorkspace";
+import CashModePanel from "@/components/CashModePanel";
+import { getAssetEntryHref, getEntryVariant } from "@/lib/asset-entry-prefill";
 import CorporateEventsPanel from "@/components/CorporateEventsPanel";
 import DividendIncomeDashboard from "@/components/DividendIncomeDashboard";
 import InstrumentChartsWorkspace from "@/components/InstrumentChartsWorkspace";
@@ -93,14 +97,24 @@ export function WorkspacePositionsPage() {
   const entrySide = searchParams.get("strona") === "sprzedaj" ? "sell" : "buy";
   const resetAssetEntryForm = workspace.resetAssetEntryForm;
   const prefillAssetEntry = workspace.prefillAssetEntry;
+  // A CFD and a short have forms of their own; a link naming one leads there.
+  const entryLot = entryLotId ? workspace.portfolios.flatMap((portfolio) => portfolio.assets).find((asset) => asset.id === entryLotId) : undefined;
+  const entryVariant = entryLot ? getEntryVariant(entryLot) : "asset";
+  const router = useRouter();
+  const derivativeHref = isAddAssetOpen && entryLotId && entryVariant !== "asset"
+    ? workspace.getReadHref(getAssetEntryHref(entryLotId, entrySide, entryTargetId ?? undefined, entryVariant))
+    : null;
   useEffect(() => {
-    if (isAddAssetOpen) resetAssetEntryForm();
-    return () => { if (isAddAssetOpen) resetAssetEntryForm(); };
+    if (derivativeHref) router.replace(derivativeHref);
+  }, [derivativeHref, router]);
+  useEffect(() => {
+    if (isAddAssetOpen) resetAssetEntryForm("asset");
+    return () => { if (isAddAssetOpen) resetAssetEntryForm("asset"); };
   }, [isAddAssetOpen, resetAssetEntryForm]);
   // Declared after the reset on purpose: the form is cleared first, then filled.
   useEffect(() => {
-    if (isAddAssetOpen) prefillAssetEntry({ lotId: entryLotId, targetPortfolioId: entryTargetId, side: entrySide });
-  }, [entryLotId, entrySide, entryTargetId, isAddAssetOpen, prefillAssetEntry]);
+    if (isAddAssetOpen && !derivativeHref) prefillAssetEntry({ lotId: entryLotId, targetPortfolioId: entryTargetId, side: entrySide });
+  }, [derivativeHref, entryLotId, entrySide, entryTargetId, isAddAssetOpen, prefillAssetEntry]);
   const [view, setView] = useState<"list" | "table">(() => {
     try { return typeof window !== "undefined" && window.localStorage.getItem("mexo.positions.view") === "table" ? "table" : "list"; } catch { return "list"; }
   });
@@ -115,7 +129,8 @@ const withIncomeView = (element: ReactNode, view: "dividends" | "cash") =>
 
 export function WorkspaceCashPage() {
   const workspace = usePortfolioWorkspace();
-  return <div className="workspace-page">{withIncomeView(workspace.incomeWorkspace, "cash")}</div>;
+  const shown = workspace.isAllPortfoliosSelected ? workspace.selectedPortfolios : workspace.activePortfolio ? [workspace.activePortfolio] : [];
+  return <div className="workspace-page">{shown.map((portfolio) => <CashModePanel key={portfolio.id} portfolio={portfolio} context="cash" />)}{withIncomeView(workspace.incomeWorkspace, "cash")}</div>;
 }
 
 export function WorkspaceOperationsPage() {
@@ -242,8 +257,8 @@ export function WorkspaceInstrumentsPage() {
   const isAllPortfoliosSelected = workspace.isAllPortfoliosSelected;
   const resetAssetEntryForm = workspace.resetAssetEntryForm;
   useEffect(() => {
-    if (!isAllPortfoliosSelected) resetAssetEntryForm();
-    return () => { if (!isAllPortfoliosSelected) resetAssetEntryForm(); };
+    if (!isAllPortfoliosSelected) resetAssetEntryForm("asset");
+    return () => { if (!isAllPortfoliosSelected) resetAssetEntryForm("asset"); };
   }, [isAllPortfoliosSelected, resetAssetEntryForm]);
   return <div className="workspace-page workspace-instruments-page">{workspace.isAllPortfoliosSelected ? <section className="panel"><p className="eyebrow">Instrumenty · {workspace.portfolioScopeLabel}</p><h2 className="section-title">Dodaj instrument do portfela</h2><p className="section-copy">Wyszukiwanie i dodawanie działają w wybranym zakresie; zapis wymaga jawnego wskazania rzeczywistego portfela.</p></section> : null}{workspace.assetEntryWorkspace}</div>;
 }
@@ -322,7 +337,7 @@ function AggregateDividendHistory() {
     {filtered.length ? <ul className="workspace-aggregate-dividend-list">{filtered.slice(0, limit).map(({ portfolio, dividend }) => <li key={`${portfolio.id}:${dividend.id}`}>
       <span className="income-aggregate-dividend-source"><strong>{dividend.symbol} · {dividend.instrumentName}</strong><small>{portfolio.name} · wypłata {formatDate(dividend.paymentDate)} · {dividend.currency} · {dividend.isAutomatic ? "Automatycznie" : "Ręcznie"}</small></span>
       <span className="income-aggregate-dividend-values">
-        <IncomeCurrencyAmount amount={dividend.netAmount} sourceCurrency={dividend.currency} presentationCurrency={workspace.presentationCurrency} fxRates={workspace.fxRates} verifiedCurrencies={workspace.verifiedFxCurrencies} amountInPln={dividend.hasReliablePlnAnchor ? dividend.netAmountPln : undefined} suffix="netto" />
+        <span className="income-aggregate-dividend-detail"><small>Netto</small><IncomeCurrencyAmount amount={dividend.netAmount} sourceCurrency={dividend.currency} presentationCurrency={workspace.presentationCurrency} fxRates={workspace.fxRates} verifiedCurrencies={workspace.verifiedFxCurrencies} amountInPln={dividend.hasReliablePlnAnchor ? dividend.netAmountPln : undefined} /></span>
         <span className="income-aggregate-dividend-detail"><small>Brutto</small><IncomeCurrencyAmount amount={dividend.grossAmount} sourceCurrency={dividend.currency} presentationCurrency={workspace.presentationCurrency} fxRates={workspace.fxRates} verifiedCurrencies={workspace.verifiedFxCurrencies} amountInPln={dividend.hasReliablePlnAnchor ? dividend.grossAmountPln : undefined} /></span>
         <span className="income-aggregate-dividend-detail"><small>Podatek</small><IncomeCurrencyAmount amount={dividend.withholdingTax + dividend.domesticTax} sourceCurrency={dividend.currency} presentationCurrency={workspace.presentationCurrency} fxRates={workspace.fxRates} verifiedCurrencies={workspace.verifiedFxCurrencies} amountInPln={dividend.hasReliablePlnAnchor ? dividend.grossAmountPln - dividend.netAmountPln : undefined} /></span>
       </span>
@@ -332,14 +347,26 @@ function AggregateDividendHistory() {
 }
 
 export function WorkspacePortfoliosPage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page workspace-portfolios-page"><SelectedPortfolioOverview />{workspace.portfolioManagementWorkspace}</div>; }
+export function WorkspaceCfdPage() { const { view } = usePageView("cfd"); return <DerivativeWorkspace variant="cfd" view={view} />; }
+export function WorkspaceShortSellingPage() { const { view } = usePageView("shortSelling"); return <DerivativeWorkspace variant="short" view={view} />; }
+
+/** The wealth screen: the overview, or the page of one kind of holding. */
+const withWealthSection = (element: ReactNode, getHref: (href: string) => string, section?: WealthSectionId) =>
+  isValidElement<{ section?: WealthSectionId; getHref?: (href: string) => string }>(element)
+    ? cloneElement(element, { key: section ?? "overview", section, getHref })
+    : element;
+
 export function WorkspaceWealthPage() {
   const workspace = usePortfolioWorkspace();
   const { view } = usePageView("wealth");
   return (
     <div className="workspace-page workspace-wealth-page">
-      {/* The form keeps what was typed while another tab is open, so it is hidden, not removed. */}
-      <div hidden={view === "w-czasie"}>{workspace.wealthWorkspace}</div>
-      {view === "w-czasie" ? <WealthTimeline /> : null}
+      {view === "w-czasie" ? <WealthTimeline /> : withWealthSection(workspace.wealthWorkspace, workspace.getReadHref)}
     </div>
   );
+}
+
+export function WorkspaceWealthSectionPage({ section }: { section: WealthSectionId }) {
+  const workspace = usePortfolioWorkspace();
+  return <div className="workspace-page workspace-wealth-page">{withWealthSection(workspace.wealthWorkspace, workspace.getReadHref, section)}</div>;
 }

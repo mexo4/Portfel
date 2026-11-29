@@ -14,6 +14,14 @@ export const PAGE_VIEWS = {
     { id: "podsumowanie", label: "Podsumowanie", keywords: "wartość wynik xirr cagr" },
     { id: "okresy", label: "Okresy", keywords: "miesięczne roczne najlepszy najgorszy dzień" },
   ],
+  cfd: [
+    { id: "dodaj", label: "Nowa transakcja" },
+    { id: "otwarte", label: "Otwarte pozycje", keywords: "otwarte cfd forex zamknij" },
+  ],
+  shortSelling: [
+    { id: "dodaj", label: "Nowa transakcja" },
+    { id: "otwarte", label: "Otwarte pozycje", keywords: "otwarte krótkie odkup" },
+  ],
   structure: [
     { id: "sklad", label: "Skład", keywords: "klasy aktywów kraje koncentracja" },
     { id: "w-czasie", label: "W czasie", keywords: "struktura w czasie udział portfeli" },
@@ -34,7 +42,6 @@ export const PAGE_VIEWS = {
   ],
   wealth: [
     { id: "pulpit", label: "Pulpit majątku" },
-    { id: "lista", label: "Aktywa i pasywa", keywords: "dodaj aktywo kredyt lokata nieruchomość" },
     { id: "w-czasie", label: "W czasie" },
   ],
 } as const satisfies Partial<Record<WorkspaceRouteKey, readonly PageView[]>>;

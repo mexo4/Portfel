@@ -676,6 +676,8 @@ export type PortfolioHistoryScope = {
   realizedAdjustments: PortfolioRealizedAdjustment[];
   operations?: PortfolioOperation[];
   accounts?: PortfolioAccount[];
+  /** Set by the server from the stored portfolio; a client's value is ignored. */
+  cashMode?: "tracked" | "off" | "unset";
 };
 
 export type PortfolioAssetHistorySeriesPoint = {

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import IncomeCurrencyAmount from "@/components/IncomeCurrencyAmount";
+import DividendsByInstrumentPanel from "@/components/DividendsByInstrumentPanel";
 import {
   Bar,
   BarChart,
@@ -305,6 +306,7 @@ export default function DividendIncomeDashboard({ dividends, portfolios, fxRates
           })}</div> : <div className="income-source-empty">Po zaksięgowaniu pierwszej dywidendy zobaczysz tu jej źródło.</div>}
         </section>
       </div>
+      <DividendsByInstrumentPanel dividends={received} currency={currency} fxRates={fxRates} />
     </div>
   );
 }

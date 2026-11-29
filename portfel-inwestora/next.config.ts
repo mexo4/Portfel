@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
     tsconfigPath: process.env.MEXO_BUILD_TSCONFIG?.trim() || "tsconfig.json",
   },
   outputFileTracingRoot: workspaceRoot,
+  // Bundled into a server chunk, pdfjs looks for its worker file beside that chunk and finds none:
+  // in a production build every PDF read failed (bond interest tables and issue letters showed as 0).
+  // Loaded from node_modules it finds its own files.
+  serverExternalPackages: ["pdfjs-dist"],
   headers: async () => [
     {
       source: "/:path*",

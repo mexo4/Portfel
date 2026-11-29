@@ -129,3 +129,9 @@ test("an old series is said to be sold in its month only, and a rate that was no
   const server = await readFile(new URL("../src/lib/server/treasury-bonds.ts", import.meta.url), "utf8");
   assert.match(server, /\.\.\.\(letterUrl && !letterText \? \{ ratesIncomplete: true \} : \{\}\)/);
 });
+
+// Seen only in a production build: the bundled library could not find its worker, so no PDF was read.
+test("the PDF library stays outside the server bundle", async () => {
+  const config = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
+  assert.match(config, /serverExternalPackages: \["pdfjs-dist"\]/);
+});

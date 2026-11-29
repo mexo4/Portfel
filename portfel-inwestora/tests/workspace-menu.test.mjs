@@ -52,6 +52,14 @@ test("old addresses of moved functions lead to their new pages and keep the port
   }
 });
 
+// The HTTP check of the GPW workflow needs a built app and a database, so a renamed title only failed there.
+test("the title that the GPW HTTP check looks for is the events page's title", async () => {
+  const script = await readFile(new URL("../scripts/run-gpw-quality-http-e2e.mjs", import.meta.url), "utf8");
+  const expected = script.match(/\(await appPage\.text\(\)\)\.includes\("([^"]+)"\)/)?.[1];
+  assert.ok(expected, "the check was rewritten; update this test with it");
+  assert.equal(shell.match(/^  events: \{ eyebrow: "[^"]*", title: "([^"]+)"/m)?.[1], expected);
+});
+
 test("the old pages redirect before showing anything", async () => {
   for (const page of Object.keys(MOVED_VIEWS)) {
     const source = await readFile(pageFile(page), "utf8");

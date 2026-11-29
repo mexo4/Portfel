@@ -9,15 +9,22 @@ import { buildPortfolioHistory } from "@/lib/server/portfolio-history";
 import { getPortfolioAssetGroupKey } from "@/lib/ticker";
 import type { CurrencyCode, InvestmentPortfolio, PortfolioAsset, PortfolioSale } from "@/types/portfolio";
 
-/** Open lots by instrument, with the lots sold, which are known only from their sales. */
+/**
+ * The lots that say what an instrument is: its open ones, as on the Pozycje list. Only an
+ * instrument sold in full is judged by its sales. A sold lot often carries just the generic
+ * "stock" of an old import; beside open lots confirmed as a fund it would only read as a
+ * contradiction ("Niezweryfikowany typ").
+ */
 const lotsByInstrument = (assets: PortfolioAsset[], sales: PortfolioSale[]) => {
   const lots = new Map<string, PortfolioAsset[]>();
   const add = (key: string, lot: PortfolioAsset) => lots.set(key, [...(lots.get(key) ?? []), lot]);
   for (const asset of assets) add(getPortfolioAssetGroupKey(asset), asset);
+  const held = new Set(lots.keys());
   for (const sale of sales) {
     for (const allocation of sale.allocations ?? []) {
       const kind = allocation.kind ?? sale.kind;
       const symbol = allocation.symbol ?? sale.symbol;
+      if (held.has(getPortfolioAssetGroupKey({ kind, symbol }))) continue;
       add(getPortfolioAssetGroupKey({ kind, symbol }), {
         kind,
         symbol,

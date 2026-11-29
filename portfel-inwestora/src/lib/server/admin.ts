@@ -17,6 +17,7 @@ type AdminUserRow = {
   user_role: string;
   tester_access: boolean;
   espi_access: boolean;
+  two_factor_email: boolean;
   profile_json: string;
   portfolio_json: string;
   created_at: string;
@@ -38,6 +39,8 @@ export type AdminUserOverview = {
   role: "user" | "admin";
   testerAccess: boolean;
   espiAccess: boolean;
+  /** Asks for a code from the mailbox after the password. */
+  twoFactorEmail: boolean;
   country: string;
   preferredBroker: string;
   experienceLevel: string;
@@ -110,6 +113,7 @@ const toAdminUserOverview = (row: AdminUserRow): AdminUserOverview => {
     role: row.user_role === "admin" ? "admin" : "user",
     testerAccess: row.tester_access === true,
     espiAccess: row.espi_access === true,
+    twoFactorEmail: row.two_factor_email === true,
     country: parseProfileValue(row.profile_json, "country"),
     preferredBroker: parseProfileValue(row.profile_json, "preferredBroker"),
     experienceLevel: parseProfileValue(row.profile_json, "experienceLevel"),
@@ -147,6 +151,7 @@ export const getAdminDashboardData = async (): Promise<AdminDashboardData | null
         users.user_role,
         users.tester_access,
         users.espi_access,
+        users.two_factor_email,
         users.profile_json,
         users.portfolio_json,
         users.created_at,

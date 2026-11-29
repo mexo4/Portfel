@@ -123,6 +123,25 @@ export default function AdminUsersPanel({ users, currentUserId }: AdminUsersPane
     }
   };
 
+  const handleDisableTwoFactor = async (user: AdminUserOverview) => {
+    const confirmed = window.confirm(
+      `Wyłączyć kod przy logowaniu dla ${user.displayName} (${user.email})? Zrób to tylko, gdy masz pewność, że prosi o to właściciel konta.`
+    );
+    if (!confirmed) return;
+    setPendingAccessUserId(user.id);
+    setAccessError(null);
+    try {
+      const response = await fetch(`/api/admin/users/${encodeURIComponent(user.id)}/two-factor`, { method: "DELETE" });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Nie udało się wyłączyć kodu.");
+      router.refresh();
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : "Nie udało się wyłączyć kodu.");
+    } finally {
+      setPendingAccessUserId(null);
+    }
+  };
+
   const updateAccess = async (user: AdminUserOverview, patch: Record<string, unknown>) => {
     setPendingAccessUserId(user.id);
     setAccessError(null);
@@ -185,6 +204,7 @@ export default function AdminUsersPanel({ users, currentUserId }: AdminUsersPane
                   </span>
                   <span className="tag">Email: {user.emailVerifiedAt ? "OK" : "Nie"}</span>
                   <span className="tag">Sesje: {user.activeSessions}</span>
+                  {user.twoFactorEmail ? <span className="tag">2FA</span> : null}
                   <span className="tag">
                     {user.assetsCount} lotów / {user.salesCount} sprzedaży
                   </span>
@@ -205,6 +225,7 @@ export default function AdminUsersPanel({ users, currentUserId }: AdminUsersPane
                     <span>Dostęp do: {formatDateTime(user.subscriptionExpiresAt ?? undefined)}</span>
                     <span>Źródło nadania: {user.subscriptionGrantSource ?? "brak"}</span>
                     <span>Rola: {user.role} · Tester: {user.testerAccess ? "tak" : "nie"}</span>
+                    <span>Kod przy logowaniu (2FA): {user.twoFactorEmail ? "włączony" : "wyłączony"}</span>
                   </div>
 
                   <div className="admin-profile-actions">
@@ -221,6 +242,11 @@ export default function AdminUsersPanel({ users, currentUserId }: AdminUsersPane
                       </select>
                     </label>
                     <label><input type="checkbox" checked={user.testerAccess} disabled={pendingAccessUserId === user.id || user.id === currentUserId} onChange={(event) => void updateAccess(user, { testerAccess: event.target.checked })} /> Dostęp Tester</label>
+                    {user.twoFactorEmail && user.id !== currentUserId ? (
+                      <button className="ghost-button" type="button" onClick={() => void handleDisableTwoFactor(user)} disabled={pendingAccessUserId === user.id}>
+                        Wyłącz 2FA
+                      </button>
+                    ) : null}
                     <button
                       className="ghost-button admin-danger-button"
                       type="button"

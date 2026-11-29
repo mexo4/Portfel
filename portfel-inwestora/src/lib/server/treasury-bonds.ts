@@ -36,7 +36,8 @@ import {
 } from "@/lib/portfolio-account-rules";
 
 // v2: the rates come from the official interest tables (v1 held rates computed without inflation).
-const SERIES_CACHE_PREFIX = "treasury-bond-series-v2:";
+// v3: v2 kept zero rates and fees stored while the server could not read the official PDF files.
+const SERIES_CACHE_PREFIX = "treasury-bond-series-v3:";
 const SERIES_CACHE_TTL_MS = 24 * 60 * 60 * 1_000;
 const INCOMPLETE_SERIES_CACHE_TTL_MS = 10 * 60 * 1_000;
 const PERIOD_LIST_CACHE_PREFIX = "treasury-bond-series-periods-v1:";
@@ -204,6 +205,8 @@ const parseSeriesMetadata = async (code: string) => {
       interestTableUrl,
       letterUrl,
     },
+    // The fee and the margin come from the issue letter: without it they are not to be trusted.
+    ...(letterUrl && !letterText ? { ratesIncomplete: true } : {}),
     resolvedAt: new Date().toISOString(),
   } satisfies TreasuryBondSeries;
 };
@@ -297,7 +300,7 @@ export const resolveTreasuryBondSeries = (code: string): Promise<TreasuryBondSer
       ...baseSeries,
       firstYearRate: rateSchedule[0]?.annualRate ?? baseSeries.firstYearRate,
       rateSchedule,
-      ratesIncomplete: !complete,
+      ratesIncomplete: !complete || baseSeries.ratesIncomplete === true,
       resolvedAt: new Date().toISOString(),
     } satisfies TreasuryBondSeries;
 

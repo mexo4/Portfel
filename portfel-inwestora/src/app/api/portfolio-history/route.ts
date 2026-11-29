@@ -61,7 +61,7 @@ type HistoryCacheStatus = "hit" | "stored" | "miss" | "shared";
  * 5: treasury bonds are valued with the official rate of each period (they had only the margin after the
  *    first year), and coupons are counted only from their payment day.
  */
-const HISTORY_ENGINE_VERSION = "5";
+const HISTORY_ENGINE_VERSION = "6";
 
 /**
  * `key` identifies a calculation in memory; `storeKey` is the same identity

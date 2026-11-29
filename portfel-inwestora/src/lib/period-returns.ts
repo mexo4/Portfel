@@ -9,6 +9,8 @@ export const RETURN_PERIODS = [
   { id: "6m", label: "6 mies.", days: 0, months: 6 },
   { id: "1y", label: "1 rok", days: 0, months: 12 },
   { id: "3y", label: "3 lata", days: 0, months: 36 },
+  // From the oldest quote that was fetched.
+  { id: "max", label: "Max", days: 0, months: 0 },
 ] as const;
 
 export type ReturnPeriodId = (typeof RETURN_PERIODS)[number]["id"];
@@ -42,7 +44,12 @@ export const calculatePeriodReturns = (points: PricePoint[], today: string) => {
   const empty = Object.fromEntries(RETURN_PERIODS.map((period) => [period.id, null])) as Record<ReturnPeriodId, number | null>;
   const last = points.at(-1);
   if (!last || last.date < addDays(today, -MAX_STALE_DAYS)) return empty;
+  const first = points.find((point) => point.close > 0);
   for (const period of RETURN_PERIODS) {
+    if (period.id === "max") {
+      if (first && first.date < last.date) empty.max = round((last.close / first.close - 1) * 100, 2);
+      continue;
+    }
     const start = period.months > 0 ? monthsBefore(last.date, period.months) : addDays(last.date, -period.days);
     let base: PricePoint | undefined;
     for (const point of points) {

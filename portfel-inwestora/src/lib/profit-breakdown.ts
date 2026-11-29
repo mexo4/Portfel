@@ -187,8 +187,12 @@ export const buildProfitBreakdown = ({
       sums["dividend-tax"] -= Math.max(0, dividend.grossAmountPln - dividend.netAmountPln);
     }
 
+    // A broker import saves some results beside their cash rows; the saved result is listed above.
+    const savedResults = new Set((portfolio.realizedAdjustments ?? []).flatMap((adjustment) => adjustment.importKey ?? []));
     for (const operation of portfolio.operations ?? []) {
       if (operation.metadata.cashImpact === false) continue;
+      if (savedResults.has(`${operation.id}:result`) ||
+        (typeof operation.metadata.importKey === "string" && savedResults.has(`${operation.metadata.importKey}:result`))) continue;
       const amount = Math.abs(operation.amount);
       switch (operation.operationType) {
         case "INTEREST":

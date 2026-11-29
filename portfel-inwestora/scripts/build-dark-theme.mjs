@@ -118,7 +118,8 @@ export const darkColor = (text, role) => {
       // A faint dark veil marks hover on white; on a dark panel the veil has to be light.
       // Slate and navy veils count too; a teal or red one is a tint and stays.
       if (L < 0.45 && chroma < 0.065 && alpha <= 0.2) return printColor([255, 255, 255], alpha * 0.9);
-      if (L >= 0.9 && neutral && alpha > 0.25) return surface(PANEL_L, alpha);
+      // A see-through light fill (a pale mint box) would read as a grey patch on a dark panel.
+      if (L >= 0.85 && alpha > 0.25) return surface(neutral ? PANEL_L : PANEL_L + 0.07, alpha);
       return text;
     }
     if (L >= 0.985) return surface(PANEL_L);

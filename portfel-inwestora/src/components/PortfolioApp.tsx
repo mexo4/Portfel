@@ -147,8 +147,11 @@ import {
 import { getUserProfilePersistenceFingerprint } from "@/lib/profile";
 import {
   createEmptyTreasuryBondDraft,
+  describeTreasuryBondSaleMonth,
   getTreasuryBondDisplayName,
   getTreasuryBondMaturityDate,
+  isTreasuryBondCode,
+  isTreasuryBondPurchaseDateInIssueWindow,
   normalizeTreasuryBondCode,
 } from "@/lib/treasury-bonds";
 import { getAssetEntryMode, getHeldInstrumentDraftFields, type AssetEntrySide } from "@/lib/asset-entry-prefill";
@@ -3738,6 +3741,13 @@ export default function PortfolioApp({
 
     if (!normalizedCode || bondDraft.quantity <= 0 || bondDraft.purchasePrice <= 0) {
       setBondError("Podaj kod obligacji, ilość, datę operacji i cenę zakupu.");
+      return;
+    }
+
+    // The maturity and every interest period are counted from the purchase date, so a date on which
+    // the series was not sold would give a made-up value.
+    if (isTreasuryBondCode(normalizedCode) && !isTreasuryBondPurchaseDateInIssueWindow(normalizedCode, purchaseDate)) {
+      setBondError(`Serię ${normalizedCode} sprzedawano tylko ${describeTreasuryBondSaleMonth(normalizedCode)}. Ustaw datę zakupu z tego miesiąca.`);
       return;
     }
 

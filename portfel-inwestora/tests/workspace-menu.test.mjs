@@ -28,7 +28,7 @@ test("every menu entry has a page of its own, with a title, an icon and a unique
 
 test("the functions that were hidden inside pages are in the menu", () => {
   const labels = menu.map((item) => item.label);
-  for (const label of ["Mapa cieplna", "Porównanie walorów", "Notowania i zwroty", "Plusy i minusy", "Skąd wynik", "Ryzyko",
+  for (const label of ["Mapa cieplna", "Porównanie walorów", "Notowania i zwroty", "Zyski i straty", "Skąd wynik", "Ryzyko",
     "Ekspozycja walutowa", "Kalendarz dywidend", "Subskrypcje kalendarza", "Operacje cykliczne", "Kalkulator FIRE", "Procent składany"]) {
     assert.ok(labels.includes(label), label);
   }

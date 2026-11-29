@@ -164,6 +164,24 @@ export const disableTwoFactor = async (userId: string, password: unknown) => {
   return getSecuritySettings(userId);
 };
 
+/**
+ * The way back in for someone whose codes do not arrive. An administrator can only turn the code
+ * off, never on, and not their own: that takes their password, in the settings.
+ */
+export const disableTwoFactorByAdmin = async (adminUserId: string, targetUserId: string) => {
+  if (adminUserId === targetUserId) {
+    throw new AccountSecurityError("Swój kod wyłączysz w Ustawieniach, podając hasło.", 400);
+  }
+  await withTransaction(async (transaction) => {
+    const changed = await transaction.query<{ id: string }>(
+      "UPDATE users SET two_factor_email = FALSE, updated_at = $1 WHERE id = $2 RETURNING id",
+      [new Date().toISOString(), targetUserId]
+    );
+    if (!changed[0]) throw new AccountSecurityError("Nie znaleziono konta.", 404);
+    await transaction.execute("DELETE FROM sign_in_codes WHERE user_id = $1", [targetUserId]);
+  });
+};
+
 /** Tells the owner about a sign-in, when they asked for that. A failure never stops the sign-in. */
 export const notifySignIn = async (userId: string, details: { userAgent: string | null; method: "password" | "google"; origin: string }) => {
   try {

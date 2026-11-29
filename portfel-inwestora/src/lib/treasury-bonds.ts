@@ -187,6 +187,24 @@ export const isTreasuryBondPurchaseDateInIssueWindow = (
   return year === parsed.issueYear && month === parsed.issueMonth;
 };
 
+const MONTHS_LOCATIVE = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"];
+
+/** Retail bonds are sold only in their series' issue month; "w maju 2018". */
+export const describeTreasuryBondSaleMonth = (code: string) => {
+  const { issueMonth, issueYear } = parseTreasuryBondCode(code);
+  return `w ${MONTHS_LOCATIVE[issueMonth - 1]} ${issueYear}`;
+};
+
+/**
+ * The rate of the series' latest started period, counted from its issue month. Null when it could
+ * not be read: a missing rate must not be shown as 0%.
+ */
+export const getCurrentSeriesRate = (series: Pick<TreasuryBondSeries, "rateSchedule" | "ratesIncomplete">) => {
+  const latest = series.rateSchedule?.at(-1);
+  if (!latest || (latest.source === "fallback" && !(latest.annualRate > 0))) return null;
+  return latest.annualRate;
+};
+
 export const getTreasuryBondMaturityDate = (purchaseDate: string, yearsToMaturity: number) =>
   addUtcYears(toDateInputValue(purchaseDate), yearsToMaturity);
 

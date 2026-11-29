@@ -17,6 +17,7 @@ import {
   type FireInputs,
 } from "./fire-calculator";
 import { createNumberFormat } from "@/lib/regional-format";
+import { getCalculatorStartValue, getSliderTrack } from "@/lib/calculator-start";
 
 const DEFAULT_INPUTS: FireInputs = {
   age: 30,
@@ -115,7 +116,7 @@ function SliderField({
         max={max}
         step={step}
         value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        style={getSliderTrack(value, min, max)} onChange={(event) => onChange(Number(event.target.value))}
       />
       <div className={styles.rangeScale}>
         <span>{min}{suffix}</span>
@@ -126,8 +127,13 @@ function SliderField({
   );
 }
 
-export default function FireCalculator() {
-  const [inputs, setInputs] = useState<FireInputs>(DEFAULT_INPUTS);
+export default function FireCalculator({ portfolioValuePln }: { portfolioValuePln?: number } = {}) {
+  // In the app the current portfolio is its real value, following the quotes until the user types one.
+  const startValue = getCalculatorStartValue(portfolioValuePln, DEFAULT_INPUTS.portfolio);
+  const isFromPortfolio = startValue === getCalculatorStartValue(portfolioValuePln, -1);
+  const [typedPortfolio, setTypedPortfolio] = useState<number | null>(null);
+  const [editedInputs, setInputs] = useState<FireInputs>(DEFAULT_INPUTS);
+  const inputs = useMemo(() => ({ ...editedInputs, portfolio: typedPortfolio ?? startValue }), [editedInputs, startValue, typedPortfolio]);
   const result = useMemo(() => calculateFire(inputs), [inputs]);
   const fiWidth = Math.min(100, Math.max(0, result.fiRatioPercent));
   const finalPoint = result.projection.at(-1) ?? result.projection[0]!;
@@ -137,7 +143,10 @@ export default function FireCalculator() {
   const update = <K extends keyof FireInputs>(key: K, value: FireInputs[K]) => {
     setInputs((current) => ({ ...current, [key]: value }));
   };
-  const reset = () => setInputs(DEFAULT_INPUTS);
+  const reset = () => {
+    setInputs(DEFAULT_INPUTS);
+    setTypedPortfolio(null);
+  };
 
   return (
     <section className={styles.calculatorShell} aria-label="Kalkulator FIRE">
@@ -151,7 +160,7 @@ export default function FireCalculator() {
         </div>
 
         <div className={styles.fieldsGrid}>
-          <MoneyInput id="fire-portfolio" label="Aktualny portfel" value={inputs.portfolio} onChange={(value) => update("portfolio", value)} hint="Wartość kapitału, który już pracuje." />
+          <MoneyInput id="fire-portfolio" label="Aktualny portfel" value={inputs.portfolio} onChange={setTypedPortfolio} hint={!isFromPortfolio ? "Wartość kapitału, który już pracuje." : typedPortfolio === null ? "Aktualna wartość Twojego portfela. Możesz wpisać inną kwotę." : "Twoja kwota. „Resetuj” przywraca wartość portfela."} />
           <MoneyInput id="fire-expenses" label="Miesięczne wydatki" value={inputs.monthlyExpenses} onChange={(value) => update("monthlyExpenses", value)} hint={inputs.monthlyExpenses >= 1 ? "Kwota potrzebna do wygodnego życia." : "Wpisz wydatki większe od zera. Przy 0 zł liczymy cel dla 1 zł miesięcznie, więc wynik nie ma sensu."} />
           <MoneyInput id="fire-contribution" label="Miesięczne inwestowanie" value={inputs.monthlyContribution} onChange={(value) => update("monthlyContribution", value)} hint="Regularna wpłata do portfela." />
           <label className={styles.field} htmlFor="fire-age">

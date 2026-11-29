@@ -318,6 +318,34 @@ export const buildCalendarReturns = (
   });
 };
 
+export type CalendarResultAmount = { year: number; month: number; amount: number };
+
+/**
+ * The result in money of each month, from the change of the total profit. It needs no complete
+ * return history, so the periods page has something to show when percentages are withheld.
+ */
+export const buildCalendarResultAmounts = (
+  points: PortfolioHistoryPoint[],
+  period: RiskAnalyticsPeriod
+): CalendarResultAmount[] => {
+  const sorted = sortUniqueHistoryPoints(points);
+  const endDate = sorted.at(-1)?.date;
+  if (!endDate) return [];
+  const startDate = periodStartDate(period, endDate);
+  const firstInRange = startDate === null ? 0 : sorted.findIndex((point) => point.date >= startDate);
+  // Before the first point of the whole history there is no profit yet.
+  let previous = firstInRange > 0 ? sorted[firstInRange - 1]!.profitLossPln : 0;
+  const months = new Map<string, CalendarResultAmount>();
+  for (const point of sorted.slice(firstInRange)) {
+    const key = point.date.slice(0, 7);
+    const month = months.get(key) ?? { year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)), amount: 0 };
+    month.amount += point.profitLossPln - previous;
+    previous = point.profitLossPln;
+    months.set(key, month);
+  }
+  return Array.from(months.values());
+};
+
 const rankCalendarReturn = (
   returns: PortfolioDailyReturn[],
   buckets: CalendarReturn[],

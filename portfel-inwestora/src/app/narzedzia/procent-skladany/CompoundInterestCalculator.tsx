@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import styles from "./page.module.css";
 import { createNumberFormat, formatFixed } from "@/lib/regional-format";
+import { getCalculatorStartValue, getSliderTrack } from "@/lib/calculator-start";
 
 type ProjectionPoint = {
   year: number;
@@ -133,6 +134,7 @@ function SliderField({
         max={max}
         step={step}
         value={value}
+        style={getSliderTrack(value, min, max)}
         onChange={(event) => onChange(Number(event.target.value))}
       />
       <div className={styles.rangeScale}>
@@ -143,8 +145,12 @@ function SliderField({
   );
 }
 
-export default function CompoundInterestCalculator() {
-  const [initial, setInitial] = useState(10_000);
+export default function CompoundInterestCalculator({ portfolioValuePln }: { portfolioValuePln?: number } = {}) {
+  // In the app the starting amount is the portfolio's value, following the quotes until the user types one.
+  const startValue = getCalculatorStartValue(portfolioValuePln, 10_000);
+  const isFromPortfolio = startValue === getCalculatorStartValue(portfolioValuePln, -1);
+  const [typedInitial, setInitial] = useState<number | null>(null);
+  const initial = typedInitial ?? startValue;
   const [monthlyContribution, setMonthlyContribution] = useState(1_000);
   const [annualReturn, setAnnualReturn] = useState(7);
   const [years, setYears] = useState(20);
@@ -170,7 +176,7 @@ export default function CompoundInterestCalculator() {
             type="button"
             className={styles.resetButton}
             onClick={() => {
-              setInitial(10_000);
+              setInitial(null);
               setMonthlyContribution(1_000);
               setAnnualReturn(7);
               setYears(20);
@@ -185,7 +191,7 @@ export default function CompoundInterestCalculator() {
             label="Kwota początkowa"
             value={initial}
             onChange={setInitial}
-            hint="Kapitał, od którego zaczynasz."
+            hint={!isFromPortfolio ? "Kapitał, od którego zaczynasz." : typedInitial === null ? "Aktualna wartość Twojego portfela. Możesz wpisać inną kwotę." : "Twoja kwota. „Resetuj” przywraca wartość portfela."}
           />
           <MoneyInput
             label="Miesięczna wpłata"

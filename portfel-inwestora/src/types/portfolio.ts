@@ -942,6 +942,8 @@ export type PortfolioHistoryResponse = {
   presentationTwrStatusReason?: string;
   /** First day the cash ledger falls below zero by more than rounding: deposits are missing. */
   cashShortfallSince?: string;
+  /** Sales the cash ledger knows nothing about: the history counts their proceeds as taken out. */
+  salesWithoutCashRecord?: number;
   /** External cash movements needed for money-weighted return (XIRR). */
   externalCashFlows?: PortfolioExternalCashFlow[];
   assetSeries: PortfolioAssetHistorySeries[];

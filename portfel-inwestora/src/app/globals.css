@@ -11306,6 +11306,13 @@ textarea {
 .comparison-chip.is-active { color: var(--text); border-color: var(--line-strong); background: var(--surface-strong); }
 .comparison-chip:disabled { cursor: not-allowed; opacity: .45; }
 .comparison-chip i { width: 10px; height: 10px; border-radius: 3px; }
+.comparison-chip-added { display: inline-flex; align-items: center; gap: 2px; }
+.comparison-chip-remove { width: 24px; min-height: 32px; padding: 0; border: 0; color: var(--muted); font: inherit; font-size: 1rem; background: transparent; cursor: pointer; }
+.comparison-chip-remove:hover { color: var(--text); }
+.instrument-picker { display: grid; gap: 8px; margin-top: 16px; }
+.instrument-picker-modes { flex-wrap: wrap; justify-self: start; }
+.instrument-picker-field { max-width: 420px; }
+.instrument-picker-results { max-height: 300px; overflow-y: auto; }
 .comparison-results { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 0; padding: 0; list-style: none; font-size: .8rem; }
 .comparison-results li { display: inline-flex; align-items: center; gap: 6px; }
 .comparison-results i { width: 10px; height: 10px; border-radius: 3px; }

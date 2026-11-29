@@ -191,8 +191,8 @@ export function WorkspacePeriodReturnsPage() {
 export function WorkspaceProfitSourcesPage() { const workspace = usePortfolioWorkspace(); return <PortfolioPerformanceResults {...workspaceHistoryProps(workspace)} isAggregate={workspace.isAllPortfoliosSelected} breakdownPortfolios={workspace.selectedPortfolios} fixedView="zrodla" />; }
 export function WorkspaceRiskPage() { const workspace = usePortfolioWorkspace(); return <PortfolioPerformanceResults {...workspaceHistoryProps(workspace)} isAggregate={workspace.isAllPortfoliosSelected} breakdownPortfolios={workspace.selectedPortfolios} fixedView="ryzyko" />; }
 export function WorkspaceCurrenciesPage() { return <div className="workspace-page workspace-analysis-page"><CurrencyExposure /></div>; }
-export function WorkspaceFirePage() { return <div className="workspace-page workspace-calculator-page"><FireCalculator /></div>; }
-export function WorkspaceCompoundInterestPage() { return <div className="workspace-page workspace-calculator-page"><CompoundInterestCalculator /></div>; }
+export function WorkspaceFirePage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page workspace-calculator-page"><FireCalculator portfolioValuePln={workspace.summaryTotalValuePln} /></div>; }
+export function WorkspaceCompoundInterestPage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page workspace-calculator-page"><CompoundInterestCalculator portfolioValuePln={workspace.summaryTotalValuePln} /></div>; }
 export function WorkspaceDividendCalendarPage() { return <div className="workspace-page"><div className="gpw-events-workspace"><DividendCalendarPanel /></div></div>; }
 export function WorkspaceCalendarFeedsPage() { return <div className="workspace-page"><div className="gpw-events-workspace"><PublicCalendarSubscription embedded /></div></div>; }
 

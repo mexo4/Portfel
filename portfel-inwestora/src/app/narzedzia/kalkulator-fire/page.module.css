@@ -23,7 +23,10 @@
 .sliderHead,.rangeScale,.fiProgressHead,.fiProgressScale,.timelineLabels,.chartLegend { display:flex; align-items:center; justify-content:space-between; gap:14px; }
 .sliderHead { color:var(--text); font-size:.9rem; font-weight:750; }
 .sliderHead strong { font-family:var(--font-mono); font-size:.92rem; font-weight:500; }
-.range { width:100%; margin:13px 0 7px; accent-color:var(--accent); cursor:pointer; }
+.range { width:100%; height:6px; margin:15px 0 11px; border-radius:999px; -webkit-appearance:none; appearance:none; accent-color:var(--accent); cursor:pointer; }
+.range::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:18px; height:18px; border:3px solid var(--surface-strong); border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.range::-moz-range-thumb { width:12px; height:12px; border:3px solid var(--surface-strong); border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.range:focus-visible { outline:2px solid var(--accent); outline-offset:6px; }
 .rangeScale { color:var(--muted); font-family:var(--font-mono); font-size:.72rem; }
 .swrField { margin:26px 0 0; border:0; padding:0; }
 .swrField legend { color:var(--text); font-size:.9rem; font-weight:750; }
@@ -154,6 +157,9 @@
 :global(html[data-theme="dark"]) .moneyInput span { color: var(--muted); }
 :global(html[data-theme="dark"]) .sliderHead { color: var(--text); }
 :global(html[data-theme="dark"]) .range { accent-color: var(--accent); }
+:global(html[data-theme="dark"]) .range::-webkit-slider-thumb { border-color: var(--surface-strong); background-color: var(--accent-fill); background-image: none; box-shadow: 0 0 0 1px var(--accent); }
+:global(html[data-theme="dark"]) .range::-moz-range-thumb { border-color: var(--surface-strong); background-color: var(--accent-fill); background-image: none; box-shadow: 0 0 0 1px var(--accent); }
+:global(html[data-theme="dark"]) .range:focus-visible { outline-color: var(--accent); }
 :global(html[data-theme="dark"]) .rangeScale { color: var(--muted); }
 :global(html[data-theme="dark"]) .swrField { border-color: currentcolor; }
 :global(html[data-theme="dark"]) .swrField legend { color: var(--text); }

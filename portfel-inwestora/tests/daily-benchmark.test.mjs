@@ -351,15 +351,24 @@ test("custom aggregate correctly nets portfolios with positive and negative dail
   assert.equal(points.at(-1)?.timeWeightedReturnPercent, -3.33);
 });
 
-test("legacy sales without a cash-impact operation are explicitly identified as incomplete TWR input", () => {
-  const sale = { id: "sale-1", saleDate: "2026-08-11", realizedInvestedPln: 900, allocations: [] };
-  const legacy = buildBuyCashflowEvents([], [sale], new Map(), []);
+test("a legacy sale is incomplete TWR input only when its money may already be in the cash ledger", () => {
+  const sale = { id: "sale-1", saleDate: "2026-08-11", symbol: "TEST.PL", kind: "stock", quantity: 1, realizedInvestedPln: 900, realizedProfitLossPln: 100, allocations: [] };
+  const unrecorded = buildBuyCashflowEvents([], [sale], new Map(), []);
   const mirrored = buildBuyCashflowEvents([], [sale], new Map(), [
     { id: "op-sale-1", operationType: "SELL", metadata: { cashImpact: true, saleId: "sale-1" } },
   ]);
+  // A cash row of the same day that names no sale and no instrument may be this money.
+  const ambiguous = buildBuyCashflowEvents([], [sale], new Map(), [
+    { id: "op-x", portfolioId: "p", operationType: "SELL", assetId: "other", quantity: 1, date: "2026-08-11", metadata: { cashImpact: true } },
+  ]);
 
-  assert.equal(legacy.hasUnmirroredSale, true);
+  assert.equal(unrecorded.hasUnmirroredSale, false);
+  assert.equal(unrecorded.salesWithoutCashRecord, 1);
+  assert.equal(unrecorded.events.get("2026-08-11"), -1_000, "the whole proceeds leave the portfolio");
   assert.equal(mirrored.hasUnmirroredSale, false);
+  assert.equal(mirrored.salesWithoutCashRecord, 0);
+  assert.equal(ambiguous.hasUnmirroredSale, true);
+  assert.equal(ambiguous.events.get("2026-08-11"), -900);
 });
 
 test("TWR completeness checks missing trading sessions instead of raw calendar days", () => {

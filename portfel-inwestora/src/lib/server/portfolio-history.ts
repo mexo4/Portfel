@@ -1774,17 +1774,55 @@ export const buildBuyCashflowEvents = (
     }
   }
 
-  for (const sale of sales) {
-    if (cashImpactSaleIds.has(sale.id) || isResultOnlyPosition(sale)) {
+  // A sale with no cash row of its own. A sold CFD or short never has one and moves no capital.
+  // For the others the cash ledger either holds the money under a row that does not name the sale
+  // (matched like the purchases above), or does not hold it at all: then the money left the
+  // portfolio, and the whole proceeds are taken out, so that the realized result stays in the
+  // profit and the day's return is only the price change. Taking out just the cost lost that result,
+  // which is why every such sale used to hide all percentage returns.
+  const unlinkedLedgerSales = operations.flatMap((operation) =>
+    operation.operationType === "SELL" &&
+    operation.metadata.cashImpact === true &&
+    typeof operation.metadata.saleId !== "string" &&
+    operation.assetId &&
+    typeof operation.quantity === "number" && operation.quantity > 0
+      ? [{ assetId: operation.assetId, date: toDateInputValue(operation.date, ""), left: operation.quantity }]
+      : []
+  );
+  const salesWithoutCashRow = sales.filter((sale) => {
+    if (cashImpactSaleIds.has(sale.id) || isResultOnlyPosition(sale)) return false;
+    if (!portfolioId) return true;
+    const assetId = getPortfolioInstrumentId(portfolioId, sale);
+    const date = toDateInputValue(sale.saleDate, "");
+    const row = unlinkedLedgerSales.find(
+      (item) => item.assetId === assetId && item.date === date && item.left + LEDGER_PURCHASE_QUANTITY_TOLERANCE >= sale.quantity
+    );
+    if (!row) return true;
+    row.left -= sale.quantity;
+    return false;
+  });
+
+  let hasUnmirroredSale = false;
+  let salesWithoutCashRecord = 0;
+  for (const sale of salesWithoutCashRow) {
+    // A cash row left over for the same instrument or day may be this sale's money: taking the
+    // proceeds out as well would count it twice, so the returns stay withheld.
+    const assetId = portfolioId ? getPortfolioInstrumentId(portfolioId, sale) : null;
+    const date = toDateInputValue(sale.saleDate, "");
+    const mayBeBooked = unlinkedLedgerSales.some(
+      (item) => item.left > LEDGER_PURCHASE_QUANTITY_TOLERANCE && (item.assetId === assetId || item.date === date)
+    );
+    if (mayBeBooked) {
+      hasUnmirroredSale = true;
+      addAmountToDateMap(events, sale.saleDate, -round(sale.realizedInvestedPln));
       continue;
     }
-    addAmountToDateMap(events, sale.saleDate, -round(sale.realizedInvestedPln));
+    salesWithoutCashRecord += 1;
+    const result = Number.isFinite(sale.realizedProfitLossPln) ? sale.realizedProfitLossPln : 0;
+    addAmountToDateMap(events, sale.saleDate, -round(sale.realizedInvestedPln + result));
   }
 
-  return {
-    events,
-    hasUnmirroredSale: sales.some((sale) => !cashImpactSaleIds.has(sale.id)),
-  };
+  return { events, hasUnmirroredSale, salesWithoutCashRecord };
 };
 
 const buildCashLedgerEvents = (
@@ -2318,11 +2356,9 @@ export const buildPortfolioHistory = async ({
   );
   const netInvestedEvents = legacyCashflows.events;
   if (legacyCashflows.hasUnmirroredSale) {
-    // Legacy asset/sale state does not contain the sale proceeds as a historic
-    // cash balance. Treating the missing proceeds as zero can manufacture a
-    // large daily loss and a false aggregate TWR. Keep the historical value/P&L
-    // unchanged, but withhold TWR until the cash side of every sale is known.
-    twrIssues.add("Starsza sprzedaż nie ma kompletnego lustrzanego rejestru gotówki.");
+    // It is not known whether the cash ledger already holds this money, so neither
+    // reading of the sale is safe for the percentage returns.
+    twrIssues.add("Nie wiadomo, czy pieniądze ze starszej sprzedaży są już w rejestrze gotówki.");
   }
   const cashLedgerEvents = buildCashLedgerEvents(
     operations,
@@ -2748,6 +2784,9 @@ export const buildPortfolioHistory = async ({
         : {}),
     externalCashFlows,
     ...(cashShortfallSince ? { cashShortfallSince } : {}),
+    ...(legacyCashflows.salesWithoutCashRecord > 0
+      ? { salesWithoutCashRecord: legacyCashflows.salesWithoutCashRecord }
+      : {}),
   };
 };
 
@@ -3007,6 +3046,7 @@ export const buildAggregatePortfolioHistory = async ({
   )?.benchmarkSeries ?? [];
   const externalCashFlows = aggregateExternalCashFlows(histories);
   const cashShortfallSince = histories.flatMap((history) => history.cashShortfallSince ?? []).sort()[0];
+  const salesWithoutCashRecord = histories.reduce((total, history) => total + (history.salesWithoutCashRecord ?? 0), 0);
   const twrStatusReason = Array.from(
     new Set(histories.flatMap((history, index) => history.twrStatusReason
       ? [`${uniqueScopes[index]?.portfolioName ?? "Portfel"}: ${history.twrStatusReason}`]
@@ -3043,6 +3083,7 @@ export const buildAggregatePortfolioHistory = async ({
     ...(presentationTwrStatusReason ? { presentationTwrStatusReason } : {}),
     externalCashFlows,
     ...(cashShortfallSince ? { cashShortfallSince } : {}),
+    ...(salesWithoutCashRecord > 0 ? { salesWithoutCashRecord } : {}),
     assetSeries: [],
     benchmarkSeries,
   };

@@ -109,9 +109,11 @@ function useNarrowScreen() {
 type SeriesResult = { points: PricePoint[]; candles?: Candle[]; warning?: string };
 const historyCache = new Map<string, Promise<SeriesResult>>();
 
+/** The earliest date the quotes can be asked for: the "Max" column goes as far back as there is data. */
+const OLDEST_QUOTE_DATE = "2000-01-01";
+
 /** One request per instrument and start date, shared by the chart and the comparison. */
-const loadHistory = (instrument: ChartInstrument): Promise<SeriesResult> => {
-  const startDate = fetchStartFor(instrument);
+const loadHistory = (instrument: ChartInstrument, startDate = fetchStartFor(instrument)): Promise<SeriesResult> => {
   const cacheKey = `${instrument.key}|${startDate}`;
   const cached = historyCache.get(cacheKey);
   if (cached) return cached;
@@ -614,7 +616,8 @@ function InstrumentPeriodReturns({ instruments }: { instruments: ChartInstrument
     const next = async (): Promise<void> => {
       const instrument = queue.shift();
       if (!instrument || cancelled) return;
-      const result = await loadHistory(instrument).catch(() => null);
+      // A CFD has only its checked source, from shortly before it was opened.
+      const result = await loadHistory(instrument, instrument.isCfd ? undefined : OLDEST_QUOTE_DATE).catch(() => null);
       if (!cancelled) setLoaded((current) => (current.has(instrument.key) && current.get(instrument.key) === result ? current : new Map(current).set(instrument.key, result)));
       return next();
     };
@@ -623,7 +626,7 @@ function InstrumentPeriodReturns({ instruments }: { instruments: ChartInstrument
   }, [open]);
 
   const today = todayIso();
-  const rows = open.map((instrument) => ({ instrument, returns: calculatePeriodReturns(loaded.get(instrument.key)?.points ?? [], today), last: loaded.get(instrument.key)?.points.at(-1) }));
+  const rows = open.map((instrument) => ({ instrument, returns: calculatePeriodReturns(loaded.get(instrument.key)?.points ?? [], today), first: loaded.get(instrument.key)?.points[0], last: loaded.get(instrument.key)?.points.at(-1) }));
   const sorted = [...rows].sort((left, right) => {
     if (sort.key === "name") return (sort.descending ? -1 : 1) * left.instrument.name.localeCompare(right.instrument.name, "pl");
     const a = left.returns[sort.key];
@@ -657,13 +660,13 @@ function InstrumentPeriodReturns({ instruments }: { instruments: ChartInstrument
           <table className="portfolio-table sprint-table report-table period-returns-table">
             <thead><tr>{header("name", "Walor")}<th className="num">Ostatni kurs</th>{RETURN_PERIODS.map((period) => header(period.id, period.label))}</tr></thead>
             <tbody>
-              {sorted.map(({ instrument, returns, last }) => (
+              {sorted.map(({ instrument, returns, first, last }) => (
                 <tr key={instrument.key}>
                   <td><Link href={getReadHref(`/analytics/assets?instrument=${encodeURIComponent(instrument.key)}`)} prefetch={false}><strong>{instrument.name}</strong></Link><small className="block">{instrument.symbol}</small></td>
                   <td className="num" data-label="Ostatni kurs">{last ? formatCurrency(last.close, instrument.marketCurrency) : loaded.has(instrument.key) ? "brak danych" : "…"}</td>
                   {RETURN_PERIODS.map((period) => {
                     const value = returns[period.id];
-                    return <td key={period.id} data-label={period.label} className={`num ${value === null ? "" : tone(value) ?? ""}`}>{loaded.has(instrument.key) ? formatPercent(value) : "…"}</td>;
+                    return <td key={period.id} data-label={period.label} className={`num ${value === null ? "" : tone(value) ?? ""}`}>{loaded.has(instrument.key) ? formatPercent(value) : "…"}{period.id === "max" && value !== null && first ? <small className="block">od {first.date.slice(0, 4)}</small> : null}</td>;
                   })}
                 </tr>
               ))}
@@ -672,7 +675,7 @@ function InstrumentPeriodReturns({ instruments }: { instruments: ChartInstrument
         </div>
       )}
       {failed.length > 0 ? <p className="field-note mt-3">Nie udało się pobrać notowań: {failed.map((item) => item.name).join(", ")}.</p> : null}
-      <p className="field-note mt-3">Zmiana kursu giełdowego w walucie notowania, bez dywidend i bez zmian kursów walut. Kreska oznacza, że historia nie sięga tak daleko albo ostatnie notowanie jest starsze niż 10 dni. Kliknij nazwę, aby otworzyć wykres.</p>
+      <p className="field-note mt-3">Zmiana kursu giełdowego w walucie notowania, bez dywidend i bez zmian kursów walut. Kreska oznacza, że historia nie sięga tak daleko albo ostatnie notowanie jest starsze niż 10 dni. „Max” liczy od najstarszego pobranego notowania (najdalej od 2000 r.), którego rok widać pod liczbą. Kliknij nazwę, aby otworzyć wykres.</p>
     </section>
   );
 }

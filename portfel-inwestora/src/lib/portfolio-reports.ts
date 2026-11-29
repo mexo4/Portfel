@@ -35,6 +35,11 @@ export type ProfitGroupRow = {
   /** Total result / (open cost + cost of what was sold); null when nothing was invested. */
   returnPercent: number | null;
   openPositions: number;
+  /**
+   * CFD row only: margin deposit plus result, as the list of positions shows a CFD. Null when a
+   * deposit is not known. For display: the portfolio's value counts just the result.
+   */
+  heldValuePln?: number | null;
 };
 
 export type ProfitGroupReport = { rows: ProfitGroupRow[]; total: ProfitGroupRow };
@@ -95,11 +100,21 @@ const TYPE_ORDER: InvestmentTypeKey[] = ["stock", "etf", "crypto", "bond", "cfd"
 const typeOf = (item: { kind?: AssetKind; instrumentType?: InstrumentType }): InvestmentTypeKey =>
   item.instrumentType === "CFD" ? "cfd" : item.kind && item.kind in TYPE_LABELS ? item.kind : "stock";
 
-const lotCostPln = (asset: InvestmentPortfolio["assets"][number], fxRates: FxRates) => getAssetPurchaseValuePln(asset, fxRates) + (asset.feePln ?? 0);
+/** The deposit behind a CFD lot; undefined when the lot is not a CFD or its leverage is unknown. */
+const cfdDepositPln = (asset: InvestmentPortfolio["assets"][number], fxRates: FxRates) =>
+  asset.instrumentType === "CFD" && asset.leverage && asset.leverage > 0
+    ? getAssetPurchaseValuePln(asset, fxRates) / asset.leverage
+    : undefined;
+
+// The money a lot ties up: for a CFD its deposit, not the whole contract.
+const lotCostPln = (asset: InvestmentPortfolio["assets"][number], fxRates: FxRates) =>
+  (cfdDepositPln(asset, fxRates) ?? getAssetPurchaseValuePln(asset, fxRates)) + (asset.feePln ?? 0);
 
 export const buildProfitByType = (portfolios: InvestmentPortfolio[], fxRates: FxRates): ProfitGroupReport => {
   const sums = new Map<InvestmentTypeKey, Sums>();
   const bucket = (key: InvestmentTypeKey) => sums.get(key) ?? sums.set(key, emptySums()).get(key)!;
+  let cfdHeldPln = 0;
+  let isCfdDepositKnown = true;
 
   for (const portfolio of portfolios) {
     for (const asset of portfolio.assets ?? []) {
@@ -109,6 +124,11 @@ export const buildProfitByType = (portfolios: InvestmentPortfolio[], fxRates: Fx
       if (!hasAssetBaseCurrencyValuation(asset, fxRates)) continue;
       target.valuePln += getAssetMarketValuePln(asset, fxRates);
       target.openProfitPln += getAssetProfitLossPln(asset, fxRates);
+      if (asset.instrumentType === "CFD") {
+        const deposit = cfdDepositPln(asset, fxRates);
+        if (deposit === undefined) isCfdDepositKnown = false;
+        else cfdHeldPln += deposit + getAssetProfitLossPln(asset, fxRates);
+      }
     }
     for (const sale of portfolio.sales ?? []) {
       const target = bucket(typeOf(sale));
@@ -125,7 +145,10 @@ export const buildProfitByType = (portfolios: InvestmentPortfolio[], fxRates: Fx
     }
   }
 
-  return addTotals(TYPE_ORDER.filter((key) => sums.has(key)).map((key) => toRow(key, TYPE_LABELS[key], sums.get(key)!)));
+  return addTotals(TYPE_ORDER.filter((key) => sums.has(key)).map((key) => {
+    const row = toRow(key, TYPE_LABELS[key], sums.get(key)!);
+    return key === "cfd" && row.openPositions > 0 ? { ...row, heldValuePln: isCfdDepositKnown ? round(cfdHeldPln, 2) : null } : row;
+  }));
 };
 
 // ---------------------------------------------------------------------------------------------

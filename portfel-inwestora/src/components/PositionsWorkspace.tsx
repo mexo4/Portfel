@@ -305,7 +305,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
       <dl className="summary-strip">
         <div><dt>Wartość</dt><dd>{formatCurrency(workspace.summaryTotalValue, base)}</dd></div>
         <div><dt>Dziś</dt><dd className={tone(daily)}>{signed(daily, base)}{dailyBase > 0 ? ` (${formatPercent((daily / dailyBase) * 100)})` : ""}</dd></div>
-        <div><dt>Zysk</dt><dd className={tone(workspace.summaryCombinedProfitLoss)}>{signed(workspace.summaryCombinedProfitLoss, base)}</dd></div>
+        <div title="Wynik otwartych pozycji i sprzedaży. Dywidendy, odsetki i opłaty z rachunku są w wyniku całego portfela (Wyniki, Wykresy)."><dt>Zysk bez dywidend</dt><dd className={tone(workspace.summaryCombinedProfitLoss)}>{signed(workspace.summaryCombinedProfitLoss, base)}</dd></div>
         <div><dt>Zwrot</dt><dd className={tone(workspace.summaryCombinedProfitLoss)}>{invested > 0 ? formatPercent((workspace.summaryCombinedProfitLoss / invested) * 100) : "—"}</dd></div>
         <div><dt>Gotówka</dt><dd>{formatCurrency(workspace.summaryCashValue, base)}</dd></div>
       </dl>

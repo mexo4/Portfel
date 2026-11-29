@@ -24,7 +24,7 @@ import { fetchPreferredHistoryWithHedge } from "@/lib/history-provider-fallback"
 import type { PortfolioHistoryProgressUpdate } from "@/lib/portfolio-history-progress";
 import { fetchFxRatesServer } from "@/lib/server/market-data";
 import { fetchTreasuryBondQuoteSeriesServer } from "@/lib/server/treasury-bonds";
-import { normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
+import { fetchYahooDailyHistory, normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
 import {
   fetchYahooCryptoHistoryPoints,
   toYahooCryptoSymbol,
@@ -54,6 +54,7 @@ import {
 import { round, toCurrencyCode, toDateInputValue } from "@/lib/utils";
 import { CASH_SHORTFALL_NOTICE_PLN, MIN_DAILY_RETURN_BASE, calculateDailyReturn, getDailyReturnBase } from "@/lib/daily-return";
 import { toSplitAdjustedCloses, type PriceBasis } from "@/lib/price-basis";
+import { getCfdQuoteSource } from "@/lib/cfd";
 import type {
   AssetKind,
   CurrencyCode,
@@ -101,10 +102,17 @@ type PortfolioHistorySegment = {
   provider: QuoteProvider;
   providerId?: string;
   priceScale?: number;
+  /**
+   * A CFD or a short position: its notional never leaves the cash, so it adds only its result to
+   * the value and no money to the capital, exactly as the current view counts it.
+   */
+  resultOnly?: { direction: 1 | -1; multiplier: number; isCfd: boolean; todayPrice?: number };
 };
 
 type InstrumentHistoryDefinition = {
   historyKey: string;
+  /** A CFD is priced only from a source compared with the broker's, never by its ticker. */
+  isCfd?: boolean;
   kind: AssetKind;
   symbol: string;
   marketCurrency: CurrencyCode;
@@ -1022,12 +1030,23 @@ const fetchInstrumentHistory = async ({
   providerId,
   priceScale,
   purchaseDate,
+  isCfd,
   priceBasis = "traded",
 }: InstrumentHistoryDefinition,
   startDate: string,
   endDate: string
 ): Promise<InstrumentHistoryResult> => {
   try {
+    if (isCfd) {
+      const source = getCfdQuoteSource({ instrumentType: "CFD", symbol });
+      const history = source ? await fetchYahooDailyHistory({ symbol: source.yahooSymbol, startDate, endDate }) : null;
+      const points = history?.currency?.toUpperCase() === toCurrencyCode(marketCurrency) ? history.points : [];
+      return {
+        points: dedupeAndSortPricePoints(points.map((point) => ({ date: point.date, close: point.close }))),
+        ...(points.length ? {} : { warning: `CFD ${symbol} nie ma historii notowań; przed dzisiejszym dniem jego wynik liczymy jako zero.` }),
+      };
+    }
+
     const {
       kind: resolvedKind,
       symbol: resolvedSymbol,
@@ -1389,15 +1408,35 @@ const getSegmentHistoryKey = ({
   return `${kind}:${normalizeSymbol(symbol)}`;
 };
 
+type PositionShape = { instrumentType?: string; positionDirection?: string; contractMultiplier?: number };
+
+const isResultOnlyPosition = (position: PositionShape) =>
+  position.instrumentType === "CFD" || position.positionDirection === "SHORT";
+
+const toResultOnly = (position: PositionShape, todayPrice?: number): PortfolioHistorySegment["resultOnly"] =>
+  isResultOnlyPosition(position)
+    ? {
+        direction: position.positionDirection === "SHORT" ? -1 : 1,
+        multiplier: position.contractMultiplier && position.contractMultiplier > 0 ? position.contractMultiplier : 1,
+        isCfd: position.instrumentType === "CFD",
+        ...(todayPrice && todayPrice > 0 ? { todayPrice } : {}),
+      }
+    : undefined;
+
+/** A CFD keeps its history apart from a share that happens to have the same ticker. */
+const getPositionHistoryKey = (position: PositionShape, key: Parameters<typeof getSegmentHistoryKey>[0]) =>
+  position.instrumentType === "CFD" ? `cfd:${normalizeSymbol(key.symbol)}` : getSegmentHistoryKey(key);
+
 const buildOpenAssetSegment = (asset: PortfolioAsset, today: string): PortfolioHistorySegment => ({
   id: asset.id,
   groupKey: getPortfolioAssetGroupKey(asset),
-  historyKey: getSegmentHistoryKey({
+  historyKey: getPositionHistoryKey(asset, {
     kind: asset.kind,
     symbol: asset.symbol,
     providerId: asset.providerId,
     purchaseDate: asset.purchaseDate,
   }),
+  resultOnly: toResultOnly(asset, asset.latestPrice),
   kind: asset.kind,
   symbol: asset.symbol,
   quantity: round(asset.quantity, 6),
@@ -1424,6 +1463,12 @@ const buildOpenAssetSegment = (asset: PortfolioAsset, today: string): PortfolioH
   priceScale: asset.priceScale,
 });
 
+const getAllocationShape = (sale: PortfolioSale, allocation: PortfolioSale["allocations"][number]): PositionShape => ({
+  instrumentType: allocation.instrumentType ?? sale.instrumentType,
+  positionDirection: allocation.positionDirection ?? sale.positionDirection,
+  contractMultiplier: allocation.contractMultiplier ?? sale.contractMultiplier,
+});
+
 const buildSoldAllocationSegment = (
   sale: PortfolioSale,
   allocation: PortfolioSale["allocations"][number]
@@ -1441,12 +1486,13 @@ const buildSoldAllocationSegment = (
       kind: allocation.kind ?? sale.kind,
       symbol: allocation.symbol ?? sale.symbol,
     }),
-    historyKey: getSegmentHistoryKey({
+    historyKey: getPositionHistoryKey(getAllocationShape(sale, allocation), {
       kind: allocation.kind ?? sale.kind,
       symbol: allocation.symbol ?? sale.symbol,
       providerId: allocation.providerId ?? sale.providerId,
       purchaseDate: allocation.purchaseDate,
     }),
+    resultOnly: toResultOnly(getAllocationShape(sale, allocation)),
     kind: allocation.kind ?? sale.kind,
     symbol: allocation.symbol ?? sale.symbol,
     quantity: round(allocation.quantity, 6),
@@ -1678,7 +1724,8 @@ export const buildBuyCashflowEvents = (
   };
 
   for (const asset of assets) {
-    if (cashImpactLotIds.has(asset.id)) {
+    // A CFD or a short never puts its notional into the portfolio.
+    if (cashImpactLotIds.has(asset.id) || isResultOnlyPosition(asset)) {
       continue;
     }
     if (takeUnlinkedLedgerPurchase(asset, asset.purchaseDate, asset.quantity)) {
@@ -1697,7 +1744,7 @@ export const buildBuyCashflowEvents = (
 
   for (const sale of sales) {
     for (const allocation of sale.allocations) {
-      if (cashImpactLotIds.has(allocation.lotId)) {
+      if (cashImpactLotIds.has(allocation.lotId) || isResultOnlyPosition(getAllocationShape(sale, allocation))) {
         continue;
       }
       if (
@@ -1728,7 +1775,7 @@ export const buildBuyCashflowEvents = (
   }
 
   for (const sale of sales) {
-    if (cashImpactSaleIds.has(sale.id)) {
+    if (cashImpactSaleIds.has(sale.id) || isResultOnlyPosition(sale)) {
       continue;
     }
     addAmountToDateMap(events, sale.saleDate, -round(sale.realizedInvestedPln));
@@ -1832,11 +1879,37 @@ const buildCashLedgerEvents = (
   return { deltasByDate, externalFlowsByDate, externalCashFlowEntries };
 };
 
-const buildAdjustmentEvents = (realizedAdjustments: PortfolioRealizedAdjustment[]) => {
-  const events = new Map<string, number>();
+/**
+ * Results kept beside the cash ledger, which the history has to add to the profit.
+ *
+ * A broker import writes some results twice: as a cash row (the money) and as a saved result, which
+ * the current view uses. The money is already in the history's value, so adding the saved result
+ * again counted it twice. The two share the import key, as the closed-CFD list relies on.
+ * A sold CFD or short without a cash row is the opposite case: neither its money nor its result is
+ * anywhere else in the history, so the result is added here.
+ */
+export const buildAdjustmentEvents = (
+  realizedAdjustments: PortfolioRealizedAdjustment[],
+  operations: PortfolioOperation[] = [],
+  sales: PortfolioSale[] = []
+) => {
+  const bookedInCash = new Set<string>();
+  const salesBookedInCash = new Set<string>();
+  for (const operation of operations) {
+    if (!getOperationCashDeltas(operation).length) continue;
+    if (typeof operation.metadata.importKey === "string") bookedInCash.add(`${operation.metadata.importKey}:result`);
+    bookedInCash.add(`${operation.id}:result`);
+    if (operation.operationType === "SELL" && typeof operation.metadata.saleId === "string") salesBookedInCash.add(operation.metadata.saleId);
+  }
 
+  const events = new Map<string, number>();
   for (const adjustment of realizedAdjustments) {
+    if (adjustment.importKey && bookedInCash.has(adjustment.importKey)) continue;
     addAmountToDateMap(events, adjustment.date, adjustment.amountPlnSnapshot);
+  }
+  for (const sale of sales) {
+    if (!isResultOnlyPosition(sale) || salesBookedInCash.has(sale.id)) continue;
+    addAmountToDateMap(events, sale.saleDate, sale.realizedProfitLossPln);
   }
 
   return events;
@@ -1859,6 +1932,7 @@ const buildInstrumentDefinitions = (segments: PortfolioHistorySegment[]) => {
       providerId: segment.providerId,
       priceScale: segment.priceScale,
       purchaseDate: segment.purchaseDate,
+      ...(segment.resultOnly?.isCfd ? { isCfd: true } : {}),
     });
   }
 
@@ -2258,7 +2332,7 @@ export const buildPortfolioHistory = async ({
   cashLedgerEvents.externalFlowsByDate.forEach((amount, date) =>
     addAmountToDateMap(netInvestedEvents, date, amount)
   );
-  const adjustmentEvents = buildAdjustmentEvents(realizedAdjustments);
+  const adjustmentEvents = buildAdjustmentEvents(realizedAdjustments, operations, sales);
   // Aggregate history discards per-asset lines, and the current chart screens
   // consume only portfolio-level points. Avoid allocating and filling another
   // date map per instrument unless an explicit caller asks for these series.
@@ -2341,17 +2415,25 @@ export const buildPortfolioHistory = async ({
         pointIndex += 1;
       }
 
-      const hasProviderPrice = typeof lastKnownClose === "number" && lastKnownClose > 0;
-      const unitPrice = hasProviderPrice ? lastKnownClose! : segment.purchasePrice;
-      const currency = hasProviderPrice
-        ? segment.marketCurrency
-        : getPurchasePriceCurrency(segment);
-      const convertedValue = convertToPlnOnDate(
-        unitPrice * segment.quantity,
-        currency,
-        date,
-        fxSeriesByCode
-      );
+      // Today uses the price the current view shows, so both end at the same figure.
+      const todayPrice = date === today ? segment.resultOnly?.todayPrice : undefined;
+      const hasProviderPrice = todayPrice !== undefined || (typeof lastKnownClose === "number" && lastKnownClose > 0);
+      const unitPrice = todayPrice ?? (hasProviderPrice ? lastKnownClose! : segment.purchasePrice);
+      const convertedValue = segment.resultOnly
+        ? hasProviderPrice
+          ? convertToPlnOnDate(
+              (unitPrice - segment.purchasePrice) * segment.quantity * segment.resultOnly.multiplier * segment.resultOnly.direction,
+              segment.marketCurrency,
+              date,
+              fxSeriesByCode
+            )
+          : 0
+        : convertToPlnOnDate(
+            unitPrice * segment.quantity,
+            hasProviderPrice ? segment.marketCurrency : getPurchasePriceCurrency(segment),
+            date,
+            fxSeriesByCode
+          );
       const nextValue = round((portfolioValueByDate.get(date) ?? 0) + convertedValue);
 
       portfolioValueByDate.set(date, nextValue);

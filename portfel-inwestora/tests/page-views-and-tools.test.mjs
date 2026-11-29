@@ -90,12 +90,12 @@ test("period returns compare the last quote with the one at the start of each pe
     { date: "2023-11-20", close: 50 }, { date: "2025-11-26", close: 80 }, { date: "2026-05-26", close: 90 },
     { date: "2026-10-27", close: 100 }, { date: "2026-11-19", close: 96 }, { date: "2026-11-26", close: 120 },
   ];
-  assert.deepEqual(calculatePeriodReturns(points, "2026-11-27"), { "7d": 25, "30d": 20, "6m": 33.33, "1y": 50, "3y": 140 });
+  assert.deepEqual(calculatePeriodReturns(points, "2026-11-27"), { "7d": 25, "30d": 20, "6m": 33.33, "1y": 50, "3y": 140, max: 140 });
 });
 
 test("a period the history does not reach, or an old last quote, gives no number", () => {
-  assert.deepEqual(calculatePeriodReturns([{ date: "2026-11-01", close: 10 }, { date: "2026-11-26", close: 11 }], "2026-11-27"), { "7d": null, "30d": null, "6m": null, "1y": null, "3y": null });
-  assert.deepEqual(Object.values(calculatePeriodReturns([{ date: "2020-01-01", close: 10 }, { date: "2026-09-01", close: 11 }], "2026-11-27")), [null, null, null, null, null]);
+  assert.deepEqual(calculatePeriodReturns([{ date: "2026-11-01", close: 10 }, { date: "2026-11-26", close: 11 }], "2026-11-27"), { "7d": null, "30d": null, "6m": null, "1y": null, "3y": null, max: 10 });
+  assert.deepEqual(Object.values(calculatePeriodReturns([{ date: "2020-01-01", close: 10 }, { date: "2026-09-01", close: 11 }], "2026-11-27")), [null, null, null, null, null, null]);
 });
 
 test("the waterfall steps run from zero to the whole result", () => {

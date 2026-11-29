@@ -56,7 +56,7 @@ function ProfitTable({ report, firstColumn, caption }: { report: ProfitGroupRepo
                   <i className={row.totalProfitPln < 0 ? "is-negative" : undefined} style={{ width: `${scale > 0 ? Math.max(2, Math.round((Math.abs(row.totalProfitPln) / scale) * 100)) : 0}%` }} />
                 </span>
               </td>
-              <td data-label="Wartość teraz">{row.valuePln === 0 && row.openCostPln > 0 ? "brak wyceny" : formatCurrency(row.valuePln, "PLN")}<small className="block">{row.openPositions > 0 ? `${row.openPositions} ${row.openPositions === 1 ? "walor" : row.openPositions < 5 ? "walory" : "walorów"}` : "brak otwartych"}</small></td>
+              <td data-label="Wartość teraz">{row.heldValuePln !== undefined ? (row.heldValuePln === null ? "—" : formatCurrency(row.heldValuePln, "PLN")) : row.valuePln === 0 && row.openCostPln > 0 ? "brak wyceny" : formatCurrency(row.valuePln, "PLN")}<small className="block">{row.openPositions > 0 ? `${row.openPositions} ${row.openPositions === 1 ? "walor" : row.openPositions < 5 ? "walory" : "walorów"}` : "brak otwartych"}{row.heldValuePln !== undefined ? (row.heldValuePln === null ? " · brak danych o depozycie" : " · depozyt + wynik") : ""}</small></td>
               <td data-label="Otwarte pozycje" className={tone(row.openProfitPln)}>{formatCurrency(row.openProfitPln, "PLN")}</td>
               <td data-label="Sprzedane" className={tone(row.realizedProfitPln)}>{formatCurrency(row.realizedProfitPln, "PLN")}</td>
               <td data-label="Dywidendy" className={tone(row.dividendsPln)}>{formatCurrency(row.dividendsPln, "PLN")}</td>

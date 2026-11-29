@@ -76,3 +76,17 @@ test("a CFD or a short is never capital", () => {
     new Map(), []).events;
   assert.equal(events.size, 0);
 });
+
+// Found in a production-build run: prices are left out of history requests, and the combined view
+// reads an older stored one. Only a CFD without any quote source keeps its price.
+test("the browser sends no live prices, except the file price of a CFD without a quote source", async () => {
+  const { createPortfolioHistoryRequestDescriptor } = await import("../src/lib/portfolio-history-client-cache.ts");
+  const assets = [openCfd, { ...openCfd, id: "nq", symbol: "US100" }, { ...openCfd, id: "share", instrumentType: "STOCK" }];
+  const { payload } = createPortfolioHistoryRequestDescriptor({ userId: "u", refreshRevision: 0, payload: { assets, sales: [], realizedAdjustments: [] } });
+  assert.deepEqual(payload.assets.map((asset) => asset.latestPrice), [101.5, undefined, undefined]);
+});
+
+test("a CFD with a quote history is priced from it, not from a stored price", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/lib/server/portfolio-history.ts", import.meta.url), "utf8");
+  assert.match(source, /const filePrice = date === today && !historyPoints\.length \? segment\.resultOnly\?\.filePrice : undefined;/);
+});

@@ -106,7 +106,7 @@ type PortfolioHistorySegment = {
    * A CFD or a short position: its notional never leaves the cash, so it adds only its result to
    * the value and no money to the capital, exactly as the current view counts it.
    */
-  resultOnly?: { direction: 1 | -1; multiplier: number; isCfd: boolean; todayPrice?: number };
+  resultOnly?: { direction: 1 | -1; multiplier: number; isCfd: boolean; filePrice?: number };
 };
 
 type InstrumentHistoryDefinition = {
@@ -1413,13 +1413,13 @@ type PositionShape = { instrumentType?: string; positionDirection?: string; cont
 const isResultOnlyPosition = (position: PositionShape) =>
   position.instrumentType === "CFD" || position.positionDirection === "SHORT";
 
-const toResultOnly = (position: PositionShape, todayPrice?: number): PortfolioHistorySegment["resultOnly"] =>
+const toResultOnly = (position: PositionShape, filePrice?: number): PortfolioHistorySegment["resultOnly"] =>
   isResultOnlyPosition(position)
     ? {
         direction: position.positionDirection === "SHORT" ? -1 : 1,
         multiplier: position.contractMultiplier && position.contractMultiplier > 0 ? position.contractMultiplier : 1,
         isCfd: position.instrumentType === "CFD",
-        ...(todayPrice && todayPrice > 0 ? { todayPrice } : {}),
+        ...(filePrice && filePrice > 0 ? { filePrice } : {}),
       }
     : undefined;
 
@@ -2415,10 +2415,11 @@ export const buildPortfolioHistory = async ({
         pointIndex += 1;
       }
 
-      // Today uses the price the current view shows, so both end at the same figure.
-      const todayPrice = date === today ? segment.resultOnly?.todayPrice : undefined;
-      const hasProviderPrice = todayPrice !== undefined || (typeof lastKnownClose === "number" && lastKnownClose > 0);
-      const unitPrice = todayPrice ?? (hasProviderPrice ? lastKnownClose! : segment.purchasePrice);
+      // A CFD with no quote history (no checked source) ends at the price the current view shows:
+      // the one from the imported file. With a history it is priced from it, like a share.
+      const filePrice = date === today && !historyPoints.length ? segment.resultOnly?.filePrice : undefined;
+      const hasProviderPrice = filePrice !== undefined || (typeof lastKnownClose === "number" && lastKnownClose > 0);
+      const unitPrice = filePrice ?? (hasProviderPrice ? lastKnownClose! : segment.purchasePrice);
       const convertedValue = segment.resultOnly
         ? hasProviderPrice
           ? convertToPlnOnDate(

@@ -1,4 +1,5 @@
 import { fetchPortfolioHistory } from "@/lib/api";
+import { getCfdQuoteSource } from "@/lib/cfd";
 import type { PortfolioHistoryProgress } from "@/lib/portfolio-history-progress";
 import { PORTFOLIO_HISTORY_RESPONSE_TTL_MS } from "@/lib/server/portfolio-history-cache-policy";
 import type { PortfolioHistoryResponse } from "@/types/portfolio";
@@ -50,7 +51,9 @@ const getBrowserSessionStorage = (): PersistentCacheStorage | undefined => {
 
 const withoutLiveQuoteFields = <T extends PortfolioHistoryRequest["assets"][number]>(asset: T) => {
   const historyAsset = { ...asset };
-  delete historyAsset.latestPrice;
+  // A CFD without a quote source has only the price from the imported file, which the history needs;
+  // no refresh rewrites it. Every other price is left out.
+  if (!(historyAsset.instrumentType === "CFD" && !getCfdQuoteSource(historyAsset))) delete historyAsset.latestPrice;
   delete historyAsset.latestPriceDate;
   delete historyAsset.latestPriceMarketTimestamp;
   delete historyAsset.latestPriceFetchedAt;

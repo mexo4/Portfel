@@ -329,7 +329,7 @@ export default function DividendCashWorkspace({
   }, [dividendHistoryCurrency, dividendHistoryEndDate, dividendHistoryQuery, dividendHistorySort, dividendHistoryStartDate, dividends]);
   const cashBalances = useMemo(
     () => calculateCashBalances(getLedgerOperations(portfolio), portfolio.accounts ?? []),
-    [portfolio.accounts, portfolio.operations]
+    [portfolio]
   );
   const cashHistory = useMemo(() => buildCashHistory(portfolio), [portfolio]);
   const selectedDividendInstrument =

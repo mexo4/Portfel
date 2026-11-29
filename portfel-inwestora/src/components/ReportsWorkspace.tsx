@@ -210,7 +210,7 @@ export function PeriodReturnsChart() {
       <div className="risk-section-heading">
         <div>
           <p className="eyebrow">Zmienność stopy zwrotu</p>
-          <h2 className="section-title">Plusy i minusy w kolejnych okresach</h2>
+          <h2 className="section-title">Zyski i straty w kolejnych okresach</h2>
         </div>
         <div className="risk-period-selector" role="group" aria-label="Długość okresu">
           {(Object.keys(GRANULARITY_LABELS) as PeriodGranularity[]).map((item) => (

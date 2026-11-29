@@ -73,6 +73,9 @@
   --nav-active: #2b4268;
   --nav-marker: #8fb1e6;
   --elevation: 0 6px 20px rgba(16, 24, 40, 0.16);
+  /* The navy lines of the price and net worth charts. */
+  --chart-ink: #13314a;
+  --chart-net: #16202a;
 }
 
 html { background: var(--canvas); }

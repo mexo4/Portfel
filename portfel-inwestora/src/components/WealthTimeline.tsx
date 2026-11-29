@@ -19,7 +19,7 @@ const COLORS: Record<WealthTimelineKey, string> = {
   other: OTHER_COLOR,
   liabilities: SERIES_COLORS[7]!,
 };
-const NET = "#16202a";
+const NET = "var(--chart-net)";
 const AXIS = { fill: "#5e6975", fontSize: 11 };
 const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 const compact = new Intl.NumberFormat("pl-PL", { notation: "compact", maximumFractionDigits: 1 });

@@ -102,7 +102,9 @@ export const darkColor = (text, role) => {
   const { rgb, alpha } = color;
   const [L, a, b] = rgbToOklab(rgb);
   const chroma = Math.hypot(a, b);
-  const neutral = chroma < NEUTRAL_CHROMA[role];
+  // The old look's warm beiges are greys by intent; as tints they would turn brown.
+  const hue = (Math.atan2(b, a) * 180) / Math.PI;
+  const neutral = chroma < NEUTRAL_CHROMA[role] || (hue > 60 && hue < 100 && chroma < 0.0145);
   const at = (lightness, A = a, B = b, opacity = alpha) => printColor(oklabToRgb([lightness, A, B]), opacity);
   // A pale tint needs more colour to stay a tint once it is dark.
   const boost = Math.max(1, Math.min(2.5, 0.055 / (chroma || 1)));

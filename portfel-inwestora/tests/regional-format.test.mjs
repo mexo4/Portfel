@@ -74,9 +74,13 @@ test("unknown saved choices fall back to the Polish defaults and the portfolio's
 
 test("the server never takes a user's choice: the app sets it only in the browser", async () => {
   const app = await readFile("src/components/PortfolioApp.tsx", "utf8");
-  assert.match(app, /const isInBrowser = useSyncExternalStore\(subscribeToNothing, \(\) => true, \(\) => false\);/);
-  assert.match(app, /if \(isInBrowser\) setRegionalFormat\(\{ numberStyle, dateStyle \}\);/);
-  assert.equal(app.match(/setRegionalFormat\(/g).length, 1);
+  const hook = await readFile("src/components/useRegionalSettings.ts", "utf8");
+  assert.match(hook, /const isInBrowser = useSyncExternalStore\(subscribeToNothing, \(\) => true, \(\) => false\);/);
+  assert.match(hook, /if \(isInBrowser\) setRegionalFormat\(\{ numberStyle, dateStyle \}\);/);
+  assert.equal(hook.match(/setRegionalFormat\(/g).length, 1);
+  // In the large component the call itself would stop React's compiler from keeping its memos.
+  assert.doesNotMatch(app, /setRegionalFormat/);
+  assert.match(app, /useRegionalSettings\(profile\.uiPreferences\)/);
   assert.match(app, /searchParams\.get\("currency"\) \?\? \(displayCurrency === "portfolio" \? undefined : displayCurrency\)/);
 });
 

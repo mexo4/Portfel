@@ -213,8 +213,8 @@ const UserProfilePanel = dynamic<ComponentProps<typeof import("@/components/User
 const PrivacyDataPanel = dynamic<ComponentProps<typeof import("@/components/PrivacyDataPanel").default>>(() => import("@/components/PrivacyDataPanel"));
 const WealthWorkspace = dynamic(() => import("@/components/WealthWorkspace"));
 import type { ImportedBrokerOperation } from "@/lib/import-operations";
-import { createDateFormat, isDefaultRegionalFormat, setRegionalFormat } from "@/lib/regional-format";
-import { normalizeUiPreferences } from "@/lib/ui-preferences";
+import { createDateFormat } from "@/lib/regional-format";
+import useRegionalSettings from "@/components/useRegionalSettings";
 
 type PortfolioAppProps = {
   account: AuthenticatedUser;
@@ -1010,9 +1010,6 @@ const buildInitialPortfolioBook = ({
         }
   );
 
-/** For useSyncExternalStore when only "is this the browser" is asked: the answer never changes. */
-const subscribeToNothing = () => () => {};
-
 export default function PortfolioApp({
   account,
   isAdmin = false,
@@ -1094,13 +1091,7 @@ export default function PortfolioApp({
     () => initialPortfolioBook.portfolios
   );
   const [profile, setProfile] = useState<UserProfile>(() => initialProfile);
-  const { numberStyle, dateStyle, displayCurrency } = normalizeUiPreferences(profile.uiPreferences);
-  // The chosen number and date notation is a browser-side setting: the server's variables are shared
-  // between everybody's requests. So it is set once the page runs in the browser, and a page with
-  // another notation than the Polish one waits for that, rather than showing one and then the other.
-  const isInBrowser = useSyncExternalStore(subscribeToNothing, () => true, () => false);
-  if (isInBrowser) setRegionalFormat({ numberStyle, dateStyle });
-  const isRegionalFormatReady = isInBrowser || isDefaultRegionalFormat({ numberStyle, dateStyle });
+  const { displayCurrency, isReady: isRegionalFormatReady } = useRegionalSettings(profile.uiPreferences);
   const [activePortfolioId, setActivePortfolioId] = useState(
     initialPortfolioBook.activePortfolioId
   );

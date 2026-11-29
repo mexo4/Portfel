@@ -1,15 +1,11 @@
 import { createInFlightDeduper } from "@/lib/server/in-flight";
 import { getMarketCachePayload, setMarketCachePayload } from "@/lib/server/market-cache";
 import {
+  calculateBondQuoteSnapshot,
   addUtcYears,
   clampBondFee,
   createFallbackTreasuryBondSeries,
-  getBondPeriodEndDate,
-  getBondPeriodStartDate,
-  getBondQuoteAccrual,
   getDaysBetweenDates,
-  getDaysInBondPeriod,
-  getTreasuryBondMaturityDate,
   getTreasuryBondOfferUrl,
   isTreasuryBondPurchaseDateInIssueWindow,
   shiftBondDateByDays,
@@ -38,17 +34,6 @@ import {
   getDomesticInvestmentIncomeTaxTreatment,
   normalizePortfolioAccountType,
 } from "@/lib/portfolio-account-rules";
-
-type BondQuoteSnapshot = {
-  price: number;
-  previousClose?: number;
-  annualRate: number;
-  grossInterest: number;
-  currentPeriodInterest: number;
-  maturityDate: string;
-  couponPaymentDate?: string;
-  rateSchedule: TreasuryBondRateEntry[];
-};
 
 // v2: the rates come from the official interest tables (v1 held rates computed without inflation).
 const SERIES_CACHE_PREFIX = "treasury-bond-series-v2:";
@@ -283,6 +268,8 @@ export const buildRateSchedule = async (
   return { rateSchedule, complete };
 };
 
+export { calculateBondQuoteSnapshot };
+
 // /api/bonds/series asks for the series and for a quote at once, and the quote
 // resolves the same series again. Both used to miss the cache together and each
 // scraped the official offer page (and its issue letter) on its own.
@@ -317,108 +304,6 @@ export const resolveTreasuryBondSeries = (code: string): Promise<TreasuryBondSer
     await setCachedPayload(cacheKey, resolvedSeries);
     return resolvedSeries;
   });
-};
-
-const getRateForYear = (series: TreasuryBondSeries, yearIndex: number) =>
-  series.rateSchedule?.find((entry) => entry.yearIndex === yearIndex)?.annualRate ??
-  series.rateSchedule?.filter((entry) => entry.yearIndex < yearIndex).at(-1)?.annualRate ??
-  series.firstYearRate;
-
-export const calculateBondQuoteSnapshot = ({
-  series,
-  purchaseDate,
-  asOfDate,
-}: {
-  series: TreasuryBondSeries;
-  purchaseDate: string;
-  asOfDate: string;
-}): BondQuoteSnapshot => {
-  const normalizedPurchaseDate = toDateInputValue(purchaseDate);
-  const normalizedAsOfDate =
-    toDateInputValue(asOfDate, normalizedPurchaseDate) < normalizedPurchaseDate
-      ? normalizedPurchaseDate
-      : toDateInputValue(asOfDate, normalizedPurchaseDate);
-  const maturityDate = getTreasuryBondMaturityDate(
-    normalizedPurchaseDate,
-    series.yearsToMaturity
-  );
-  const cappedAsOfDate = normalizedAsOfDate > maturityDate ? maturityDate : normalizedAsOfDate;
-  const rateSchedule = series.rateSchedule ?? [];
-  let baseAmount = series.nominalValue;
-  let price = series.nominalValue;
-  let grossInterest = 0;
-  let currentPeriodInterest = 0;
-  let annualRate = getRateForYear(series, 1);
-  let couponPaymentDate: string | undefined;
-
-  for (let yearIndex = 1; yearIndex <= series.yearsToMaturity; yearIndex += 1) {
-    const periodStartDate = getBondPeriodStartDate(normalizedPurchaseDate, yearIndex);
-    const periodEndDate = getBondPeriodEndDate(normalizedPurchaseDate, yearIndex);
-    const periodDays = getDaysInBondPeriod(periodStartDate, periodEndDate);
-    annualRate = getRateForYear(series, yearIndex);
-    const fullInterest = round(baseAmount * (annualRate / 100), 8);
-
-    if (cappedAsOfDate >= periodEndDate) {
-      if (series.couponMode === "capitalized") {
-        baseAmount = round(baseAmount + fullInterest, 8);
-        price = baseAmount;
-        grossInterest = round(price - series.nominalValue, 8);
-        currentPeriodInterest = 0;
-      } else if (yearIndex < series.yearsToMaturity) {
-        couponPaymentDate = periodEndDate;
-        price = series.nominalValue;
-        grossInterest = 0;
-        currentPeriodInterest = 0;
-      } else {
-        price = round(series.nominalValue + fullInterest, 8);
-        grossInterest = fullInterest;
-        currentPeriodInterest = fullInterest;
-      }
-
-      continue;
-    }
-
-    const elapsedDays = getDaysBetweenDates(periodStartDate, cappedAsOfDate);
-    const accruedInterest = getBondQuoteAccrual({
-      baseAmount,
-      annualRate,
-      elapsedDays,
-      periodDays,
-    });
-
-    currentPeriodInterest = accruedInterest;
-
-    if (series.couponMode === "capitalized") {
-      price = round(baseAmount + accruedInterest, 8);
-      grossInterest = round(price - series.nominalValue, 8);
-    } else {
-      price = round(series.nominalValue + accruedInterest, 8);
-      grossInterest = accruedInterest;
-      couponPaymentDate = yearIndex < series.yearsToMaturity ? periodEndDate : undefined;
-    }
-
-    return {
-      price,
-      annualRate,
-      previousClose: undefined,
-      grossInterest,
-      currentPeriodInterest,
-      maturityDate,
-      couponPaymentDate,
-      rateSchedule,
-    };
-  }
-
-  return {
-    price,
-    annualRate,
-    previousClose: undefined,
-    grossInterest,
-    currentPeriodInterest,
-    maturityDate,
-    couponPaymentDate,
-    rateSchedule,
-  };
 };
 
 export const fetchTreasuryBondQuoteServer = async ({

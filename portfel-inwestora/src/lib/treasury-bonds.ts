@@ -2,6 +2,7 @@ import { getTodayDateInputValue, round, toDateInputValue } from "@/lib/utils";
 import type {
   TreasuryBondCouponMode,
   TreasuryBondDraft,
+  TreasuryBondRateEntry,
   TreasuryBondSeries,
   TreasuryBondType,
 } from "@/types/portfolio";
@@ -244,3 +245,116 @@ export const shiftBondDateByDays = (value: string, days: number) => addUtcDays(v
 
 export const getBondRedemptionCodeSuffix = (series: Pick<TreasuryBondSeries, "code">) =>
   getShortYear(parseTreasuryBondCode(series.code).redemptionYear);
+
+export type BondQuoteSnapshot = {
+  price: number;
+  previousClose?: number;
+  annualRate: number;
+  grossInterest: number;
+  currentPeriodInterest: number;
+  maturityDate: string;
+  couponPaymentDate?: string;
+  rateSchedule: TreasuryBondRateEntry[];
+};
+
+const getRateForYear = (series: TreasuryBondSeries, yearIndex: number) =>
+  series.rateSchedule?.find((entry) => entry.yearIndex === yearIndex)?.annualRate ??
+  series.rateSchedule?.filter((entry) => entry.yearIndex < yearIndex).at(-1)?.annualRate ??
+  series.firstYearRate;
+
+export const calculateBondQuoteSnapshot = ({
+  series,
+  purchaseDate,
+  asOfDate,
+}: {
+  series: TreasuryBondSeries;
+  purchaseDate: string;
+  asOfDate: string;
+}): BondQuoteSnapshot => {
+  const normalizedPurchaseDate = toDateInputValue(purchaseDate);
+  const normalizedAsOfDate =
+    toDateInputValue(asOfDate, normalizedPurchaseDate) < normalizedPurchaseDate
+      ? normalizedPurchaseDate
+      : toDateInputValue(asOfDate, normalizedPurchaseDate);
+  const maturityDate = getTreasuryBondMaturityDate(
+    normalizedPurchaseDate,
+    series.yearsToMaturity
+  );
+  const cappedAsOfDate = normalizedAsOfDate > maturityDate ? maturityDate : normalizedAsOfDate;
+  const rateSchedule = series.rateSchedule ?? [];
+  let baseAmount = series.nominalValue;
+  let price = series.nominalValue;
+  let grossInterest = 0;
+  let currentPeriodInterest = 0;
+  let annualRate = getRateForYear(series, 1);
+  let couponPaymentDate: string | undefined;
+
+  for (let yearIndex = 1; yearIndex <= series.yearsToMaturity; yearIndex += 1) {
+    const periodStartDate = getBondPeriodStartDate(normalizedPurchaseDate, yearIndex);
+    const periodEndDate = getBondPeriodEndDate(normalizedPurchaseDate, yearIndex);
+    const periodDays = getDaysInBondPeriod(periodStartDate, periodEndDate);
+    annualRate = getRateForYear(series, yearIndex);
+    const fullInterest = round(baseAmount * (annualRate / 100), 8);
+
+    if (cappedAsOfDate >= periodEndDate) {
+      if (series.couponMode === "capitalized") {
+        baseAmount = round(baseAmount + fullInterest, 8);
+        price = baseAmount;
+        grossInterest = round(price - series.nominalValue, 8);
+        currentPeriodInterest = 0;
+      } else if (yearIndex < series.yearsToMaturity) {
+        couponPaymentDate = periodEndDate;
+        price = series.nominalValue;
+        grossInterest = 0;
+        currentPeriodInterest = 0;
+      } else {
+        price = round(series.nominalValue + fullInterest, 8);
+        grossInterest = fullInterest;
+        currentPeriodInterest = fullInterest;
+      }
+
+      continue;
+    }
+
+    const elapsedDays = getDaysBetweenDates(periodStartDate, cappedAsOfDate);
+    const accruedInterest = getBondQuoteAccrual({
+      baseAmount,
+      annualRate,
+      elapsedDays,
+      periodDays,
+    });
+
+    currentPeriodInterest = accruedInterest;
+
+    if (series.couponMode === "capitalized") {
+      price = round(baseAmount + accruedInterest, 8);
+      grossInterest = round(price - series.nominalValue, 8);
+    } else {
+      price = round(series.nominalValue + accruedInterest, 8);
+      grossInterest = accruedInterest;
+      couponPaymentDate = yearIndex < series.yearsToMaturity ? periodEndDate : undefined;
+    }
+
+    return {
+      price,
+      annualRate,
+      previousClose: undefined,
+      grossInterest,
+      currentPeriodInterest,
+      maturityDate,
+      couponPaymentDate,
+      rateSchedule,
+    };
+  }
+
+  return {
+    price,
+    annualRate,
+    previousClose: undefined,
+    grossInterest,
+    currentPeriodInterest,
+    maturityDate,
+    couponPaymentDate,
+    rateSchedule,
+  };
+};

@@ -42,6 +42,8 @@ export default function WatchlistWorkspace() {
   const [isEventsLoading, setIsEventsLoading] = useState(true);
   const [isRemovingKey, setIsRemovingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The dates of events and dividends are read apart from the list: without them the list still works.
+  const [haveEventsFailed, setHaveEventsFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<AssetSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -54,11 +56,11 @@ export default function WatchlistWorkspace() {
       .then((eventResponse) => {
         if (controller.signal.aborted) return;
         setCorporateEvents(eventResponse);
-        setError(null);
+        setHaveEventsFailed(false);
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted || (reason instanceof DOMException && reason.name === "AbortError")) return;
-        setError("Nie udało się pobrać obserwowanych spółek. Spróbuj ponownie później.");
+        setHaveEventsFailed(true);
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsEventsLoading(false);
@@ -128,14 +130,6 @@ export default function WatchlistWorkspace() {
 
   return (
     <div className="workspace-page watchlist-workspace">
-      <section className="panel watchlist-intro">
-        <p className="eyebrow">Rynek</p>
-        <h2 className="section-title">Obserwowane</h2>
-        <p className="section-copy">
-          Spółki pozostają w kalendarzu GPW i nadchodzących dywidendach także bez pozycji w portfelu.
-        </p>
-      </section>
-
       <section className="panel watchlist-search-panel">
         <p className="eyebrow">Dodaj bez kupowania</p>
         <h2 className="section-title">Znajdź spółkę GPW</h2>
@@ -152,6 +146,7 @@ export default function WatchlistWorkspace() {
 
       {isLoading ? <p className="corporate-events-state">Wczytywanie obserwowanych spółek…</p> : null}
       {displayedError ? <p className="field-note field-note-error">{displayedError}</p> : null}
+      {!isLoading && haveEventsFailed && items.length > 0 ? <p className="field-note">Nie udało się pobrać terminów wydarzeń i dywidend. Odśwież stronę, aby spróbować ponownie.</p> : null}
 
       {!isLoading && !displayedError && items.length === 0 ? (
         <section className="panel watchlist-empty-state">
@@ -185,7 +180,7 @@ export default function WatchlistWorkspace() {
                 </div>
                 <div className="watchlist-event">
                   <span>Następne wydarzenie</span>
-                  {nextEvent ? <strong>{formatDate(nextEvent.eventDate)} · {nextEvent.fiscalPeriod ?? "raport"}</strong> : <strong>Brak potwierdzonego terminu</strong>}
+                  {nextEvent ? <strong>{formatDate(nextEvent.eventDate)} · {nextEvent.fiscalPeriod ?? "raport"}</strong> : <strong>{haveEventsFailed ? "Nie pobrano" : "Brak potwierdzonego terminu"}</strong>}
                 </div>
                 <div className="watchlist-dividend">
                   <span>Nadchodząca dywidenda</span>
@@ -194,7 +189,7 @@ export default function WatchlistWorkspace() {
                       {formatCurrency(nextDividend.dividendPerShare ?? 0, nextDividend.dividendCurrency ?? "PLN")} / akcję
                       {getUpcomingDividendRelevantDate(nextDividend) ? ` · ${formatDate(getUpcomingDividendRelevantDate(nextDividend)!)}` : ""}
                     </strong>
-                  ) : <strong>Brak potwierdzonej dywidendy</strong>}
+                  ) : <strong>{haveEventsFailed ? "Nie pobrano" : "Brak potwierdzonej dywidendy"}</strong>}
                 </div>
                 <button
                   type="button"

@@ -59,3 +59,14 @@ test("a slider draws its filled part itself", () => {
   assert.match(getSliderTrack(500, 0, 100).background, /100%/);
   assert.match(getSliderTrack(1, 5, 5).background, / 0%/);
 });
+
+test("an instrument with a single quote is left off the comparison instead of cutting every line to that day", async () => {
+  const charts = await source("src/components/InstrumentChartsWorkspace.tsx");
+  assert.match(charts, /const ready = selected\.filter\(\(key\) => \(loaded\.get\(key\)\?\.points\.length \?\? 0\) > 1\);/);
+});
+
+test("a watchlist with unreadable event dates does not claim the list failed", async () => {
+  const watchlist = await source("src/components/WatchlistWorkspace.tsx");
+  assert.match(watchlist, /Nie udało się pobrać terminów wydarzeń i dywidend/);
+  assert.doesNotMatch(watchlist, /watchlist-intro/);
+});

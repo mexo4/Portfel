@@ -16,6 +16,10 @@ const describeResult = (result: AssetSearchResult) => {
   return [result.symbol, listing.exchange ?? listing.exchangeCode, listing.listingId ? result.marketCurrency : undefined].filter(Boolean).join(" · ");
 };
 
+/** Small German regional exchanges often have next to no price history, so their listings go last. */
+const THIN_VENUE = /d(u|ü)sseldorf|m(u|ü)nich|stuttgart|frankfurt|hamburg|berlin|hanover|hannover|tradegate|gettex/i;
+const isThinListing = (result: AssetSearchResult) => THIN_VENUE.test((result as Partial<EtfListing>).exchange ?? "");
+
 type SearchState = { identity: string; results: AssetSearchResult[]; error: string | null };
 
 /** Finds any instrument the way the add-transaction form does: a market, then a name or a ticker. */
@@ -35,7 +39,7 @@ export default function InstrumentSearchPicker({ onPick, disabled = false }: { o
     const timeout = window.setTimeout(() => {
       // ETFs have their own search, which lists every exchange a fund is traded on.
       const request = mode === "etf"
-        ? searchEtfInstruments({ query: trimmed, signal: controller.signal }).then((groups) => groups.flatMap((group): AssetSearchResult[] => group.listings))
+        ? searchEtfInstruments({ query: trimmed, signal: controller.signal }).then((groups) => groups.flatMap((group): AssetSearchResult[] => group.listings).sort((left, right) => Number(isThinListing(left)) - Number(isThinListing(right))))
         : searchAssets({ query: trimmed, kind: getModeConfig(mode).kind, mode, signal: controller.signal });
       request
         .then((results) => { if (!controller.signal.aborted) setState({ identity: `${mode}|${trimmed}`, results: results.slice(0, RESULT_LIMIT), error: null }); })

@@ -540,11 +540,13 @@ function InstrumentComparison({ instruments: held }: { instruments: ChartInstrum
   // Without a purchase among them, "from the first purchase" shows the five years the quotes are read for.
   const earliestTrade = instruments.filter((item) => selected.includes(item.key)).map((item) => item.firstTradeDate).filter(Boolean).sort()[0] ?? shiftIso(todayIso(), { months: -60 });
   const start = rangeStart(range, earliestTrade);
-  const ready = selected.filter((key) => loaded.get(key));
+  // One quote draws no line, and as the common first day it would cut every other line to that day.
+  const ready = selected.filter((key) => (loaded.get(key)?.points.length ?? 0) > 1);
+  const tooShort = selected.filter((key) => loaded.get(key) && !ready.includes(key));
   const { rows, baseDate } = useMemo(() => buildComparisonRows(ready.map((key) => ({ key, points: loaded.get(key)!.points })), start), [loaded, ready, start]);
   const names = getComparisonLabels(instruments);
   const finalValues = selected.map((key) => ({ key, value: (rows.at(-1)?.[key] as number | null | undefined) ?? null }));
-  const failed = selected.filter((key) => loaded.has(key) && !loaded.get(key));
+  const failed = selected.filter((key) => loaded.has(key) && !ready.includes(key));
   const pending = selected.filter((key) => !loaded.has(key));
 
   const toggle = (key: string) => {
@@ -605,6 +607,8 @@ function InstrumentComparison({ instruments: held }: { instruments: ChartInstrum
           );
         })}
       </div>
+
+      {tooShort.length > 0 ? <p className="field-note mt-3">Za mało notowań w źródle, więc nie ma na wykresie: {tooShort.map((key) => names.get(key)).join(", ")}. Fundusz notowany na kilku giełdach można dodać z innej.</p> : null}
 
       {selected.length === 0 ? (
         <p className="empty-row mt-4">Wybierz walory do porównania.</p>

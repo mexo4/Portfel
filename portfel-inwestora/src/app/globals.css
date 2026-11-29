@@ -4887,11 +4887,6 @@ textarea {
   gap: 18px;
 }
 
-.watchlist-intro {
-  display: grid;
-  gap: 7px;
-}
-
 .watchlist-search-panel {
   display: grid;
   gap: 14px;

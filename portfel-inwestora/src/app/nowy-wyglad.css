@@ -622,6 +622,11 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .watchlist-search-results .watchlist-toggle > span { font-size: 16px; }
 @media (max-width: 767px) { .workspace-shell .watchlist-search-results .watchlist-toggle { align-self: flex-start; } }
 
+/* The benchmark chooser above the yearly returns. */
+.workspace-shell .periods-benchmark { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; margin-bottom: 10px; }
+.workspace-shell .periods-benchmark .field { min-width: min(280px, 100%); }
+.workspace-shell .periods-benchmark .field-note { margin: 0 0 8px; }
+
 /* The settings page: a row of its sections to jump between, and the choices as cards. */
 /* Below the app bar, which is sticky at the very top. */
 .settings-section-nav { position: sticky; top: 78px; z-index: 4; display: flex; gap: 4px; overflow-x: auto; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff; scrollbar-width: thin; }

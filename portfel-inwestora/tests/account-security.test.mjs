@@ -55,6 +55,8 @@ test("the sign-in route asks for the code before it makes a session; the changes
   assert.match(auth, /isSessionIdle\(sessionUser\.last_seen_at, sessionUser\.idle_logout_minutes\)/);
   assert.equal(auth.match(/DELETE FROM sign_in_codes WHERE user_id = \$1/g).length, 2, "both password changes drop waiting codes");
   // Moving the pointer after a long sleep must not restart the clock before it is checked.
+  // Every signed-in screen reports activity, or the server would end the session of someone at work.
+  for (const file of ["components/PortfolioApp.tsx", "app/admin/page.tsx"]) assert.match(await read(file), /<IdleLogout minutes=/, file);
   assert.match(await read("components/IdleLogout.tsx"), /const onInput = \(\) => \{ if \(!isLeaving && !check\(\)\) remember\(\); \};/);
 });
 

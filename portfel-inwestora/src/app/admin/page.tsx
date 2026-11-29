@@ -4,7 +4,9 @@ import AdminEspiCompleteness from "@/components/AdminEspiCompleteness";
 import AdminGpwCalendarHealth from "@/components/AdminGpwCalendarHealth";
 import AdminGpwCalendarIntegrity from "@/components/AdminGpwCalendarIntegrity";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
+import IdleLogout from "@/components/IdleLogout";
 import { getAdminDashboardData } from "@/lib/server/admin";
+import { getCurrentAuthenticatedUser } from "@/lib/server/auth";
 import { getEspiCompletenessChecks } from "@/lib/server/espi";
 import { getGpwCalendarHealth } from "@/lib/server/gpw-calendar-health";
 import { getGpwCalendarIntegrity } from "@/lib/server/gpw-calendar-integrity";
@@ -23,8 +25,12 @@ export default async function AdminPage() {
   const espiChecks = await getEspiCompletenessChecks().catch(() => null);
   const calendarIntegrity = await getGpwCalendarIntegrity().catch(() => null);
 
+  // The panel is outside the app's shell: without this, working here would count as being idle.
+  const admin = await getCurrentAuthenticatedUser();
+
   return (
     <main className="page-shell">
+      <IdleLogout minutes={admin?.security?.idleLogoutMinutes ?? null} />
       <div className="page-grid admin-shell">
         <section className="panel panel-compact">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

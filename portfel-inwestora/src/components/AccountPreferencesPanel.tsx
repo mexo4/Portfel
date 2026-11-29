@@ -3,6 +3,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import { WorkspaceIcon } from "@/components/AppWorkspaceShell";
 import { getUserInitials } from "@/lib/profile";
+import { THEMES, type Theme } from "@/lib/theme";
 import {
   FONT_SIZES,
   ICON_SETS,
@@ -40,12 +41,36 @@ const resizeAvatar = async (file: File) => {
   throw new Error("too large");
 };
 
+/** A small picture of the appearance. Inline colours: it shows that theme whichever one is on. */
+const PAGE = { light: "#f4f5f7", dark: "#0f141d" };
+const PANEL = { light: "#ffffff", dark: "#171e29" };
+const LINE = { light: "#c9ced5", dark: "#3d4a5e" };
+function ThemeHalf({ tone }: { tone: "light" | "dark" }) {
+  return (
+    <span className="settings-theme-half" style={{ background: PAGE[tone] }}>
+      <span style={{ background: PANEL[tone], borderColor: LINE[tone] }}>
+        <i style={{ background: LINE[tone] }} />
+        <i style={{ background: LINE[tone] }} />
+        <i style={{ background: "#3763a6" }} />
+      </span>
+    </span>
+  );
+}
+function ThemePreview({ theme }: { theme: Theme }) {
+  return (
+    <span className="settings-theme-preview" aria-hidden="true">
+      {theme !== "dark" ? <ThemeHalf tone="light" /> : null}
+      {theme !== "light" ? <ThemeHalf tone="dark" /> : null}
+    </span>
+  );
+}
+
 const FONT_SAMPLE: Record<string, number> = { small: 12, normal: 14, large: 16 };
 const ICON_SAMPLE = ["portfolios", "performance", "heatmap", "events", "taxes"] as const;
 
 type Props = { profile: UserProfile; email: string; onChange: (patch: Partial<UserProfile>) => void };
 
-/** Avatar, text size, menu icons and the quick action buttons. Every change is saved with the profile. */
+/** Avatar, appearance, text size, menu icons and the quick action buttons. Every change is saved with the profile. */
 export default function AccountPreferencesPanel({ profile, email, onChange }: Props) {
   const preferences = normalizeUiPreferences(profile.uiPreferences);
   const update = (patch: Partial<UiPreferences>) => onChange({ uiPreferences: { ...preferences, ...patch } });
@@ -104,8 +129,19 @@ export default function AccountPreferencesPanel({ profile, email, onChange }: Pr
 
       <section id="wyglad" className="panel settings-section">
         <p className="eyebrow">Wygląd</p>
-        <h2 className="section-title">Rozmiar czcionki w tabelach i menu</h2>
-        <div className="settings-choices mt-4" role="radiogroup" aria-label="Rozmiar czcionki">
+        <h2 className="section-title">Wygląd interfejsu</h2>
+        <div className="settings-choices mt-4" role="radiogroup" aria-label="Wygląd interfejsu">
+          {THEMES.map((theme) => (
+            <button key={theme.id} type="button" role="radio" aria-checked={preferences.theme === theme.id} className="settings-choice" onClick={() => update({ theme: theme.id })}>
+              <ThemePreview theme={theme.id} />
+              <strong>{theme.label}</strong>
+              <small>{preferences.theme === theme.id ? "Wybrano" : " "}</small>
+            </button>
+          ))}
+        </div>
+        <p className="field-note mt-2">Automatyczny przełącza się razem z ustawieniem telefonu lub komputera.</p>
+        <h3 className="admin-subtitle mt-6">Rozmiar czcionki w tabelach i menu</h3>
+        <div className="settings-choices mt-2" role="radiogroup" aria-label="Rozmiar czcionki">
           {FONT_SIZES.map((size) => (
             <button key={size.id} type="button" role="radio" aria-checked={preferences.fontSize === size.id} className="settings-choice" onClick={() => update({ fontSize: size.id })}>
               <span className="settings-choice-preview is-light" style={{ fontSize: FONT_SAMPLE[size.id] }}>ORLEN · 122,00 zł</span>

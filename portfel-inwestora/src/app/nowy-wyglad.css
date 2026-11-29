@@ -73,6 +73,9 @@
   --nav-active: #2b4268;
   --nav-marker: #8fb1e6;
   --elevation: 0 6px 20px rgba(16, 24, 40, 0.16);
+  /* The navy lines of the price and net worth charts. */
+  --chart-ink: #13314a;
+  --chart-net: #16202a;
 }
 
 html { background: var(--canvas); }
@@ -623,6 +626,12 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .settings-section { scroll-margin-top: 140px; }
 .workspace-shell .profile-avatar { overflow: hidden; border-radius: 50%; background: var(--nav-bg); color: #ffffff; }
 @media (max-width: 900px) { .settings-section-nav { position: static; } .settings-section { scroll-margin-top: 12px; } }
+.settings-theme-preview { display: flex; height: 72px; overflow: hidden; border-radius: 4px; border: 1px solid var(--line); }
+.settings-theme-half { display: flex; flex: 1; padding: 10px; }
+.settings-theme-half > span { display: grid; align-content: center; gap: 6px; width: 100%; padding: 8px; border: 1px solid; border-radius: 3px; }
+.settings-theme-half i { display: block; height: 5px; border-radius: 2px; }
+.settings-theme-half i:nth-child(1) { width: 70%; }
+.settings-theme-half i:nth-child(3) { width: 40%; }
 .settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .settings-choice { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #ffffff; text-align: left; cursor: pointer; }
 .settings-choice[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

@@ -7,7 +7,8 @@ import type { InstrumentTrade } from "@/lib/instrument-chart";
 
 /** Colours, the trade mark and the date labels shared by the line and the candle chart. */
 
-export const PRICE = "#13314a";
+/** A variable, as the dark appearance needs a light line. */
+export const PRICE = "var(--chart-ink)";
 export const BUY = "#11804c";
 export const SELL = "#c3352b";
 export const MAX = "#b9771c";

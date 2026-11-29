@@ -37,3 +37,31 @@
   .dialog { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; padding: 22px 18px calc(20px + env(safe-area-inset-bottom)); }
   .actions > * { flex: 1 1 100%; justify-content: center; text-align: center; }
 }
+
+/* dark theme: written by scripts/build-dark-theme.mjs, do not edit below */
+@media screen {
+:global(html[data-theme="dark"]) .status { color: #83d2c8; border-color: #31625b; background-color: #142b26; background-image: none; }
+:global(html[data-theme="dark"]) .summary > span { border-color: #343c48; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .summary strong { color: #cae4ea; }
+:global(html[data-theme="dark"]) .summary small,
+:global(html[data-theme="dark"]) .note,
+:global(html[data-theme="dark"]) .links { color: #90a2a7; }
+:global(html[data-theme="dark"]) .categories { color: #96b0b6; }
+:global(html[data-theme="dark"]) .dangerButton { border-color: #744c49; background-color: #1d242f; background-image: none; color: #ff9d91; }
+:global(html[data-theme="dark"]) .links a { color: #83d2c8; }
+:global(html[data-theme="dark"]) .notice { color: #83bfb1; background-color: #142b26; background-image: none; }
+:global(html[data-theme="dark"]) .error { color: #ff9d91; background-color: #38201d; background-image: none; }
+:global(html[data-theme="dark"]) .backdrop { background-color: rgb(21 33 39 / 60%); background-image: none; }
+:global(html[data-theme="dark"]) .dialog { border-color: #343c48; background-color: #171e29; background-image: none; box-shadow: 0 30px 100px rgb(18 31 37 / 24%); }
+:global(html[data-theme="dark"]) .dialog h2 { color: #cbe5eb; }
+:global(html[data-theme="dark"]) .dialog p { color: #8fa4a8; }
+:global(html[data-theme="dark"]) .dialog .notice { color: #83bfb1; }
+:global(html[data-theme="dark"]) .dialog .error { color: #ff9d91; }
+:global(html[data-theme="dark"]) .closeButton { border-color: #363d4a; background-color: #171e29; background-image: none; color: #96b0b6; }
+:global(html[data-theme="dark"]) .modalExport { border-color: currentcolor; background-color: transparent; background-image: none; color: #83d2c8; }
+:global(html[data-theme="dark"]) .dangerButton:focus-visible,
+:global(html[data-theme="dark"]) .closeButton:focus-visible,
+:global(html[data-theme="dark"]) .modalExport:focus-visible { outline-color: #08766d; }
+:global(html[data-theme="dark"]) .confirm { color: #b0cbd0; }
+:global(html[data-theme="dark"]) .confirm input { accent-color: #83d2c8; }
+}

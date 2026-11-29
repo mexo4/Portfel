@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "theme:build": "node scripts/build-dark-theme.mjs",
     "dev": "node --use-system-ca ../node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1",
     "build": "next build",
     "start": "node --use-system-ca ./scripts/start-production.mjs",
@@ -61,6 +62,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "postcss": "^8.5.26",
     "react-server-dom-webpack": "19.2.9",
     "tailwindcss": "^4",
     "typescript": "^5"

@@ -1,4 +1,5 @@
-/** How the account looks: text size, menu icons, the quick action buttons and the avatar. Pure, client-safe. */
+/** How the account looks: appearance, text size, menu icons, the quick action buttons and the avatar. Pure, client-safe. */
+import { THEMES, type Theme } from "@/lib/theme";
 
 export const FONT_SIZES = [
   { id: "small", label: "Mała" },
@@ -35,6 +36,7 @@ export const SHORTCUT_SLOTS = 6;
 export const DEFAULT_SHORTCUTS: ShortcutId[] = ["trade", "cash", "import"];
 
 export type UiPreferences = {
+  theme: Theme;
   fontSize: FontSize;
   iconSet: IconSet;
   /** Up to six, in order, without repeats. */
@@ -43,7 +45,7 @@ export type UiPreferences = {
   avatar?: string;
 };
 
-export const DEFAULT_UI_PREFERENCES: UiPreferences = { fontSize: "normal", iconSet: "outline", shortcuts: DEFAULT_SHORTCUTS };
+export const DEFAULT_UI_PREFERENCES: UiPreferences = { theme: "light", fontSize: "normal", iconSet: "outline", shortcuts: DEFAULT_SHORTCUTS };
 
 /** The resized picture is a few kilobytes; anything much bigger is refused. */
 export const MAX_AVATAR_DATA_URL_LENGTH = 80_000;
@@ -62,6 +64,7 @@ export const normalizeUiPreferences = (value: unknown): UiPreferences => {
     ? [...new Set(raw.shortcuts.filter((id): id is ShortcutId => SHORTCUT_ACTIONS.some((action) => action.id === id)))].slice(0, SHORTCUT_SLOTS)
     : DEFAULT_SHORTCUTS;
   return {
+    theme: pick(raw.theme, THEMES, "light"),
     fontSize: pick(raw.fontSize, FONT_SIZES, "normal"),
     iconSet: pick(raw.iconSet, ICON_SETS, "outline"),
     shortcuts,

@@ -25,9 +25,9 @@ test("an avatar is only a small raster picture in base64: no links, no SVG, noth
 });
 
 test("preferences keep only known choices; buttons are at most six, in order, without repeats", () => {
-  assert.deepEqual(normalizeUiPreferences(undefined), { fontSize: "normal", iconSet: "outline", shortcuts: DEFAULT_SHORTCUTS });
+  assert.deepEqual(normalizeUiPreferences(undefined), { theme: "light", fontSize: "normal", iconSet: "outline", shortcuts: DEFAULT_SHORTCUTS });
   const preferences = normalizeUiPreferences({ fontSize: "huge", iconSet: "pastel", shortcuts: ["heatmap", "nope", "trade", "heatmap", "cash", "import", "taxes", "charts", "events"], avatar: "https://x" });
-  assert.deepEqual(preferences, { fontSize: "normal", iconSet: "pastel", shortcuts: ["heatmap", "trade", "cash", "import", "taxes", "charts"] });
+  assert.deepEqual(preferences, { theme: "light", fontSize: "normal", iconSet: "pastel", shortcuts: ["heatmap", "trade", "cash", "import", "taxes", "charts"] });
   assert.deepEqual(toShortcutSlots(["cash"]), ["cash", "", "", "", "", ""]);
   // An emptied list stays empty: it is a choice, not a missing setting.
   assert.deepEqual(normalizeUiPreferences({ shortcuts: [] }).shortcuts, []);
@@ -43,7 +43,7 @@ test("every shortcut leads to a page of the app", () => {
 
 test("the profile keeps the preferences through normalisation, and changing them saves the profile", () => {
   const stored = normalizeUserProfile({ displayName: "Anna", email: "a@example.invalid", uiPreferences: { fontSize: "large", iconSet: "colorful", shortcuts: ["taxes"], avatar: jpeg } });
-  assert.deepEqual(stored.uiPreferences, { fontSize: "large", iconSet: "colorful", shortcuts: ["taxes"], avatar: jpeg });
+  assert.deepEqual(stored.uiPreferences, { theme: "light", fontSize: "large", iconSet: "colorful", shortcuts: ["taxes"], avatar: jpeg });
   const again = normalizeUserProfile(JSON.parse(JSON.stringify(stored)));
   assert.deepEqual(again.uiPreferences, stored.uiPreferences);
   assert.notEqual(getUserProfilePersistenceFingerprint(stored), getUserProfilePersistenceFingerprint({ ...stored, uiPreferences: { ...stored.uiPreferences, fontSize: "small" } }));

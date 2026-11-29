@@ -90,3 +90,27 @@ test("the made-up inflation lookup is gone", async () => {
   assert.doesNotMatch(source, /bdl\.stat\.gov\.pl|GUS_VARIABLE/);
   assert.match(source, /SERIES_CACHE_PREFIX = "treasury-bond-series-v2:"/);
 });
+
+test("the chart values the holding with the same calculation, from each purchase", async () => {
+  const { buildBondValueSeries } = await import("../src/lib/bond-value-series.ts");
+  const series = { ...edo, rateSchedule: [1, 2, 3].map((yearIndex) => ({ yearIndex, annualRate: rates[`t${yearIndex}`].annualRate, source: "official-table" })) };
+  const points = buildBondValueSeries([{ purchaseDate: "2024-01-01", quantity: 10, purchasePrice: 100 }, { purchaseDate: "2025-06-01", quantity: 5, purchasePrice: 99.9 }], series, "2026-02-01");
+  assert.deepEqual([points[0].date, points[0].value, points[0].paidIn], ["2024-01-01", 1000, 1000]);
+  const last = points.at(-1);
+  // 10 bonds at 113.91 (official table) and 5 of the second purchase.
+  const second = calculateBondQuoteSnapshot({ series, purchaseDate: "2025-06-01", asOfDate: "2026-02-01" }).price;
+  assert.deepEqual([last.date, last.value, last.paidIn, last.couponsPaid], ["2026-02-01", Math.round((1139.1 + 5 * Math.round(second * 100) / 100) * 100) / 100, 1499.5, 0]);
+  assert.ok(points.length <= 450);
+  assert.ok(points.some((point) => point.date === "2025-12-31") && points.some((point) => point.date === "2025-06-01"));
+  assert.deepEqual(buildBondValueSeries([], series, "2026-02-01"), []);
+  // COI pays its interest out: the value falls back to the nominal and the paid coupon is kept apart.
+  const coi = { ...createFallbackTreasuryBondSeries("COI0329"), firstYearRate: 6.3, rateSchedule: [{ yearIndex: 1, annualRate: 6.3, source: "official-table" }, { yearIndex: 2, annualRate: 3.7, source: "official-table" }] };
+  const coiPoints = buildBondValueSeries([{ purchaseDate: "2025-03-10", quantity: 10, purchasePrice: 100 }], coi, "2026-04-10");
+  assert.equal(coiPoints.find((point) => point.date === "2026-03-10").value, 1000);
+  assert.equal(coiPoints.at(-1).couponsPaid, 63);
+});
+
+test("adding a bond keeps the bond form open with its confirmation", async () => {
+  const app = await readFile(new URL("../src/components/PortfolioApp.tsx", import.meta.url), "utf8");
+  assert.match(app, /resetAssetEntryForm\(\);\r?\n.*\r?\n\s*setEntryMode\("bond"\);\r?\n\s*setBondSuccess\(`Obligacja została dodana/);
+});

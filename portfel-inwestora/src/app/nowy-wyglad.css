@@ -302,6 +302,13 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .portfolio-table tbody tr:hover td,
 .workspace-shell .sprint-table tbody tr:hover td { background: #f7f9fc; }
 .workspace-shell .sprint-table-wrap { border: 1px solid var(--line); background: #ffffff; }
+/* Tables with company names: columns as wide as their content, and a long name wraps. The shared table
+   rules give equal fixed columns and no wrapping, so "Vanguard FTSE All-World High Dividend Yield UCITS ETF"
+   ran over the amounts next to it. */
+.workspace-shell .portfolio-table:is(.tax-table, .closed-summary-table) { table-layout: auto; }
+.workspace-shell .portfolio-table.tax-table tr:not(.closed-detail-row) > td:nth-child(2),
+.workspace-shell .portfolio-table.closed-summary-table tr:not(.closed-detail-row) > td:first-child,
+.workspace-shell .portfolio-table.report-table td:first-child { min-width: 180px; white-space: normal; overflow-wrap: break-word; }
 
 /* ---------- metric cards become one bordered strip ---------- */
 .workspace-shell .risk-metric-grid { gap: 0; }

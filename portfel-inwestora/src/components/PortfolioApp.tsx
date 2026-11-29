@@ -3809,6 +3809,8 @@ export default function PortfolioApp({
         expectedScopeKey
       );
       resetAssetEntryForm();
+      // The bond form stays open for the next series, with the confirmation in it.
+      setEntryMode("bond");
       setBondSuccess(`Obligacja została dodana do portfela „${targetPortfolio.name}”.`);
       announceTrade({ action: "buy-bond", quantity: nextAsset.quantity, name: nextAsset.name, symbol: nextAsset.symbol, price: nextAsset.purchasePrice, currency: "PLN", portfolioName: targetPortfolio.name });
     } catch (error) {

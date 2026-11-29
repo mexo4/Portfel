@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, ComposedChart, Line, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { monthTicks } from "@/components/InstrumentChartsWorkspace";
 import { AXIS, BUY, PRICE, monthTick } from "@/components/instrument-chart-parts";
 import { fetchTreasuryBondSeries } from "@/lib/api";
 import { buildBondValueSeries, type BondValuePoint } from "@/lib/bond-value-series";
@@ -93,7 +94,7 @@ export default function BondValueChart({ code, lots }: { code: string; lots: Por
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 12, right: 8, bottom: 0, left: 4 }}>
               <CartesianGrid stroke="rgba(20, 35, 48, 0.08)" strokeDasharray="3 10" vertical={false} />
-              <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} axisLine={false} tickLine={false} tick={AXIS} tickFormatter={monthTick} minTickGap={32} />
+              <XAxis dataKey="t" type="number" scale="time" domain={[rows[0]!.t, rows.at(-1)!.t]} ticks={monthTicks(rows[0]!.t, rows.at(-1)!.t, 6)} axisLine={false} tickLine={false} tick={AXIS} tickFormatter={monthTick} />
               <YAxis type="number" domain={[low - pad, high + pad]} ticks={niceTicks(low - pad, high + pad)} allowDataOverflow axisLine={false} tickLine={false} tick={AXIS} orientation="right" width={64} tickFormatter={(value: number) => compact.format(value)} />
               <Tooltip content={<BondTooltip hasCoupons={hasCoupons} />} cursor={{ stroke: "rgba(20, 35, 48, 0.16)", strokeDasharray: "6 8" }} wrapperStyle={{ outline: "none", zIndex: 20 }} />
               <Line dataKey="paidIn" type="stepAfter" stroke={PAID_IN} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={false} name="Wpłacone" />

@@ -54,7 +54,7 @@ const shiftIso = (date: string, { days = 0, months = 0 }: { days?: number; month
 };
 const toTime = (date: string) => Date.parse(`${date}T00:00:00.000Z`);
 /** First days of months, every `step` months, so the axis shows at most `limit` dates whatever the range. */
-const monthTicks = (from: number, to: number, limit = 7) => {
+export const monthTicks = (from: number, to: number, limit = 7) => {
   const months = Math.max(1, (to - from) / (30.44 * 86_400_000));
   const step = [1, 2, 3, 6, 12, 24].find((candidate) => months / candidate <= limit) ?? 36;
   const ticks: number[] = [];

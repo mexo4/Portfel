@@ -5,6 +5,9 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type ComponentProps } from "react";
 import AppWorkspaceShell from "@/components/AppWorkspaceShell";
 import AssetModeSelector from "@/components/AssetModeSelector";
+import CashModePanel from "@/components/CashModePanel";
+import CashShortfallDialog, { type CashQuestion } from "@/components/CashShortfallDialog";
+import { addDeposits, CashDeclinedError, findCashShortfalls, findHistoricalShortfalls, getCashMode, getLedgerOperations, getOtherCashBalances, isOnlyRemoval, withCashMode } from "@/lib/cash-mode";
 import { useListingVenues } from "@/components/useListingVenues";
 import TradeNoticeToast from "@/components/TradeNoticeToast";
 import { describeTrade, getUnsavedTradeNotice, type TradeNotice } from "@/lib/trade-notice";
@@ -317,6 +320,8 @@ const createDraftFromMode = (mode: AssetSearchMode): AssetDraft => {
     contractMultiplierInput: "",
   };
 };
+
+const createCashDepositId = () => `cash-shortfall-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const toErrorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
@@ -1115,6 +1120,8 @@ export default function PortfolioApp({
   // Which of the three transaction forms is open; it survives the reset after a saved transaction.
   const [entryVariant, setEntryVariant] = useState<EntryVariant>("asset");
   const entryVariantRef = useRef<EntryVariant>("asset");
+  // The open question about missing cash, with the way to answer it.
+  const [cashQuestion, setCashQuestion] = useState<(CashQuestion & { answer: (addDeposit: boolean) => void }) | null>(null);
   const [bondDraft, setBondDraft] = useState<TreasuryBondDraft>(() =>
     createEmptyTreasuryBondDraft()
   );
@@ -1967,7 +1974,7 @@ export default function PortfolioApp({
             fxRates,
             toCurrencyCode(corePortfolio.baseCurrency, "PLN"),
             calculateCashBalances(
-              corePortfolio.operations ?? [],
+              getLedgerOperations(corePortfolio),
               corePortfolio.accounts ?? []
             )
           ),
@@ -2261,6 +2268,29 @@ export default function PortfolioApp({
     [persistPortfolioCoreModelChange]
   );
 
+  /**
+   * The change as it may be saved. In a portfolio that tracks cash, one that would leave it short
+   * is asked about first: the answer is the change with the missing deposits, or null.
+   */
+  const approveCash = useCallback((before: InvestmentPortfolio, next: InvestmentPortfolio): Promise<InvestmentPortfolio | null> => {
+    if (getCashMode(before) !== "tracked") return Promise.resolve(next);
+    const shortfalls = findCashShortfalls(before.operations ?? [], next.operations ?? []);
+    if (shortfalls.length === 0) return Promise.resolve(next);
+    const canDeposit = !isOnlyRemoval(before.operations ?? [], next.operations ?? []);
+    return new Promise((resolve) => {
+      setCashQuestion({
+        portfolioName: before.name,
+        shortfalls,
+        canDeposit,
+        otherBalances: getOtherCashBalances(before, shortfalls),
+        answer: (addDeposit) => {
+          setCashQuestion(null);
+          resolve(addDeposit && canDeposit ? addDeposits(next, shortfalls, createCashDepositId) : null);
+        },
+      });
+    });
+  }, []);
+
   const persistPortfolioWithinCurrentScope = useCallback(
     async (nextPortfolio: InvestmentPortfolio, expectedScopeKey: string) => {
       const isAggregate = currentPortfolioScopeRef.current.mode !== "SINGLE";
@@ -2274,6 +2304,9 @@ export default function PortfolioApp({
         (portfolio) => portfolio.id === nextPortfolio.id
       );
       if (!currentTarget) throw new Error("Nie znaleziono portfela docelowego.");
+      const approved = await approveCash(currentTarget, { ...currentTarget, ...nextPortfolio });
+      if (!approved) throw new CashDeclinedError();
+      nextPortfolio = approved;
       await persistPortfolioCoreModelChange({
         ...currentTarget,
         assets: nextPortfolio.assets,
@@ -2287,7 +2320,7 @@ export default function PortfolioApp({
         metadata: nextPortfolio.metadata ?? currentTarget.metadata,
       }, { includePortfolioSnapshots: true });
     },
-    [persistPortfolioCoreModelChange]
+    [approveCash, persistPortfolioCoreModelChange]
   );
 
   const commitOperationPortfolioSnapshot = useCallback(
@@ -3830,8 +3863,13 @@ export default function PortfolioApp({
         ...currentTarget,
         assets: normalizeStoredPortfolioAssets([nextAsset, ...currentTarget.assets]),
       });
+      const approvedPortfolio = await approveCash(currentTarget, nextPortfolio);
+      if (!approvedPortfolio) {
+        setBondError(new CashDeclinedError().message);
+        return;
+      }
       await commitOperationPortfolioSnapshot(
-        nextPortfolio,
+        approvedPortfolio,
         targetPortfolio.id,
         expectedScopeKey
       );
@@ -4148,8 +4186,13 @@ export default function PortfolioApp({
           ...(currentTarget.sales ?? []),
         ]),
       });
+      const approvedPortfolio = await approveCash(currentTarget, nextPortfolio);
+      if (!approvedPortfolio) {
+        setBondSwapError(new CashDeclinedError().message);
+        return;
+      }
       await commitOperationPortfolioSnapshot(
-        nextPortfolio,
+        approvedPortfolio,
         targetPortfolio.id,
         expectedScopeKey
       );
@@ -4435,8 +4478,14 @@ export default function PortfolioApp({
         ],
       });
 
+      // A portfolio that tracks cash has to cover the purchase, or the commission of a CFD or short.
+      const approvedPortfolio = await approveCash(currentTarget, nextPortfolio);
+      if (!approvedPortfolio) {
+        setSearchError(new CashDeclinedError().message);
+        return;
+      }
       await commitOperationPortfolioSnapshot(
-        nextPortfolio,
+        approvedPortfolio,
         targetPortfolio.id,
         expectedScopeKey
       );
@@ -5497,7 +5546,7 @@ export default function PortfolioApp({
     );
   };
 
-  const handleUndoSale = (saleId: string) => {
+  const handleUndoSale = async (saleId: string) => {
     if (!requireConcretePortfolioSelection()) {
       return;
     }
@@ -5521,6 +5570,9 @@ export default function PortfolioApp({
             ),
           })
         : null;
+      if (portfolioWithoutSaleCash && activePortfolioForEngine && !(await approveCash(activePortfolioForEngine, portfolioWithoutSaleCash))) {
+        return;
+      }
 
       replaceWorkspace({
         ...workspaceRef.current,
@@ -5700,10 +5752,12 @@ export default function PortfolioApp({
     name,
     accountType,
     accountConfiguration,
+    cashMode,
   }: {
     name: string;
     accountType: PortfolioAccountType;
     accountConfiguration: PortfolioAccountConfiguration;
+    cashMode: "tracked" | "off";
   }) => {
     if (isPortfolioMutationPending) throw new Error("Poczekaj na zakończenie bieżącego zapisu portfela.");
 
@@ -5718,10 +5772,10 @@ export default function PortfolioApp({
     if (getDuplicatePortfolioName(currentPortfolios, name)) {
       throw new Error("Masz już portfel o tej nazwie. Wybierz inną nazwę.");
     }
-    const nextPortfolio = createInvestmentPortfolio(name.trim(), undefined, {
+    const nextPortfolio = withCashMode(createInvestmentPortfolio(name.trim(), undefined, {
       accountType,
       accountConfiguration,
-    });
+    }), cashMode);
     const nextPortfolios = [...currentPortfolios, nextPortfolio];
 
     setIsPortfolioMutationPending(true);
@@ -5917,7 +5971,7 @@ export default function PortfolioApp({
       if (!isAllPortfoliosSelected) {
         const cashBalances = activePortfolioForEngine
           ? calculateCashBalances(
-              activePortfolioForEngine.operations ?? [],
+              getLedgerOperations(activePortfolioForEngine),
               activePortfolioForEngine.accounts ?? []
             )
           : [];
@@ -6028,13 +6082,32 @@ export default function PortfolioApp({
     }
   };
 
+  const handleSetCashMode = async (portfolioId: string, mode: "tracked" | "off") => {
+    const target = portfoliosRef.current.find((portfolio) => portfolio.id === portfolioId);
+    if (!target) throw new Error("Nie znaleziono portfela.");
+    await persistPortfolioCoreModelChange(withCashMode(target, mode));
+    // The history of the same operations differs between the modes.
+    clearPortfolioHistoryRequestCache();
+  };
+  const handleAddMissingDeposits = async (portfolioId: string) => {
+    const target = portfoliosRef.current.find((portfolio) => portfolio.id === portfolioId);
+    if (!target) throw new Error("Nie znaleziono portfela.");
+    const missing = findHistoricalShortfalls(target.operations ?? []);
+    if (missing.length === 0) return;
+    await persistPortfolioCoreModelChange(addDeposits(target, missing, createCashDepositId));
+  };
+  const entryTargetPortfolio = isAllPortfoliosSelected
+    ? selectedPortfolios.find((portfolio) => portfolio.id === operationTargetPortfolioId)
+    : activePortfolioForEngine;
+
   const assetEntryForm = <AddAssetForm variant={entryVariant} showModeSelector={entryVariant !== "asset"} searchMode={searchMode} draft={draft} results={results} etfResultGroups={etfResultGroups} lastAddedResult={lastAddedResult} isSearching={isSearching} isQuoteLoading={isQuoteLoading} isBuyPending={isAssetAddPending} searchError={searchError} quoteError={quoteError} successMessage={assetSuccess} isPrefilled={isPrefilledDraft} searchFocusKey={assetSearchFocusKey} onSearchFocused={() => setAssetSearchFocusKey(0)} targetPortfolios={isAllPortfoliosSelected ? selectedPortfolios : undefined} targetPortfolioId={operationTargetPortfolioId} onTargetPortfolioChange={isAllPortfoliosSelected ? handleOperationTargetChange : undefined} isTargetPortfolioPending={isPortfolioMutationPending} watchlistKeys={watchlistKeys} isWatchlistTogglePending={isWatchlistTogglePending} watchlistError={watchlistError} onToggleWatchlist={(result: AssetSearchResult) => { void handleToggleWatchlist(result); }} onDraftChange={setDraft} onSearchModeChange={handleSearchModeChange} onQueryChange={(query: string) => { const trimmedQuery = query.trim(); const minimumSearchLength = getMinimumSearchLength(searchMode); quoteRequestSeqRef.current += 1; lastPreviewRequestKeyRef.current = ""; isManualSymbolRef.current = false; setIsSearching(trimmedQuery.length >= minimumSearchLength); setIsQuoteLoading(false); setResults([]); setEtfResultGroups([]); setSearchError(null); setAssetSuccess(null); setQuoteError(null); setWatchlistError(null); setDraft((currentDraft) => ({ ...currentDraft, query, name: query, symbol: "", providerId: undefined, priceScale: undefined, issuerCountry: undefined, instrumentIdentity: undefined, marketCurrencyConfirmed: undefined, latestPrice: undefined, latestPriceDate: undefined, previousClose: undefined })); }} onSymbolChange={(symbol: string) => { quoteRequestSeqRef.current += 1; lastPreviewRequestKeyRef.current = ""; isManualSymbolRef.current = true; setIsSearching(false); setIsQuoteLoading(false); setResults([]); setEtfResultGroups([]); setSearchError(null); setAssetSuccess(null); setQuoteError(null); setWatchlistError(null); setDraft((currentDraft) => ({ ...currentDraft, symbol: symbol.toUpperCase(), query: "", name: "", providerId: undefined, priceScale: undefined, issuerCountry: undefined, instrumentIdentity: undefined, marketCurrencyConfirmed: undefined, latestPrice: undefined, latestPriceDate: undefined, previousClose: undefined })); }} onPickResult={(result: AssetSearchResult) => { void handlePickResult(result); }} onReuseLastAddedResult={(result: AssetSearchResult) => { void handlePickResult(result); }} onBuySubmit={() => { void handleAddAsset(); }} onSellSubmit={() => { void handleSellAsset(); }} />;
   const assetEntryWorkspace = <>
     <section className="panel panel-compact workspace-entry-head"><div><p className="eyebrow">Nowa operacja</p><h2 className="section-title">Dodaj instrument</h2><p className="section-copy">Wybierz klasę aktywa i dodaj zakup lub sprzedaż {isAllPortfoliosSelected ? "do wybranego portfela docelowego z bieżącego zakresu" : "do aktywnego portfela"}.</p></div><AssetModeSelector value={entryMode} onChange={handleEntryModeChange} /></section>
+    <CashModePanel portfolio={entryTargetPortfolio} context="entry" />
     {entryMode === "bond" ? <TreasuryBondForm draft={bondDraft} series={bondSeries} quote={bondQuote} redemptionPreview={bondRedemptionPreview} swapPreview={bondSwapPreview} isLoadingSeries={isBondLoading} isLoadingRedemption={isBondRedemptionLoading} isLoadingSwap={isBondSwapLoading} error={bondError} redemptionError={bondRedemptionError} swapError={bondSwapError} successMessage={bondSuccess} targetPortfolios={isAllPortfoliosSelected ? selectedPortfolios : undefined} targetPortfolioId={operationTargetPortfolioId} onTargetPortfolioChange={isAllPortfoliosSelected ? handleOperationTargetChange : undefined} isTargetPortfolioPending={isPortfolioMutationPending || isBondRedemptionLoading || isBondSwapLoading} onChange={(nextDraft: TreasuryBondDraft) => { if (nextDraft.code !== bondDraft.code || nextDraft.purchaseDate !== bondDraft.purchaseDate) { setBondSeries(null); setBondQuote(null); setBondError(null); setIsBondLoading(false); } setBondDraft(nextDraft); setBondSuccess(null); resetBondInteractionState(); }} onCodeChange={(code: string) => { setBondDraft((currentDraft) => ({ ...currentDraft, code: normalizeTreasuryBondCode(code) })); setBondSeries(null); setBondQuote(null); setIsBondLoading(false); setBondError(null); setBondSuccess(null); resetBondInteractionState(); }} onBuySubmit={() => { void handleAddBondAsset(); }} onSellSubmit={() => { void handleSellBondAsset(); }} onRedeemSubmit={() => { void handleRedeemBondAsset(); }} onSwapSubmit={() => { void handleSwapBondAsset(); }} /> : assetEntryForm}
   </>;
 
-  const portfolioManagement = <PortfolioAccountManagement portfolios={portfolios} activePortfolio={activePortfolio} activePortfolioId={activePortfolioId} isAllPortfoliosSelected={isAllPortfoliosSelected} canCreateAnotherPortfolio={canCreatePortfolio(account, portfolios.length)} summaries={portfolioSummaries} isPending={isSavingPortfolio || isPortfolioMutationPending} onSelect={(portfolioId: string) => { void handleSelectPortfolio(portfolioId); }} onRename={() => { void handleRenamePortfolio(); }} onDelete={() => { void handleDeletePortfolio(); }} onCreate={handleCreatePortfolio} onRestore={handleRestorePortfolio} onUpdateAccount={(input: Parameters<ComponentProps<typeof PortfolioAccountManagement>["onUpdateAccount"]>[0]) => { void handleUpdatePortfolioAccount(input); }} />;
+  const portfolioManagement = <PortfolioAccountManagement portfolios={portfolios} activePortfolio={activePortfolio} activePortfolioId={activePortfolioId} isAllPortfoliosSelected={isAllPortfoliosSelected} canCreateAnotherPortfolio={canCreatePortfolio(account, portfolios.length)} summaries={portfolioSummaries} isPending={isSavingPortfolio || isPortfolioMutationPending} onSelect={(portfolioId: string) => { void handleSelectPortfolio(portfolioId); }} onRename={() => { void handleRenamePortfolio(); }} onDelete={() => { void handleDeletePortfolio(); }} onCreate={handleCreatePortfolio} onSetCashMode={async (mode: "tracked" | "off") => { if (activePortfolio) await handleSetCashMode(activePortfolio.id, mode); }} onRestore={handleRestorePortfolio} onUpdateAccount={(input: Parameters<ComponentProps<typeof PortfolioAccountManagement>["onUpdateAccount"]>[0]) => { void handleUpdatePortfolioAccount(input); }} />;
 
   const operationsWorkspace = (
     <OperationsHistory
@@ -6127,6 +6200,9 @@ export default function PortfolioApp({
     onQuickAdd: () => { router.push(getWorkspaceReadHref("/portfolio/positions?add=asset", selectedPortfolioId, activeBaseCurrency, portfolioScope)); },
     resetAssetEntryForm,
     entryForm: assetEntryForm,
+    entryTargetPortfolio: entryTargetPortfolio ?? null,
+    onSetCashMode: handleSetCashMode,
+    onAddMissingDeposits: handleAddMissingDeposits,
     prefillAssetEntry,
     onLogout: () => { void handleLogout(); },
     displayedSyncError, assets: displayedAssets, sales: displayedSales, realizedAdjustments: displayedRealizedAdjustments, effectiveRealizedAdjustments, fxRates, verifiedFxCurrencies, groupedAssets,
@@ -6150,5 +6226,5 @@ export default function PortfolioApp({
     onUpdateEtfCurrencyProfiles: (etfCurrencyProfiles) => setProfile((current) => ({ ...current, etfCurrencyProfiles, updatedAt: new Date().toISOString() })),
   };
 
-  return <PortfolioWorkspaceProvider value={workspaceValue}><AppWorkspaceShell account={account} portfolios={portfolios} selectedPortfolioId={selectedPortfolioId} portfolioScope={portfolioScope} activeBaseCurrency={activeBaseCurrency} isPortfolioMutationPending={isPortfolioMutationPending} isLoggingOut={isLoggingOut} isAdmin={isAdmin} preferences={profile.uiPreferences} onPortfolioScopeChange={workspaceValue.onPortfolioScopeChange} onBaseCurrencyChange={workspaceValue.onBaseCurrencyChange} onQuickAdd={workspaceValue.onQuickAdd} onLogout={workspaceValue.onLogout}>{isRegionalFormatReady ? children : <div className="workspace-page" aria-busy="true" />}<TradeNoticeToast notice={tradeNotice} onClose={closeTradeNotice} /><IdleLogout minutes={security.idleLogoutMinutes} /></AppWorkspaceShell></PortfolioWorkspaceProvider>;
+  return <PortfolioWorkspaceProvider value={workspaceValue}><AppWorkspaceShell account={account} portfolios={portfolios} selectedPortfolioId={selectedPortfolioId} portfolioScope={portfolioScope} activeBaseCurrency={activeBaseCurrency} isPortfolioMutationPending={isPortfolioMutationPending} isLoggingOut={isLoggingOut} isAdmin={isAdmin} preferences={profile.uiPreferences} onPortfolioScopeChange={workspaceValue.onPortfolioScopeChange} onBaseCurrencyChange={workspaceValue.onBaseCurrencyChange} onQuickAdd={workspaceValue.onQuickAdd} onLogout={workspaceValue.onLogout}>{isRegionalFormatReady ? children : <div className="workspace-page" aria-busy="true" />}<TradeNoticeToast notice={tradeNotice} onClose={closeTradeNotice} /><CashShortfallDialog question={cashQuestion} onAnswer={(addDeposit) => cashQuestion?.answer(addDeposit)} /><IdleLogout minutes={security.idleLogoutMinutes} /></AppWorkspaceShell></PortfolioWorkspaceProvider>;
 }

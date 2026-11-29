@@ -1,3 +1,4 @@
+import { getCashMode } from "@/lib/cash-mode";
 import { getAssetClassGroup } from "@/lib/geographic-allocation";
 import { getVenueLookupSymbol, type VenueId } from "@/lib/listing-venue";
 import { buildPortfolioStructure, type StructureScope } from "@/lib/portfolio-structure";
@@ -82,6 +83,7 @@ export const buildStructureForPortfolios = async (portfolios: InvestmentPortfoli
         sales: state.sales,
         realizedAdjustments: [...adjustments.values()],
         operations: core.operations ?? [],
+        cashMode: getCashMode(core),
         accounts: core.accounts ?? [],
         presentationCurrency: currency,
         benchmarks: [],

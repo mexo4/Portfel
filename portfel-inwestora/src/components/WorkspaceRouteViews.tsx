@@ -15,6 +15,7 @@ import StructureOverTime from "@/components/StructureOverTime";
 import WealthTimeline from "@/components/WealthTimeline";
 import type { WealthSectionId } from "@/lib/wealth-sections";
 import DerivativeWorkspace from "@/components/DerivativeWorkspace";
+import CashModePanel from "@/components/CashModePanel";
 import { getAssetEntryHref, getEntryVariant } from "@/lib/asset-entry-prefill";
 import CorporateEventsPanel from "@/components/CorporateEventsPanel";
 import DividendIncomeDashboard from "@/components/DividendIncomeDashboard";
@@ -128,7 +129,8 @@ const withIncomeView = (element: ReactNode, view: "dividends" | "cash") =>
 
 export function WorkspaceCashPage() {
   const workspace = usePortfolioWorkspace();
-  return <div className="workspace-page">{withIncomeView(workspace.incomeWorkspace, "cash")}</div>;
+  const shown = workspace.isAllPortfoliosSelected ? workspace.selectedPortfolios : workspace.activePortfolio ? [workspace.activePortfolio] : [];
+  return <div className="workspace-page">{shown.map((portfolio) => <CashModePanel key={portfolio.id} portfolio={portfolio} context="cash" />)}{withIncomeView(workspace.incomeWorkspace, "cash")}</div>;
 }
 
 export function WorkspaceOperationsPage() {

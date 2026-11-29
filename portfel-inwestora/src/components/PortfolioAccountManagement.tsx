@@ -15,6 +15,8 @@ import {
   normalizePortfolioAccountType,
 } from "@/lib/portfolio-account-rules";
 import { formatCurrency } from "@/lib/utils";
+import { CashModeChoice } from "@/components/CashModePanel";
+import { getCashMode } from "@/lib/cash-mode";
 import { buildPortfolioBackup, getExportFileDate, toSafeFileName } from "@/lib/portfolio-export";
 import { acquireBodyScrollLock } from "@/lib/client/body-scroll-lock";
 import type {
@@ -33,7 +35,7 @@ type AccountDraft = {
   ikzeTaxEstimateRate: "" | IkzeTaxEstimateRate;
 };
 
-type CreateDraft = AccountDraft & { name: string };
+type CreateDraft = AccountDraft & { name: string; cashMode: "tracked" | "off" };
 
 type Props = {
   portfolios: InvestmentPortfolio[];
@@ -50,7 +52,9 @@ type Props = {
     name: string;
     accountType: PortfolioAccountType;
     accountConfiguration: PortfolioAccountConfiguration;
+    cashMode: "tracked" | "off";
   }) => Promise<void>;
+  onSetCashMode: (mode: "tracked" | "off") => Promise<void>;
   onUpdateAccount: (input: {
     accountType: PortfolioAccountType;
     accountConfiguration: PortfolioAccountConfiguration;
@@ -331,6 +335,34 @@ function OkiCard({
   );
 }
 
+function PortfolioCashSettings({ portfolio, isPending, onSetCashMode }: { portfolio: InvestmentPortfolio; isPending: boolean; onSetCashMode: Props["onSetCashMode"] }) {
+  const mode = getCashMode(portfolio);
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const choose = async (next: "tracked" | "off") => {
+    setIsSaving(true);
+    setMessage(null);
+    try {
+      await onSetCashMode(next);
+      setMessage({ text: "Zapisano tryb gotówki.", isError: false });
+    } catch {
+      setMessage({ text: "Nie udało się zapisać trybu gotówki. Spróbuj ponownie.", isError: true });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  return (
+    <section className="panel portfolio-cash-settings">
+      <div className="sprint-panel-head">
+        <div><p className="eyebrow">Gotówka</p><h2 className="section-title">Gotówka w portfelu „{portfolio.name}”</h2></div>
+      </div>
+      <div className="mt-4"><CashModeChoice name={`portfolio-cash-${portfolio.id}`} value={mode === "unset" ? null : mode} disabled={isPending || isSaving} onChange={(next) => { if (next !== mode) void choose(next); }} /></div>
+      {mode === "unset" ? <p className="field-note mt-2">Jeszcze nie wybrano: portfel działa jak dotąd i nie pilnuje gotówki.</p> : null}
+      {message ? <p className={message.isError ? "field-note field-note-error mt-2" : "field-note mt-2"} role={message.isError ? "alert" : "status"}>{message.text}</p> : null}
+    </section>
+  );
+}
+
 function PortfolioAccountSettings({
   portfolio,
   isPending,
@@ -370,12 +402,14 @@ export default function PortfolioAccountManagement({
   onCreate,
   onUpdateAccount,
   onRestore,
+  onSetCashMode,
 }: Props) {
   const [isCreating, setIsCreating] = useState(false);
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createDraft, setCreateDraft] = useState<CreateDraft>({
     name: `Portfel ${portfolios.length + 1}`,
+    cashMode: "tracked",
     ...createAccountDraft(),
   });
   const createTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -413,7 +447,7 @@ export default function PortfolioAccountManagement({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : createTriggerRef.current;
-    setCreateDraft({ name: `Portfel ${portfolios.length + 1}`, ...createAccountDraft() });
+    setCreateDraft({ name: `Portfel ${portfolios.length + 1}`, cashMode: "tracked", ...createAccountDraft() });
     setCreateError(null);
     setIsCreating(true);
   };
@@ -480,8 +514,9 @@ export default function PortfolioAccountManagement({
         name,
         accountType: createDraft.accountType,
         accountConfiguration: toConfiguration(createDraft),
+        cashMode: createDraft.cashMode,
       });
-      setCreateDraft({ name: `Portfel ${portfolios.length + 2}`, ...createAccountDraft() });
+      setCreateDraft({ name: `Portfel ${portfolios.length + 2}`, cashMode: "tracked", ...createAccountDraft() });
       setIsCreating(false);
     } catch (error) {
       const message = error instanceof Error ? error.message.trim() : "";
@@ -579,6 +614,11 @@ export default function PortfolioAccountManagement({
                     />
                   </div>
 
+                  <div className="portfolio-create-cash">
+                    <p className="portfolio-create-cash-title">Gotówka</p>
+                    <CashModeChoice name="create-cash-mode" value={createDraft.cashMode} disabled={isSubmittingCreate} onChange={(cashMode) => setCreateDraft((current) => ({ ...current, cashMode }))} />
+                  </div>
+
                   {createError ? (
                     <p id="portfolio-create-error" className="portfolio-create-error" role="alert">
                       <span aria-hidden="true">!</span>{createError}
@@ -616,6 +656,8 @@ export default function PortfolioAccountManagement({
           })}
         </div>
       </section>
+
+      {!isAllPortfoliosSelected && activePortfolio ? <PortfolioCashSettings key={`cash:${activePortfolio.id}`} portfolio={activePortfolio} isPending={isPending} onSetCashMode={onSetCashMode} /> : null}
 
       {!isAllPortfoliosSelected && activePortfolio ? <PortfolioAccountSettings key={`${activePortfolio.id}:${activePortfolio.accountType}:${JSON.stringify(activePortfolio.accountConfiguration ?? {})}`} portfolio={activePortfolio} isPending={isPending} onUpdate={onUpdateAccount} /> : null}
 

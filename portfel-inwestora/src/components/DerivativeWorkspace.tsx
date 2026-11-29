@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import CashModePanel from "@/components/CashModePanel";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { ENTRY_VARIANT_PATHS, getAssetEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide, type EntryVariant } from "@/lib/asset-entry-prefill";
 import { getCfdFigures, getQuantityUnit } from "@/lib/cfd";
@@ -56,7 +57,7 @@ function EntryForm({ variant }: { variant: DerivativeVariant }) {
   useEffect(() => {
     prefill({ lotId, targetPortfolioId: targetId, side });
   }, [lotId, prefill, side, targetId]);
-  return <>{workspace.entryForm}</>;
+  return <><CashModePanel portfolio={workspace.entryTargetPortfolio} context="entry" />{workspace.entryForm}</>;
 }
 
 function OpenPositions({ variant }: { variant: DerivativeVariant }) {

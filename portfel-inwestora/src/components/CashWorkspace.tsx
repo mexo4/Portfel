@@ -18,6 +18,7 @@ import {
   normalizePortfolioAccountType,
 } from "@/lib/portfolio-account-rules";
 import { formatCurrency, formatDate, getTodayDateInputValue, toCurrencyCode } from "@/lib/utils";
+import { CashDeclinedError, getLedgerOperations } from "@/lib/cash-mode";
 import type { AccountFlowKind, CurrencyCode, FxRates, InvestmentPortfolio, PortfolioAccount, PortfolioOperation, PortfolioAccountType } from "@/types/portfolio";
 import Link from "next/link";
 import { getDueRecurringOccurrences } from "@/lib/recurring-operations";
@@ -188,7 +189,7 @@ function getCurrentCashAccountRows(portfolio: InvestmentPortfolio): CurrentCashA
     });
   }
 
-  for (const balance of calculateCashBalances(portfolio.operations ?? [], portfolio.accounts)) {
+  for (const balance of calculateCashBalances(getLedgerOperations(portfolio), portfolio.accounts)) {
     const account = accountsById.get(balance.accountId);
     if (!account) continue;
     rows.set(`${balance.accountId}:${balance.currency}`, {
@@ -476,8 +477,8 @@ export default function CashWorkspace({
     try {
       await onPortfolioChange(nextPortfolio);
       setDraft(createDraft(selectedAccountType, toCurrencyCode(selectedPortfolio.baseCurrency, "PLN"))); setEditingId(null); setMessage({ type: "success", text: `${editingId ? "Operacja została zaktualizowana" : "Operacja została zapisana"} w portfelu „${selectedPortfolio.name}”.` });
-    } catch {
-      setMessage({ type: "error", text: "Nie udało się zapisać operacji. Spróbuj ponownie." });
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof CashDeclinedError ? error.message : "Nie udało się zapisać operacji. Spróbuj ponownie." });
     } finally { setPending(false); }
   };
 
@@ -509,7 +510,7 @@ export default function CashWorkspace({
     try {
       await onPortfolioChange({ ...selectedPortfolio, operations: (selectedPortfolio.operations ?? []).filter((item) => item.id !== operation.id), updatedAt: new Date().toISOString() });
       setMessage({ type: "success", text: "Operacja została usunięta." });
-    } catch { setMessage({ type: "error", text: "Nie udało się usunąć operacji." }); } finally { setPending(false); }
+    } catch (error) { setMessage({ type: "error", text: error instanceof CashDeclinedError ? "Nie usunięto operacji: bez niej brakowałoby gotówki." : "Nie udało się usunąć operacji." }); } finally { setPending(false); }
   };
 
   const updateAccountArchiveState = async (account: PortfolioAccount, archived: boolean) => {

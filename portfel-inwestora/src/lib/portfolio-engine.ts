@@ -1,3 +1,4 @@
+import { getCashMode, getLedgerOperations } from "@/lib/cash-mode";
 import { BASE_CURRENCY, FALLBACK_FX_RATES } from "@/lib/constants";
 import { calculateCashBalances, ensurePortfolioCoreModel } from "@/lib/operation-engine";
 import type { VenueId } from "@/lib/listing-venue";
@@ -780,6 +781,7 @@ const getPortfolioEngineCacheKey = (
     portfolio.sales.length,
     portfolio.realizedAdjustments.length,
     portfolio.operations?.length ?? 0,
+    getCashMode(portfolio),
     Object.entries(fxRates)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([currency, rate]) => `${currency}:${rate}`)
@@ -806,7 +808,7 @@ export const calculatePortfolioSnapshot = ({
   const baseCurrency = corePortfolio.baseCurrency ?? BASE_CURRENCY;
   const groups = getGroupedPortfolioAssets(corePortfolio.assets, fxRates, baseCurrency);
   const cashBalances = calculateCashBalances(
-    corePortfolio.operations ?? [],
+    getLedgerOperations(corePortfolio),
     corePortfolio.accounts ?? []
   );
   const summary = getPortfolioSummary(

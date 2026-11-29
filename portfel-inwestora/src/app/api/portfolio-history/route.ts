@@ -13,6 +13,7 @@ import {
 } from "@/lib/server/portfolio-history-store";
 import { getSortedPortfolioRealizedAdjustments } from "@/lib/portfolio-state";
 import { ensurePortfolioCoreModel } from "@/lib/operation-engine";
+import { getCashMode } from "@/lib/cash-mode";
 import { getAuthorizedPortfolioScopeIds } from "@/lib/portfolio-selection";
 import { toCurrencyCode } from "@/lib/utils";
 import type {
@@ -269,6 +270,7 @@ export async function POST(request: Request) {
           ),
           operations: corePortfolio.operations ?? [],
           accounts: corePortfolio.accounts ?? [],
+          cashMode: getCashMode(corePortfolio),
         }];
       });
       const historyStartedAt = performance.now();
@@ -324,12 +326,20 @@ export async function POST(request: Request) {
     );
     const operations = Array.isArray(payload.operations) ? payload.operations : [];
     const accounts = Array.isArray(payload.accounts) ? payload.accounts : [];
+    // The mode comes from the stored portfolio the request is about, found by its rows.
+    const ownerId = operations.find((operation) => operation?.portfolioId)?.portfolioId;
+    const assetIds = new Set(portfolioState.assets.map((asset) => asset.id));
+    const cashMode = getCashMode(
+      accountData.portfolios.find((portfolio) => portfolio.id === ownerId) ??
+        accountData.portfolios.find((portfolio) => portfolio.assets.some((asset) => assetIds.has(asset.id)))
+    );
     const historyStartedAt = performance.now();
     const { key: historyKey, storeKey } = historyBuildKeys(accountData.user.id, accountData.portfolioRevision, {
       assets: portfolioState.assets.map(withoutHistoryIrrelevantFields),
       sales: portfolioState.sales,
       realizedAdjustments: effectiveRealizedAdjustments,
       operations,
+      cashMode,
       accounts,
       benchmarks,
       presentationCurrency,
@@ -349,6 +359,7 @@ export async function POST(request: Request) {
         sales: portfolioState.sales,
         realizedAdjustments: effectiveRealizedAdjustments,
         operations,
+        cashMode,
         accounts,
         benchmarks,
         presentationCurrency,

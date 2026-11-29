@@ -627,6 +627,23 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .periods-benchmark .field { min-width: min(280px, 100%); }
 .workspace-shell .periods-benchmark .field-note { margin: 0 0 8px; }
 
+/* The two cash modes as cards, the panel that asks for one and the question about missing cash. */
+.workspace-shell .cash-mode-choice, .portfolio-create-modal .cash-mode-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.workspace-shell .cash-mode-choice label, .portfolio-create-modal .cash-mode-choice label { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); cursor: pointer; }
+.workspace-shell .cash-mode-choice label.is-active, .portfolio-create-modal .cash-mode-choice label.is-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.workspace-shell .cash-mode-choice input, .portfolio-create-modal .cash-mode-choice input { width: 16px; min-height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.workspace-shell .cash-mode-choice span, .portfolio-create-modal .cash-mode-choice span { display: grid; gap: 3px; }
+.workspace-shell .cash-mode-choice small, .portfolio-create-modal .cash-mode-choice small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.portfolio-create-modal .portfolio-create-cash { display: grid; gap: 8px; }
+.portfolio-create-modal .portfolio-create-cash-title { margin: 0; font-weight: 700; font-size: 13px; }
+.workspace-shell .cash-mode-panel { display: grid; gap: 8px; margin-bottom: 12px; }
+.cash-question-backdrop { position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center; padding: 16px; background: rgba(8, 14, 22, 0.6); }
+.cash-question { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 12px; padding: 20px 22px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text); background: var(--surface-strong); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+.cash-question h2 { margin: 0; font-size: 19px; }
+.cash-question p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.cash-question ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.cash-question-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* The pages of CFD and short sales. */
 .workspace-shell .derivative-intro { margin: 0 0 10px; }
 .workspace-shell .derivative-actions { white-space: nowrap; text-align: right; }

@@ -617,6 +617,11 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="market"] .workspace-nav-glyph { color: #f2cbd9; }
 .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="tools"] .workspace-nav-glyph { color: #d8cff2; }
 
+/* In the search results the watch button has a label; elsewhere it is a square with the star only. */
+.workspace-shell .watchlist-search-results .watchlist-toggle { flex: none; display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; min-height: 34px; padding: 6px 14px; border-radius: 4px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.workspace-shell .watchlist-search-results .watchlist-toggle > span { font-size: 16px; }
+@media (max-width: 767px) { .workspace-shell .watchlist-search-results .watchlist-toggle { align-self: flex-start; } }
+
 /* The settings page: a row of its sections to jump between, and the choices as cards. */
 /* Below the app bar, which is sticky at the very top. */
 .settings-section-nav { position: sticky; top: 78px; z-index: 4; display: flex; gap: 4px; overflow-x: auto; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff; scrollbar-width: thin; }

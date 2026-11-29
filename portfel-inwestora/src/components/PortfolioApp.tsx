@@ -6133,7 +6133,7 @@ export default function PortfolioApp({
     manualPriceError,
     onUpdateManualPrice: handleUpdateManualPrice,
     onClearManualPrice: handleClearManualPrice,
-    summaryTotalValue: summary.totalValue, summaryCombinedProfitLoss: summary.combinedProfitLoss,
+    summaryTotalValue: summary.totalValue, summaryTotalValuePln: summary.totalValuePln, summaryCombinedProfitLoss: summary.combinedProfitLoss,
     summaryTotalInvested: summary.totalInvested, summaryCashValue: summary.cashValue, refreshRevision,
     activeDividendYtd, activeDividendMonth, activeDividendAnnualIncome, activeDividendForecast, activeDividendTotals, summaryPanel, assetEntryWorkspace, operationsWorkspace, incomeWorkspace, aggregateDividendWorkspace, importWorkspace, settingsWorkspace, portfolioManagementWorkspace: portfolioManagement, wealthWorkspace,
     onFilterChange: setFilter, onSortModeChange: setAssetSortMode, onReorderGroups: handleReorderAssetGroups, onRemoveAsset: removeAsset,

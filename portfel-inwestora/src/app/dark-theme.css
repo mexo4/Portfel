@@ -1034,6 +1034,8 @@ html[data-theme="dark"] .instrument-legend i.is-dash { border-top-color: current
 html[data-theme="dark"] .instrument-legend i.is-dot { color: #fff; }
 html[data-theme="dark"] .comparison-chip { border-color: var(--line); color: var(--muted); background-color: var(--surface); background-image: none; }
 html[data-theme="dark"] .comparison-chip.is-active { color: var(--text); border-color: var(--line-strong); background-color: var(--surface-strong); background-image: none; }
+html[data-theme="dark"] .comparison-chip-remove { border-color: currentcolor; color: var(--muted); background-color: transparent; background-image: none; }
+html[data-theme="dark"] .comparison-chip-remove:hover { color: var(--text); }
 @media (max-width: 640px) {
 html[data-theme="dark"] .report-table tr { border-bottom-color: var(--line); }
 html[data-theme="dark"] .report-table tr > td { border-color: currentcolor; }

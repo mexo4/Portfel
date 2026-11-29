@@ -80,6 +80,8 @@ export type PortfolioWorkspaceValue = {
   onUpdateManualPrice: (group: PortfolioAssetGroup, price: number, currency: CurrencyCode) => Promise<void>;
   onClearManualPrice: (group: PortfolioAssetGroup) => Promise<void>;
   summaryTotalValue: number;
+  /** The same value in złoty, whatever currency the app shows. */
+  summaryTotalValuePln: number;
   summaryCombinedProfitLoss: number;
   summaryTotalInvested: number;
   summaryCashValue: number;

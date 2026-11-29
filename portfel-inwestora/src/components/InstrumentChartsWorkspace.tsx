@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EventTooltipLines, LANE_ROOM, describeDividendDates, maxEventSlots } from "@/components/chart-event-parts";
 import InstrumentCandleChart from "@/components/InstrumentCandleChart";
+import InstrumentSearchPicker from "@/components/InstrumentSearchPicker";
 import { AXIS, BUY, MAX, MIN, PRICE, SELL, eventDots, monthTick, tradeDots } from "@/components/instrument-chart-parts";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { useChartAnnouncements } from "@/components/useChartAnnouncements";
@@ -20,6 +21,9 @@ import {
   averagePriceOn,
   buildComparisonRows,
   buildInstrumentTimeline,
+  findComparedInstrument,
+  getComparisonLabels,
+  toComparedInstrument,
   separateOpposingTrades,
   instrumentKeyOf,
   listChartInstruments,
@@ -31,7 +35,7 @@ import {
   type PricePoint,
 } from "@/lib/instrument-chart";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import type { InvestmentPortfolio } from "@/types/portfolio";
+import type { AssetSearchResult, InvestmentPortfolio } from "@/types/portfolio";
 import { createNumberFormat } from "@/lib/regional-format";
 
 /** Validated categorical order (colour-blind safe neighbours); a ninth instrument is not allowed. */
@@ -501,13 +505,17 @@ function ComparisonTooltip({ active, payload, label, names }: { active?: boolean
   );
 }
 
-function InstrumentComparison({ instruments }: { instruments: ChartInstrument[] }) {
+function InstrumentComparison({ instruments: held }: { instruments: ChartInstrument[] }) {
   const { groupedAssets } = usePortfolioWorkspace();
+  // Instruments added by search; they stay until the page is left.
+  const [added, setAdded] = useState<ChartInstrument[]>([]);
+  const [addNotice, setAddNotice] = useState<string | null>(null);
+  const instruments = useMemo(() => [...held, ...added], [added, held]);
   const defaultKeys = useMemo(() => {
     const byValue = new Map<string, number>();
     for (const group of groupedAssets) byValue.set(instrumentKeyOf(group), (byValue.get(instrumentKeyOf(group)) ?? 0) + group.totalValuePln);
-    return instruments.filter((item) => item.isOpen).sort((left, right) => (byValue.get(right.key) ?? 0) - (byValue.get(left.key) ?? 0)).slice(0, 4).map((item) => item.key);
-  }, [groupedAssets, instruments]);
+    return held.filter((item) => item.isOpen).sort((left, right) => (byValue.get(right.key) ?? 0) - (byValue.get(left.key) ?? 0)).slice(0, 4).map((item) => item.key);
+  }, [groupedAssets, held]);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const selectedSignature = (chosen ?? defaultKeys).filter((key) => instruments.some((item) => item.key === key)).join("|||");
   const selected = useMemo(() => (selectedSignature ? selectedSignature.split("|||") : []), [selectedSignature]);
@@ -529,19 +537,46 @@ function InstrumentComparison({ instruments }: { instruments: ChartInstrument[] 
 
   // A colour stays with its instrument while others are added or removed.
   const colorOf = (key: string) => SERIES[Math.max(0, (chosen ?? defaultKeys).indexOf(key)) % SERIES.length];
-  const earliestTrade = instruments.filter((item) => selected.includes(item.key)).map((item) => item.firstTradeDate).sort()[0] ?? todayIso();
+  // Without a purchase among them, "from the first purchase" shows the five years the quotes are read for.
+  const earliestTrade = instruments.filter((item) => selected.includes(item.key)).map((item) => item.firstTradeDate).filter(Boolean).sort()[0] ?? shiftIso(todayIso(), { months: -60 });
   const start = rangeStart(range, earliestTrade);
-  const ready = selected.filter((key) => loaded.get(key));
-  const { rows, baseDate } = useMemo(() => buildComparisonRows(ready.map((key) => ({ key, points: loaded.get(key)!.points })), start), [loaded, ready, start]);
-  const names = new Map(instruments.map((item) => [item.key, item.symbol.replace(/\.(PL|WA)$/i, "")]));
+  // One quote draws no line, and as the common first day it would cut every other line to that day.
+  const ready = selected.filter((key) => (loaded.get(key)?.points.length ?? 0) > 1);
+  const tooShort = selected.filter((key) => loaded.get(key) && !ready.includes(key));
+  const { rows, baseDate } = useMemo(() => buildComparisonRows(selected.flatMap((key) => {
+    const points = loaded.get(key)?.points ?? [];
+    return points.length > 1 ? [{ key, points }] : [];
+  }), start), [loaded, selected, start]);
+  const names = getComparisonLabels(instruments);
   const finalValues = selected.map((key) => ({ key, value: (rows.at(-1)?.[key] as number | null | undefined) ?? null }));
-  const failed = selected.filter((key) => loaded.has(key) && !loaded.get(key));
+  const failed = selected.filter((key) => loaded.has(key) && !ready.includes(key));
   const pending = selected.filter((key) => !loaded.has(key));
 
   const toggle = (key: string) => {
     const current = chosen ?? defaultKeys;
     if (current.includes(key)) setChosen(current.filter((item) => item !== key));
     else if (current.length < MAX_COMPARED) setChosen([...current, key]);
+  };
+
+  const addFound = (result: AssetSearchResult) => {
+    const wanted = toComparedInstrument(result);
+    const known = findComparedInstrument(instruments, wanted);
+    const target = known ?? wanted;
+    const current = chosen ?? defaultKeys;
+    if (!known) setAdded((items) => [...items, wanted]);
+    if (current.includes(target.key)) {
+      setAddNotice(`${target.name} jest już na wykresie.`);
+    } else if (selected.length >= MAX_COMPARED) {
+      setAddNotice(`Na wykresie może być naraz ${MAX_COMPARED} walorów. Odznacz któryś, a potem kliknij ${target.name} na liście.`);
+    } else {
+      setChosen([...current, target.key]);
+      setAddNotice(null);
+    }
+  };
+  const removeAdded = (key: string) => {
+    setAdded((items) => items.filter((item) => item.key !== key));
+    setChosen((current) => (current ? current.filter((item) => item !== key) : current));
+    setAddNotice(null);
   };
 
   return (
@@ -554,17 +589,29 @@ function InstrumentComparison({ instruments }: { instruments: ChartInstrument[] 
         <RangePicker value={range} onChange={setRange} label="Zakres porównania" />
       </div>
 
+      <InstrumentSearchPicker onPick={addFound} />
+      {addNotice ? <p className="field-note" role="status">{addNotice}</p> : null}
+
       <div className="comparison-chips mt-4" role="group" aria-label={`Walory do porównania (do ${MAX_COMPARED})`}>
         {instruments.map((item) => {
           const isOn = selected.includes(item.key);
-          return (
+          const chip = (
             <button key={item.key} type="button" className={`comparison-chip${isOn ? " is-active" : ""}`} aria-pressed={isOn} disabled={!isOn && selected.length >= MAX_COMPARED} onClick={() => toggle(item.key)} title={item.name}>
               {isOn ? <i style={{ background: colorOf(item.key) }} /> : null}
               {names.get(item.key)}
             </button>
           );
+          if (!added.some((extra) => extra.key === item.key)) return chip;
+          return (
+            <span key={item.key} className="comparison-chip-added">
+              {chip}
+              <button type="button" className="comparison-chip-remove" onClick={() => removeAdded(item.key)} aria-label={`Usuń ${item.name} z listy`} title="Usuń z listy">×</button>
+            </span>
+          );
         })}
       </div>
+
+      {tooShort.length > 0 ? <p className="field-note mt-3">Za mało notowań w źródle, więc nie ma na wykresie: {tooShort.map((key) => names.get(key)).join(", ")}. Fundusz notowany na kilku giełdach można dodać z innej.</p> : null}
 
       {selected.length === 0 ? (
         <p className="empty-row mt-4">Wybierz walory do porównania.</p>
@@ -685,7 +732,8 @@ export default function InstrumentChartsWorkspace({ view }: { view: "chart" | "q
   const instruments = useMemo(() => listChartInstruments(selectedPortfolios), [selectedPortfolios]);
   const initialKey = useSearchParams().get("instrument") ?? undefined;
 
-  if (instruments.length === 0) {
+  // The comparison also works for someone who holds nothing yet: instruments are added by search.
+  if (instruments.length === 0 && view !== "compare") {
     return <section className="panel"><p className="empty-row">Dodaj akcje, ETF lub kryptowaluty, aby zobaczyć ich wykresy. Obligacje skarbowe nie mają notowań rynkowych.</p></section>;
   }
 

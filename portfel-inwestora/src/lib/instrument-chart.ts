@@ -29,6 +29,42 @@ export type ChartInstrument = {
   firstTradeDate: string;
 };
 
+/** The same instrument, whether a GPW ticker carries its suffix or not. */
+const comparisonIdentity = (item: Pick<ChartInstrument, "symbol" | "kind" | "marketCurrency">) =>
+  `${item.kind}|${item.marketCurrency}|${item.symbol.trim().toUpperCase().replace(/\.(PL|WA)$/, "")}`;
+
+/** An instrument added to the comparison by search: it is not held, so it has no trades. */
+export const toComparedInstrument = (
+  result: { name: string; symbol: string; kind: AssetKind; marketCurrency: CurrencyCode; provider: QuoteProvider; providerId?: string; priceScale?: number }
+): ChartInstrument => ({
+  key: `search:${result.kind}:${result.provider}:${result.providerId ?? result.symbol}:${result.marketCurrency}`,
+  name: result.name,
+  symbol: result.symbol,
+  kind: result.kind,
+  marketCurrency: result.marketCurrency,
+  provider: result.provider,
+  ...(result.providerId ? { providerId: result.providerId } : {}),
+  ...(result.priceScale ? { priceScale: result.priceScale } : {}),
+  quantity: 0,
+  isOpen: false,
+  portfolioNames: [],
+  firstTradeDate: "",
+});
+
+/** The instrument already listed that a search result stands for, if there is one. A CFD is another thing. */
+export const findComparedInstrument = (instruments: ChartInstrument[], wanted: ChartInstrument) =>
+  instruments.find((item) => item.key === wanted.key) ??
+  instruments.find((item) => !item.isCfd && comparisonIdentity(item) === comparisonIdentity(wanted));
+
+/** Short names for the legend; two listings with one ticker are told apart by their currency. */
+export const getComparisonLabels = (instruments: ChartInstrument[]) => {
+  const short = (item: ChartInstrument) => item.symbol.replace(/\.(PL|WA)$/i, "");
+  return new Map(instruments.map((item) => [
+    item.key,
+    instruments.some((other) => other.key !== item.key && short(other) === short(item)) ? `${short(item)} (${item.isCfd ? "CFD" : item.marketCurrency})` : short(item),
+  ]));
+};
+
 export type InstrumentTrade = {
   id: string;
   side: "buy" | "sell";

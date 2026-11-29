@@ -13,10 +13,10 @@ const params = (query) => new URLSearchParams(query);
 
 test("each view of a page has an address of its own and unknown ones fall back to the first", () => {
   assert.equal(resolvePageView("performance", params("")), "podsumowanie");
-  assert.equal(resolvePageView("performance", params("widok=ryzyko")), "ryzyko");
+  assert.equal(resolvePageView("performance", params("widok=okresy")), "okresy");
   assert.equal(resolvePageView("performance", params("widok=cos")), "podsumowanie");
-  assert.equal(withPageView("/analytics/performance?portfolio=all", "performance", "zrodla"), "/analytics/performance?portfolio=all&widok=zrodla");
-  assert.equal(withPageView("/analytics/performance?portfolio=all&widok=zrodla", "performance", "podsumowanie"), "/analytics/performance?portfolio=all");
+  assert.equal(withPageView("/analytics/performance?portfolio=all", "performance", "okresy"), "/analytics/performance?portfolio=all&widok=okresy");
+  assert.equal(withPageView("/analytics/performance?portfolio=all&widok=okresy", "performance", "podsumowanie"), "/analytics/performance?portfolio=all");
   // A dividend link prefilled with a holding opens the form; leaving it keeps the other tabs reachable.
   assert.equal(resolvePageView("dividends", params("walor=lot-1")), "dodaj");
   assert.equal(withPageView("/portfolio/dividends?walor=lot-1", "dividends", "dochod"), "/portfolio/dividends?walor=lot-1&widok=dochod");
@@ -28,7 +28,7 @@ test("each view of a page has an address of its own and unknown ones fall back t
 test("every page with views reads the open one, and the shell shows the tab row", async () => {
   const sources = (await Promise.all([
     "src/components/WorkspaceRouteViews.tsx", "src/components/PortfolioPerformanceResults.tsx", "src/components/ReportsWorkspace.tsx",
-    "src/components/InstrumentChartsWorkspace.tsx", "src/components/DividendCashWorkspace.tsx", "src/components/WealthWorkspace.tsx",
+    "src/components/DividendCashWorkspace.tsx", "src/components/WealthWorkspace.tsx",
   ].map(readSource))).join("\n");
   for (const route of Object.keys(PAGE_VIEWS)) assert.match(sources, new RegExp(`usePageView\\("${route}"\\)`), route);
   assert.match(await readSource("src/components/AppWorkspaceShell.tsx"), /<PageViewTabs route=\{route\}/);

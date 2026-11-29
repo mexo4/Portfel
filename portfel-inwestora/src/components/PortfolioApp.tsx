@@ -6086,6 +6086,7 @@ export default function PortfolioApp({
     isAllRealPortfoliosSelected, isAllPortfoliosSelected, activeBaseCurrency, presentationCurrency,
     portfolioBaseCurrency: activePortfolioBaseCurrency, isPortfolioMutationPending, isLoggingOut,
     onPortfolioChange: (portfolioId) => { void handleSelectPortfolio(portfolioId); },
+    onSavePortfolio: async (nextPortfolio) => { await persistPortfolioWithinCurrentScope(nextPortfolio, operationScopeKey); },
     onPortfolioScopeChange: handlePortfolioScopeChange,
     onBenchmarksChange: async (benchmarks) => {
       if (!activePortfolio || isAllPortfoliosSelected) return;

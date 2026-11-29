@@ -21,6 +21,8 @@ type Props = {
   benchmarks?: PortfolioBenchmarkDefinition[]; portfolioScopes?: PortfolioHistoryScope[]; isAggregate?: boolean;
   /** Portfolios whose result is split by source in "Skąd wynik"; the section is left out without them. */
   breakdownPortfolios?: InvestmentPortfolio[];
+  /** "Skąd wynik" and "Ryzyko" are pages of their own: they show this view, whatever the tab says. */
+  fixedView?: "zrodla" | "ryzyko";
 };
 
 const EMPTY_HISTORY: PortfolioHistoryResponse = { points: [], warnings: [], assetSeries: [], benchmarkSeries: [] };
@@ -117,14 +119,15 @@ const getCalendarCompletenessLabel = (item: CalendarReturn | undefined) => {
 };
 const calendarCoverage = (item: CalendarReturn) => `${formatDate(item.dateFrom)} – ${formatDate(item.dateTo)}`;
 
-export default function PortfolioPerformanceResults({ assets, sales, realizedAdjustments, fxRates, baseCurrency, combinedProfitLoss, refreshRevision, operations = [], accounts = [], accountType, benchmarks = [], portfolioScopes, isAggregate = false, breakdownPortfolios }: Props) {
+export default function PortfolioPerformanceResults({ assets, sales, realizedAdjustments, fxRates, baseCurrency, combinedProfitLoss, refreshRevision, operations = [], accounts = [], accountType, benchmarks = [], portfolioScopes, isAggregate = false, breakdownPortfolios, fixedView }: Props) {
   const [historyState, setHistoryState] = useState<{ signature: string; history: PortfolioHistoryResponse; error: string | null }>({ signature: "", history: EMPTY_HISTORY, error: null });
   const [riskFreeState, setRiskFreeState] = useState<{ rates: RiskFreeRatePoint[] | null; sourceUrl: string | null; fetchedAt: string | null; stale: boolean }>({ rates: null, sourceUrl: null, fetchedAt: null, stale: false });
   const [period, setPeriod] = useState<RiskAnalyticsPeriod>("MAX");
   const [visibleMetrics, setVisibleMetrics] = useState<PerformanceMetricId[]>(DEFAULT_PERFORMANCE_METRICS);
   const [draftMetrics, setDraftMetrics] = useState<PerformanceMetricId[]>(DEFAULT_PERFORMANCE_METRICS);
   const [isEditing, setIsEditing] = useState(false);
-  const { view } = usePageView("performance");
+  const { view: tabView } = usePageView("performance");
+  const view: "podsumowanie" | "okresy" | "zrodla" | "ryzyko" = fixedView ?? tabView;
   const [isSaving, setIsSaving] = useState(false);
   const [preferencesNotice, setPreferencesNotice] = useState<{ message: string; isError: boolean } | null>(null);
   const signature = useMemo(() => JSON.stringify({ assets, sales, realizedAdjustments, operations, accounts, accountType, benchmarks, portfolioScopes, refreshRevision, presentationCurrency: baseCurrency }), [accountType, accounts, assets, baseCurrency, benchmarks, operations, portfolioScopes, realizedAdjustments, refreshRevision, sales]);

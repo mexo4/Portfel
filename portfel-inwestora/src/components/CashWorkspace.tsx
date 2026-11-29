@@ -19,7 +19,8 @@ import {
 } from "@/lib/portfolio-account-rules";
 import { formatCurrency, formatDate, getTodayDateInputValue, toCurrencyCode } from "@/lib/utils";
 import type { AccountFlowKind, CurrencyCode, FxRates, InvestmentPortfolio, PortfolioAccount, PortfolioOperation, PortfolioAccountType } from "@/types/portfolio";
-import RecurringOperationsPanel from "@/components/RecurringOperationsPanel";
+import Link from "next/link";
+import { getDueRecurringOccurrences } from "@/lib/recurring-operations";
 
 type Props = {
   portfolio?: InvestmentPortfolio | null;
@@ -331,6 +332,8 @@ export default function CashWorkspace({
   const accountForCurrency = accountCandidates(selectedPortfolio?.accounts, draft.currency);
   const targetAccounts = accountCandidates(selectedPortfolio?.accounts, draft.targetCurrency);
 
+  const dueRecurring = !aggregate && selectedPortfolio ? getDueRecurringOccurrences(selectedPortfolio, getTodayDateInputValue()).length : 0;
+
   const changeTargetPortfolio = (nextId: string) => {
     if (!nextId) {
       setTargetPortfolioId("");
@@ -586,8 +589,14 @@ export default function CashWorkspace({
         <div className="sprint-action-row mt-5"><button type="button" className="primary-button" onClick={submit} disabled={pending || isPortfolioMutationPending || !selectedPortfolio || (aggregate && !targetPortfolioId)}>{pending ? "Zapisywanie…" : isPortfolioMutationPending ? "Zmiana portfela…" : editingId ? "Zapisz zmiany" : "Dodaj operację"}</button></div>
       </article>
 
-      {!aggregate && selectedPortfolio ? (
-        <div className="mt-6"><RecurringOperationsPanel portfolio={selectedPortfolio} isPending={Boolean(isPortfolioMutationPending) || pending} onPortfolioChange={onPortfolioChange} /></div>
+      {/* Recurring operations have a page of their own; one that waits to be booked is still announced here. */}
+      {!aggregate && selectedPortfolio && dueRecurring > 0 ? (
+        <div className="recurring-due mt-6" role="status">
+          <div>
+            <strong>{dueRecurring} {dueRecurring === 1 ? "operacja cykliczna czeka" : dueRecurring < 5 ? "operacje cykliczne czekają" : "operacji cyklicznych czeka"} na zaksięgowanie</strong>
+          </div>
+          <Link href={`/portfolio/recurring?portfolio=${encodeURIComponent(selectedPortfolio.id)}&currency=${baseCurrency}`} prefetch={false} className="primary-button">Przejdź do operacji cyklicznych</Link>
+        </div>
       ) : null}
 
       <article className="panel sprint-wide-panel mt-6">

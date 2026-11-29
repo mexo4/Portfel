@@ -11,7 +11,6 @@ import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { useChartAnnouncements } from "@/components/useChartAnnouncements";
 import { setChartStyle, useChartStyle } from "@/components/useChartStyle";
 import { toggleChartEvents, useHiddenChartEvents } from "@/components/useHiddenChartEvents";
-import { usePageView } from "@/components/usePageView";
 import { fetchInstrumentHistories } from "@/lib/api";
 import { getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
 import { findEventSlot, getEspiChartTicker, listChartDividends, niceTicks, placeChartEvents, toEventMarks, type ChartEvent, type EventMark, type EventSlot } from "@/lib/chart-events";
@@ -677,11 +676,10 @@ function InstrumentPeriodReturns({ instruments }: { instruments: ChartInstrument
   );
 }
 
-export default function InstrumentChartsWorkspace() {
+export default function InstrumentChartsWorkspace({ view }: { view: "chart" | "quotes" | "compare" }) {
   const { selectedPortfolios } = usePortfolioWorkspace();
   const instruments = useMemo(() => listChartInstruments(selectedPortfolios), [selectedPortfolios]);
   const initialKey = useSearchParams().get("instrument") ?? undefined;
-  const { view } = usePageView("assetCharts");
 
   if (instruments.length === 0) {
     return <section className="panel"><p className="empty-row">Dodaj akcje, ETF lub kryptowaluty, aby zobaczyć ich wykresy. Obligacje skarbowe nie mają notowań rynkowych.</p></section>;
@@ -689,9 +687,9 @@ export default function InstrumentChartsWorkspace() {
 
   return (
     <div className="reports-workspace">
-      {view === "wykres" ? <InstrumentChart key={initialKey ?? "first"} instruments={instruments} initialKey={initialKey} /> : null}
-      {view === "okresy" ? <InstrumentPeriodReturns instruments={instruments} /> : null}
-      {view === "porownanie" ? <InstrumentComparison instruments={instruments} /> : null}
+      {view === "chart" ? <InstrumentChart key={initialKey ?? "first"} instruments={instruments} initialKey={initialKey} /> : null}
+      {view === "quotes" ? <InstrumentPeriodReturns instruments={instruments} /> : null}
+      {view === "compare" ? <InstrumentComparison instruments={instruments} /> : null}
     </div>
   );
 }

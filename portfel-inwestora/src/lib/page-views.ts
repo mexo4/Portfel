@@ -12,14 +12,11 @@ export const PAGE_VIEW_PARAM = "widok";
 export const PAGE_VIEWS = {
   performance: [
     { id: "podsumowanie", label: "Podsumowanie", keywords: "wartość wynik xirr cagr" },
-    { id: "zrodla", label: "Skąd wynik", keywords: "kaskada źródła zysku waluty prowizje podatki" },
     { id: "okresy", label: "Okresy", keywords: "miesięczne roczne najlepszy najgorszy dzień" },
-    { id: "ryzyko", label: "Ryzyko", keywords: "obsunięcie zmienność sharpe beta benchmark" },
   ],
   structure: [
     { id: "sklad", label: "Skład", keywords: "klasy aktywów kraje koncentracja" },
     { id: "w-czasie", label: "W czasie", keywords: "struktura w czasie udział portfeli" },
-    { id: "waluty", label: "Waluty", keywords: "ekspozycja walutowa etf" },
   ],
   closed: [
     { id: "podsumowanie", label: "Podsumowanie", keywords: "zamknięte fifo skuteczność" },
@@ -28,13 +25,6 @@ export const PAGE_VIEWS = {
   reports: [
     { id: "typy", label: "Zysk według typu i konta" },
     { id: "konta", label: "Walory na kontach" },
-    { id: "mapa", label: "Mapa cieplna", keywords: "heatmapa" },
-    { id: "okresy", label: "Plusy i minusy", keywords: "zmienność stopy zwrotu" },
-  ],
-  assetCharts: [
-    { id: "wykres", label: "Wykres waloru", keywords: "świece dywidendy espi" },
-    { id: "okresy", label: "Zwroty w okresach", keywords: "7 dni 30 dni rok zmiana kursu" },
-    { id: "porownanie", label: "Porównanie walorów" },
   ],
   dividends: [
     { id: "dochod", label: "Dochód", keywords: "wypłaty miesiąc po miesiącu" },

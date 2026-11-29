@@ -79,15 +79,16 @@ test("public issuer search is bounded to GPW market and contains no user data", 
   assert.doesNotMatch(source, /\bJOIN\s+(?:users|portfolio_assets|watchlist)\b/i);
 });
 
-test("selected issuers, color legend and workspace tab are exposed in UI", async () => {
+test("selected issuers, color legend and the subscriptions page are exposed in UI", async () => {
   const component = await readFile(new URL("../src/components/PublicCalendarSubscription.tsx", import.meta.url), "utf8");
-  const workspace = await readFile(new URL("../src/components/GpwEventsWorkspace.tsx", import.meta.url), "utf8");
+  const shell = await readFile(new URL("../src/components/AppWorkspaceShell.tsx", import.meta.url), "utf8");
+  const views = await readFile(new URL("../src/components/WorkspaceRouteViews.tsx", import.meta.url), "utf8");
   assert.match(component, /\/api\/calendar\/issuers\?search=/);
   assert.match(component, /getIcalSubscriptionUrl\(selected, tickers\)/);
   assert.match(component, /Oddzielne kalendarze/);
   assert.match(component, /Apple Calendar/);
   assert.match(component, /Google Calendar/);
   assert.match(component, /Outlook/);
-  assert.match(workspace, /Subskrypcje kalendarza/);
-  assert.match(workspace, /PublicCalendarSubscription embedded/);
+  assert.match(shell, /href: "\/market\/calendar-subscriptions", label: "Subskrypcje kalendarza"/);
+  assert.match(views, /PublicCalendarSubscription embedded/);
 });

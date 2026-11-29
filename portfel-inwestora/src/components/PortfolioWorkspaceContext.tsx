@@ -49,6 +49,8 @@ export type PortfolioWorkspaceValue = {
   isPortfolioMutationPending: boolean;
   isLoggingOut: boolean;
   onPortfolioChange: (portfolioId: string) => void;
+  /** Saves a changed real portfolio within the current scope. */
+  onSavePortfolio: (portfolio: InvestmentPortfolio) => Promise<void>;
   onBenchmarksChange: (benchmarks: PortfolioBenchmarkDefinition[]) => Promise<void>;
   onBaseCurrencyChange: (currency: string) => void;
   getReadHref: (href: string) => string;

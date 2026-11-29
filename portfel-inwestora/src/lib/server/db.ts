@@ -202,6 +202,24 @@ const schemaStatements = [
     )
   `,
   "CREATE INDEX IF NOT EXISTS idx_account_deletion_challenges_expiry ON account_deletion_challenges(expires_at)",
+  // Sign-in safety: the choices are columns of their own, as the browser writes the whole profile.
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS idle_logout_minutes INTEGER",
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS login_notice BOOLEAN NOT NULL DEFAULT FALSE",
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS two_factor_email BOOLEAN NOT NULL DEFAULT FALSE",
+  "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_seen_at TEXT",
+  `
+    CREATE TABLE IF NOT EXISTS sign_in_codes (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `,
+  "CREATE INDEX IF NOT EXISTS idx_sign_in_codes_user_id ON sign_in_codes(user_id)",
   `
     CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_user_id
       ON email_verification_tokens(user_id)

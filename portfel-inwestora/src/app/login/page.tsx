@@ -8,6 +8,7 @@ type LoginPageProps = {
     oauthError?: string;
     oauthNotice?: string;
     verified?: string;
+    powod?: string;
   }>;
 };
 
@@ -21,7 +22,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const initialNotice =
     params.oauthNotice ??
-    (params.verified ? "Email potwierdzony. Możesz się zalogować." : null);
+    (params.verified ? "Email potwierdzony. Możesz się zalogować." : null) ??
+    (params.powod === "bezczynnosc" ? "Wylogowaliśmy Cię po dłuższej bezczynności." : null);
   const googleOAuthConfiguration = getGoogleOAuthConfigurationPresence();
   const googleOAuthAvailable =
     process.env.NODE_ENV === "production" ||

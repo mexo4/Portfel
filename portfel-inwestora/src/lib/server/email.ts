@@ -14,6 +14,8 @@ type ActionEmailPayload = {
   buttonLabel: string;
   buttonUrl: string;
   securityNote: string;
+  /** A one-time code to type in, shown large. */
+  code?: string;
 };
 
 const MEXO_FROM = "Mexo <noreply@mexo.com.pl>";
@@ -45,7 +47,11 @@ const createActionEmailHtml = ({
   buttonLabel,
   buttonUrl,
   securityNote,
+  code,
 }: Omit<ActionEmailPayload, "to" | "subject">) => {
+  const codeBlock = code
+    ? `<p style="margin:20px 0 0;font-size:32px;line-height:1.3;font-weight:800;letter-spacing:8px;color:#111827;">${escapeHtml(code)}</p>`
+    : "";
   const escapedTitle = escapeHtml(title);
   const escapedIntro = escapeHtml(intro);
   const escapedButtonLabel = escapeHtml(buttonLabel);
@@ -74,7 +80,7 @@ const createActionEmailHtml = ({
             <tr>
               <td style="padding:32px 28px 12px;">
                 <h1 style="margin:0;font-size:24px;line-height:1.3;color:#111827;">${escapedTitle}</h1>
-                <p style="margin:18px 0 0;font-size:16px;line-height:1.7;color:#374151;">${escapedIntro}</p>
+                <p style="margin:18px 0 0;font-size:16px;line-height:1.7;color:#374151;">${escapedIntro}</p>${codeBlock}
               </td>
             </tr>
             <tr>
@@ -112,12 +118,14 @@ const createActionEmailText = ({
   buttonLabel,
   buttonUrl,
   securityNote,
+  code,
 }: Omit<ActionEmailPayload, "to" | "subject">) =>
   [
     title,
     "",
     intro,
     "",
+    ...(code ? [`Kod: ${code}`, ""] : []),
     `${buttonLabel}: ${buttonUrl}`,
     "",
     securityNote,
@@ -185,6 +193,31 @@ export const sendVerificationEmail = (email: string, verificationUrl: string) =>
     buttonUrl: verificationUrl,
     securityNote:
       "Jeśli nie zakładałeś konta w Mexo, możesz bezpiecznie zignorować tę wiadomość.",
+  });
+
+export const sendSignInCodeEmail = (email: string, code: string, purpose: "login" | "enable-two-factor", origin: string) =>
+  sendActionEmail({
+    to: email,
+    subject: purpose === "login" ? "Kod logowania – Mexo" : "Włączanie kodu przy logowaniu – Mexo",
+    title: purpose === "login" ? "Twój kod logowania" : "Potwierdź włączenie kodu przy logowaniu",
+    intro: "Wpisz ten kod w Mexo. Działa przez 10 minut i tylko raz.",
+    code,
+    buttonLabel: "Otwórz Mexo",
+    buttonUrl: `${origin}/login`,
+    securityNote: purpose === "login"
+      ? "Jeśli to nie Ty się logujesz, ktoś zna Twoje hasło. Ustaw nowe przez „Nie pamiętasz hasła?”. Nikomu nie podawaj tego kodu."
+      : "Jeśli to nie Ty zmieniasz ustawienia, ustaw nowe hasło. Nikomu nie podawaj tego kodu.",
+  });
+
+export const sendLoginNoticeEmail = (email: string, details: { when: string; device: string; method: string; resetUrl: string }) =>
+  sendActionEmail({
+    to: email,
+    subject: "Nowe logowanie – Mexo",
+    title: "Nowe logowanie do Twojego konta",
+    intro: `Zalogowano się ${details.method}: ${details.when} (czas polski), ${details.device}.`,
+    buttonLabel: "Ustaw nowe hasło",
+    buttonUrl: details.resetUrl,
+    securityNote: "Jeśli to Ty, nie musisz nic robić. Jeśli nie, ustaw nowe hasło: wyloguje to wszystkie urządzenia. Te powiadomienia wyłączysz w Ustawieniach.",
   });
 
 export const sendPasswordResetEmail = (email: string, resetUrl: string) =>

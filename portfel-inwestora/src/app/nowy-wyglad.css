@@ -632,6 +632,12 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .settings-theme-half i { display: block; height: 5px; border-radius: 2px; }
 .settings-theme-half i:nth-child(1) { width: 70%; }
 .settings-theme-half i:nth-child(3) { width: 40%; }
+.settings-security-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+.settings-security-row > div { flex: 1 1 320px; min-width: 0; }
+.settings-security-row > .field { flex: 0 1 240px; }
+.settings-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.settings-switch input { width: 18px; height: 18px; }
+.settings-security-step { display: grid; gap: 10px; max-width: 420px; padding: 4px 0 8px; }
 .settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .settings-choice { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #ffffff; text-align: left; cursor: pointer; }
 .settings-choice[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

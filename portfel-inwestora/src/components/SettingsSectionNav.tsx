@@ -8,6 +8,7 @@ const SECTIONS = [
   { id: "regionalne", label: "Ustawienia regionalne" },
   { id: "skroty", label: "Przyciski skrótów" },
   { id: "profil", label: "Nazwa i profil" },
+  { id: "bezpieczenstwo", label: "Bezpieczeństwo" },
   { id: "haslo", label: "Hasło" },
   { id: "prywatnosc", label: "Prywatność i dane" },
   { id: "plan", label: "Plan" },

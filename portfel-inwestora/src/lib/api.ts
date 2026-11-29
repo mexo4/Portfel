@@ -40,6 +40,7 @@ import type { WatchlistItem, WatchlistItemInput } from "@/lib/watchlist";
 import type { PerformanceMetricId } from "@/lib/performance-preferences";
 import type { EspiFeedResponse, EspiIssuerSuggestion, EspiReport } from "@/lib/espi";
 import type { RiskFreeRatePoint } from "@/lib/portfolio-risk-analytics";
+import type { AccountSecuritySettings } from "@/lib/security-settings";
 
 type SearchParams = {
   query: string;
@@ -1011,12 +1012,27 @@ export const fetchCashHistory = async (portfolioId?: string) => {
   }>(`/api/portfolio/v2/cash-history${params.size > 0 ? `?${params.toString()}` : ""}`);
 };
 
+/** Signed in, or (with the e-mail code turned on) a token to send back with the code. */
+export type LoginResult = { user?: AuthenticatedUser; twoFactorRequired?: boolean; challenge?: string; previewCode?: string };
+
 export const loginUser = async (payload: { email: string; password: string }) => {
-  return requestJson<{ user: AuthenticatedUser }>("/api/auth/login", {
+  return requestJson<LoginResult>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 };
+
+export const verifyLoginCode = async (payload: { challenge: string; code: string }) =>
+  requestJson<{ success: boolean }>("/api/auth/login/verify", { method: "POST", body: JSON.stringify(payload) });
+
+export const saveSecuritySettings = async (patch: Partial<AccountSecuritySettings>) =>
+  requestJson<{ security: AccountSecuritySettings }>("/api/account/security", { method: "PUT", body: JSON.stringify(patch) });
+
+export const changeTwoFactor = async (payload: { action: "start" | "confirm" | "disable"; challenge?: string; code?: string; password?: string }) =>
+  requestJson<{ security?: AccountSecuritySettings; challenge?: string; previewCode?: string }>("/api/account/security/two-factor", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 
 export const registerUser = async (payload: {
   displayName: string;

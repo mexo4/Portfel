@@ -57,7 +57,7 @@ test("the shell applies them, and the settings page has a row of its sections", 
   assert.match(shell, /data-font-size=\{preferences\.fontSize\} data-icon-set=\{preferences\.iconSet\}/);
   assert.match(shell, /getShortcutActions\(preferences\.shortcuts\)/);
   assert.match(app, /preferences=\{profile\.uiPreferences\}/);
-  for (const id of ["avatar", "wyglad", "regionalne", "skroty", "profil", "haslo", "prywatnosc", "plan"]) {
+  for (const id of ["avatar", "wyglad", "regionalne", "skroty", "profil", "bezpieczenstwo", "haslo", "prywatnosc", "plan"]) {
     assert.match(nav, new RegExp(`id: "${id}"`));
     assert.match(`${app}\n${await readFile("src/components/AccountPreferencesPanel.tsx", "utf8")}`, new RegExp(`id="${id}"`), id);
   }

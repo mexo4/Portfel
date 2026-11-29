@@ -9,6 +9,7 @@ import { getPortfolioInstrumentId, repairMisclassifiedXtbListingCurrencies } fro
 import type { NextResponse } from "next/server";
 import { createFreshUserProfile, normalizeUserProfile } from "@/lib/profile";
 import { execute, queryOne, withTransaction } from "@/lib/server/db";
+import { isSessionIdle } from "@/lib/security-settings";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/server/email";
 import { syncPortfolioCoreTablesInTransaction } from "@/lib/server/portfolio-core-sync";
 import { enrichPortfolioBookIssuerCountries } from "@/lib/issuer-country";
@@ -53,6 +54,9 @@ type UserRow = {
   user_role: string;
   tester_access: boolean;
   espi_access: boolean;
+  idle_logout_minutes: number | null;
+  login_notice: boolean;
+  two_factor_email: boolean;
   profile_json: string;
   portfolio_json: string;
   portfolio_revision: number;
@@ -63,6 +67,7 @@ type UserRow = {
 
 type SessionUserRow = UserRow & {
   expires_at: string;
+  last_seen_at: string;
 };
 
 type TokenRow = {
@@ -139,6 +144,9 @@ const toAuthenticatedUser = (
     | "user_role"
     | "tester_access"
     | "espi_access"
+    | "idle_logout_minutes"
+    | "login_notice"
+    | "two_factor_email"
   >
 ): AuthenticatedUser => ({
   id: user.id,
@@ -156,6 +164,11 @@ const toAuthenticatedUser = (
   testerAccess: user.tester_access === true,
   espiAccess: user.espi_access === true,
   hasPassword: Boolean(user.password_hash),
+  security: {
+    idleLogoutMinutes: user.idle_logout_minutes ?? null,
+    loginNotice: user.login_notice === true,
+    twoFactorEmail: user.two_factor_email === true,
+  },
 });
 
 const hasPortfolioV2Shape = (value: unknown) => {
@@ -295,6 +308,9 @@ const userColumnsWithoutPortfolio = `
   user_role,
   tester_access,
   espi_access,
+  idle_logout_minutes,
+  login_notice,
+  two_factor_email,
   profile_json,
   portfolio_revision,
   portfolio_core_revision,
@@ -334,7 +350,8 @@ const getSessionUser = (token: string, includePortfolio = false) =>
     `
       SELECT ${sessionUserColumnsWithoutPortfolio},
         ${includePortfolio ? "users.portfolio_json" : "'' AS portfolio_json"},
-        sessions.expires_at
+        sessions.expires_at,
+        COALESCE(sessions.last_seen_at, sessions.created_at) AS last_seen_at
       FROM sessions
       INNER JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = $1
@@ -391,7 +408,8 @@ const getCurrentSessionUser = async (includePortfolio = false) => {
 
   if (!sessionUser) return null;
 
-  if (new Date(sessionUser.expires_at).getTime() <= Date.now()) {
+  if (new Date(sessionUser.expires_at).getTime() <= Date.now()
+    || isSessionIdle(sessionUser.last_seen_at, sessionUser.idle_logout_minutes)) {
     await removeSessionByToken(sessionToken);
     return null;
   }
@@ -496,8 +514,8 @@ export const createSessionForUser = async (userId: string) => {
 
   await execute(
     `
-      INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at)
+      VALUES ($1, $2, $3, $4, $5, $4)
     `,
     [randomUUID(), userId, hashToken(rawToken), now, expiresAt.toISOString()]
   );
@@ -1393,6 +1411,7 @@ export const resetPasswordWithToken = async (token: string, password: string) =>
       tokenRow.user_id,
     ]);
     await transaction.execute("DELETE FROM sessions WHERE user_id = $1", [tokenRow.user_id]);
+    await transaction.execute("DELETE FROM sign_in_codes WHERE user_id = $1", [tokenRow.user_id]);
   });
 };
 
@@ -1441,7 +1460,17 @@ export const changeCurrentUserPassword = async ({
     );
     await transaction.execute("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
     await transaction.execute("DELETE FROM sessions WHERE user_id = $1", [user.id]);
+    await transaction.execute("DELETE FROM sign_in_codes WHERE user_id = $1", [user.id]);
   });
+};
+
+/** The browser saw the user do something. Only an existing, not yet idle session is kept alive. */
+export const recordSessionActivity = async () => {
+  if (!(await getCurrentSessionUser())) return false;
+  const cookieStore = await cookies();
+  await execute("UPDATE sessions SET last_seen_at = $1 WHERE token_hash = $2",
+    [new Date().toISOString(), hashToken(cookieStore.get(SESSION_COOKIE_NAME)?.value ?? "")]);
+  return true;
 };
 
 export const logoutCurrentSession = async () => {

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import PasswordField from "@/components/PasswordField";
-import { ApiError, loginUser, registerUser } from "@/lib/api";
+import { ApiError, loginUser, registerUser, verifyLoginCode } from "@/lib/api";
+import { SIGN_IN_CODE_LENGTH } from "@/lib/security-settings";
 
 type AuthCardProps = {
   mode: "login" | "register";
@@ -72,6 +73,9 @@ export default function AuthCard({
     getServerHydrationSnapshot
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** Set once the password is accepted and the account also wants the code from its mailbox. */
+  const [codeStep, setCodeStep] = useState<{ challenge: string; previewCode?: string } | null>(null);
+  const [code, setCode] = useState("");
   const displayNameRef = useRef<HTMLInputElement | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
@@ -130,7 +134,12 @@ export default function AuthCard({
         return;
       }
 
-      await loginUser({ email: normalizedEmail, password: submittedPassword });
+      const result = await loginUser({ email: normalizedEmail, password: submittedPassword });
+      if (result.twoFactorRequired && result.challenge) {
+        setCodeStep({ challenge: result.challenge, previewCode: result.previewCode });
+        setCode("");
+        return;
+      }
       shouldKeepSubmitting = true;
       window.location.replace("/dashboard");
     } catch (submitError) {
@@ -152,6 +161,20 @@ export default function AuthCard({
       if (!shouldKeepSubmitting) {
         setIsSubmitting(false);
       }
+    }
+  };
+
+  const handleCodeSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting || !codeStep) return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await verifyLoginCode({ challenge: codeStep.challenge, code });
+      window.location.replace("/dashboard");
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Nie udało się sprawdzić kodu.");
+      setIsSubmitting(false);
     }
   };
 
@@ -179,6 +202,21 @@ export default function AuthCard({
             </p>
           </div>
 
+          {codeStep ? (
+            <form className="auth-form" onSubmit={handleCodeSubmit} noValidate>
+              <p className="field-note" role="status">Wysłaliśmy 6-cyfrowy kod na Twój adres e-mail. Działa przez 10 minut.</p>
+              {codeStep.previewCode ? <p className="field-note">Tryb developerski, kod: <strong>{codeStep.previewCode}</strong></p> : null}
+              <label className="field">
+                <span>Kod z e-maila</span>
+                <input value={code} onChange={(event) => setCode(event.target.value)} disabled={isSubmitting} inputMode="numeric" autoComplete="one-time-code" maxLength={SIGN_IN_CODE_LENGTH + 1} autoFocus />
+              </label>
+              {error ? <p className="field-note field-note-error" role="alert">{error}</p> : null}
+              <button className="primary-button auth-submit-button" type="submit" disabled={isSubmitting || code.trim().length < SIGN_IN_CODE_LENGTH} aria-busy={isSubmitting}>
+                {isSubmitting ? "Sprawdzam..." : "Potwierdź kod"}
+              </button>
+              <button type="button" className="ghost-button" onClick={() => { setCodeStep(null); setPassword(""); setError(null); }}>Wróć do logowania</button>
+            </form>
+          ) : (<>
           {googleOAuthAvailable ? (
             <a className="google-button" href="/api/auth/oauth/google">
               <GoogleMark />
@@ -279,6 +317,8 @@ export default function AuthCard({
                   : "Zaloguj się"}
             </button>
           </form>
+
+          </>)}
 
           <p className="auth-switch-copy">
             {isRegister ? "Masz już konto?" : "Nie masz jeszcze konta?"}{" "}

@@ -1317,6 +1317,7 @@ html[data-theme="dark"] .settings-section-nav a.is-active { color: var(--accent)
 html[data-theme="dark"] .workspace-shell .profile-avatar { background-color: var(--nav-bg); background-image: none; color: #ffffff; }
 html[data-theme="dark"] .settings-theme-preview { border-color: var(--line); }
 html[data-theme="dark"] .settings-theme-half > span { border-color: currentcolor; }
+html[data-theme="dark"] .settings-security-row { border-top-color: var(--line); }
 html[data-theme="dark"] .settings-choice { border-color: var(--line); background-color: #171e29; background-image: none; }
 html[data-theme="dark"] .settings-choice[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 html[data-theme="dark"] .settings-choice-preview { background-color: var(--nav-bg); background-image: none; color: var(--nav-text); }

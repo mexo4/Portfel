@@ -9,10 +9,34 @@ import type { AssetDraft, AssetEntryMode, PortfolioAsset } from "@/types/portfol
 
 export type AssetEntrySide = "buy" | "sell";
 
-export const getAssetEntryHref = (lotId: string, side: AssetEntrySide, targetPortfolioId?: string) => {
-  const params = new URLSearchParams({ add: "asset", walor: lotId, strona: side === "sell" ? "sprzedaj" : "kup" });
+/** The three transaction forms: an ordinary instrument, a CFD and a short sale, each on its own page. */
+export type EntryVariant = "asset" | "cfd" | "short";
+
+export const ENTRY_VARIANT_PATHS: Record<Exclude<EntryVariant, "asset">, string> = {
+  cfd: "/portfolio/cfd",
+  short: "/portfolio/short",
+};
+
+/** Which form a holding belongs to. A short CFD is a CFD. */
+export const getEntryVariant = (position: { instrumentType?: string; positionDirection?: string }): EntryVariant =>
+  position.instrumentType === "CFD" ? "cfd" : position.positionDirection === "SHORT" ? "short" : "asset";
+
+/** What a form fixes about a draft; only the CFD form lets the direction be chosen. */
+export const applyEntryVariant = (draft: AssetDraft, variant: EntryVariant): AssetDraft => {
+  if (variant === "cfd") return { ...draft, instrumentType: "CFD" };
+  return {
+    ...draft,
+    instrumentType: undefined,
+    positionDirection: variant === "short" ? "SHORT" : "LONG",
+    contractMultiplier: undefined,
+    contractMultiplierInput: "",
+  };
+};
+
+export const getAssetEntryHref = (lotId: string, side: AssetEntrySide, targetPortfolioId?: string, variant: EntryVariant = "asset") => {
+  const params = new URLSearchParams({ ...(variant === "asset" ? { add: "asset" } : {}), walor: lotId, strona: side === "sell" ? "sprzedaj" : "kup" });
   if (targetPortfolioId) params.set("cel", targetPortfolioId);
-  return `/portfolio/positions?${params.toString()}`;
+  return `${variant === "asset" ? "/portfolio/positions" : ENTRY_VARIANT_PATHS[variant]}?${params.toString()}`;
 };
 
 export const getDividendEntryHref = (lotId: string, targetPortfolioId?: string) => {

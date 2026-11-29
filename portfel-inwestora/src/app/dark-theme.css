@@ -1311,6 +1311,11 @@ html[data-theme="dark"] .workspace-shell[data-icon-set="pastel"] .workspace-side
 html[data-theme="dark"] .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="instruments"] .workspace-nav-glyph { color: #c3ead7; }
 html[data-theme="dark"] .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="market"] .workspace-nav-glyph { color: #f2cbd9; }
 html[data-theme="dark"] .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="tools"] .workspace-nav-glyph { color: #d8cff2; }
+html[data-theme="dark"] .workspace-shell .wealth-sections a { border-color: var(--line); color: var(--text); background-color: var(--surface); background-image: none; }
+html[data-theme="dark"] .workspace-shell .wealth-sections a:hover,
+html[data-theme="dark"] .workspace-shell .wealth-sections a:focus-visible { border-color: var(--accent); }
+html[data-theme="dark"] .workspace-shell .wealth-sections span,
+html[data-theme="dark"] .workspace-shell .wealth-sections small { color: var(--muted); }
 html[data-theme="dark"] .settings-section-nav { border-color: var(--line); background-color: #171e29; background-image: none; }
 html[data-theme="dark"] .settings-section-nav a { color: var(--muted); }
 html[data-theme="dark"] .settings-section-nav a:hover,

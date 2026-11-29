@@ -56,7 +56,9 @@ test("Pozycje has the row icons and the combined view never sends the user away 
     readSource("src/components/WorkspaceImportView.tsx"),
     readSource("src/components/PortfolioApp.tsx"),
   ]);
-  for (const label of ["Kup", "Sprzedaj", "Dodaj dywidendę", "Historia operacji", "Wykres i analiza"]) assert.ok(positions.includes(`label: "${label}"`), label);
+  for (const label of ["Dodaj dywidendę", "Historia operacji", "Wykres i analiza"]) assert.ok(positions.includes(`label: "${label}"`), label);
+  // A CFD and a short name their two actions their own way.
+  assert.ok(positions.includes('["Dołóż do pozycji", "Zamknij pozycję"] : variant === "short" ? ["Sprzedaj więcej", "Odkup"] : ["Kup", "Sprzedaj"]'));
   assert.match(positions, /<RowActions/);
   assert.doesNotMatch(positions, /"\/portfolios"/);
   assert.match(importView, /<PortfolioChooser/);

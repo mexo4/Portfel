@@ -55,7 +55,10 @@ export type PortfolioWorkspaceValue = {
   onBaseCurrencyChange: (currency: string) => void;
   getReadHref: (href: string) => string;
   onQuickAdd: () => void;
-  resetAssetEntryForm: () => void;
+  /** With a variant the form becomes that kind of form; without one it keeps its kind. */
+  resetAssetEntryForm: (variant?: import("@/lib/asset-entry-prefill").EntryVariant) => void;
+  /** The transaction form alone, as the pages of CFD and short sales show it. */
+  entryForm: ReactNode;
   prefillAssetEntry: (input: { lotId: string | null; targetPortfolioId: string | null; side: "buy" | "sell"; again?: boolean }) => void;
   onLogout: () => void;
   displayedSyncError: string | null;

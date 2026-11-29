@@ -627,6 +627,19 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .periods-benchmark .field { min-width: min(280px, 100%); }
 .workspace-shell .periods-benchmark .field-note { margin: 0 0 8px; }
 
+/* The pages of CFD and short sales. */
+.workspace-shell .derivative-intro { margin: 0 0 10px; }
+.workspace-shell .derivative-actions { white-space: nowrap; text-align: right; }
+.workspace-shell .derivative-actions .ghost-button { min-height: 30px; padding: 4px 12px; margin-left: 6px; font-size: 13px; }
+@media (max-width: 767px) { .workspace-shell .derivative-actions { text-align: left; } .workspace-shell .derivative-actions .ghost-button { margin: 4px 6px 0 0; } }
+
+/* The four kinds of holdings on the wealth overview, each a link to its own page. */
+.workspace-shell .wealth-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.workspace-shell .wealth-sections a { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); text-decoration: none; background: var(--surface); }
+.workspace-shell .wealth-sections a:hover, .workspace-shell .wealth-sections a:focus-visible { border-color: var(--accent); }
+.workspace-shell .wealth-sections span, .workspace-shell .wealth-sections small { color: var(--muted); font-size: 12.5px; }
+.workspace-shell .wealth-sections strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+
 /* The settings page: a row of its sections to jump between, and the choices as cards. */
 /* Below the app bar, which is sticky at the very top. */
 .settings-section-nav { position: sticky; top: 78px; z-index: 4; display: flex; gap: 4px; overflow-x: auto; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff; scrollbar-width: thin; }

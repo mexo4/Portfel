@@ -10,6 +10,7 @@ import PortfolioTargetSelector from "@/components/PortfolioTargetSelector";
 import TruncatedText from "@/components/TruncatedText";
 import { getMinimumSearchLength, getSearchPlaceholder } from "@/lib/search";
 import { getGpwWatchlistCanonicalKey, isWatchlistEligibleGpwResult } from "@/lib/watchlist";
+import type { EntryVariant } from "@/lib/asset-entry-prefill";
 import type {
   AssetDraft,
   AssetSearchMode,
@@ -19,6 +20,8 @@ import type {
 } from "@/types/portfolio";
 
 type AddAssetFormProps = {
+  /** The form of an ordinary instrument, of a CFD or of a short sale; each has a page of its own. */
+  variant?: EntryVariant;
   showModeSelector?: boolean;
   searchMode: AssetSearchMode;
   draft: AssetDraft;
@@ -79,7 +82,14 @@ const formatEtfListingCount = (count: number) => {
   return `${count} listingów`;
 };
 
+const FORM_TITLES: Record<EntryVariant, string> = {
+  asset: "Dodaj transakcję do portfela",
+  cfd: "Nowa transakcja CFD",
+  short: "Nowa transakcja na krótkiej pozycji",
+};
+
 export default function AddAssetForm({
+  variant = "asset",
   showModeSelector = true,
   searchMode,
   draft,
@@ -193,7 +203,7 @@ export default function AddAssetForm({
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="eyebrow">Transakcja</p>
-          <h2 className="section-title">Dodaj transakcję do portfela</h2>
+          <h2 className="section-title">{FORM_TITLES[variant]}</h2>
         </div>
 
         <p className="section-copy">
@@ -216,25 +226,8 @@ export default function AddAssetForm({
         </div>
       ) : null}
 
+      {variant === "cfd" ? (
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <label className="field">
-          <span>Typ pozycji</span>
-          <select
-            value={isCfd ? "CFD" : "ASSET"}
-            onChange={(event) =>
-              onDraftChange({
-                ...draft,
-                instrumentType: event.target.value === "CFD" ? "CFD" : undefined,
-                contractMultiplier: undefined,
-                contractMultiplierInput: "",
-              })
-            }
-          >
-            <option value="ASSET">Instrument bazowy</option>
-            <option value="CFD">CFD</option>
-          </select>
-        </label>
-
         <label className="field">
           <span>Kierunek</span>
           <select
@@ -246,8 +239,8 @@ export default function AddAssetForm({
               })
             }
           >
-            <option value="LONG">Long</option>
-            <option value="SHORT">Short</option>
+            <option value="LONG">Long: zysk, gdy kurs rośnie</option>
+            <option value="SHORT">Short: zysk, gdy kurs spada</option>
           </select>
         </label>
 
@@ -272,13 +265,14 @@ export default function AddAssetForm({
           </label>
         ) : null}
       </div>
+      ) : null}
 
-      {isCfd ? (
+      {variant === "cfd" ? (
         <p className="field-note mt-2">
           Podaj mnożnik z umowy/specyfikacji brokera — Mexo nie zgaduje wielkości kontraktu ani depozytu zabezpieczającego.
           P/L uwzględnia kierunek, mnożnik i prowizje; finansowanie overnight nie jest tu automatycznie naliczane.
         </p>
-      ) : isShort ? (
+      ) : variant === "short" ? (
         <p className="field-note mt-2">
           Short jest osobną pozycją i nie zmienia liczby jednostek pozycji long. Wartość zabezpieczenia/depozytu nie jest wyliczana przez Mexo.
         </p>
@@ -330,7 +324,7 @@ export default function AddAssetForm({
         </label>
 
         <label className="field">
-          <span>Ilość</span>
+          <span>{variant === "cfd" ? "Wolumen (loty)" : "Ilość"}</span>
           <input
             type="number"
             min="0"
@@ -641,7 +635,8 @@ export default function AddAssetForm({
         ) : null}
 
         <button
-          className="transaction-button transaction-button-compact transaction-button-buy self-end"
+          // Opening a short is a sale, so there the colours change places: green still buys.
+          className={`transaction-button transaction-button-compact ${variant === "short" ? "transaction-button-sell" : "transaction-button-buy"} self-end`}
           type="button"
           onClick={onBuySubmit}
           disabled={(!isCashSettledPosition && isQuoteLoading) || isBuyPending}
@@ -651,18 +646,20 @@ export default function AddAssetForm({
             ? "Zapisuję…"
             : isQuoteLoading && !isCashSettledPosition
               ? "Pobieram kurs..."
-              : isShort
-                ? isCfd ? "Otwórz CFD short" : "Otwórz short"
-                : isCfd ? "Otwórz CFD long" : "Kup"}
+              : variant === "short"
+                ? "Sprzedaj krótko"
+                : variant === "cfd"
+                  ? isShort ? "Otwórz pozycję short" : "Otwórz pozycję long"
+                  : "Kup"}
         </button>
 
         <button
-          className="transaction-button transaction-button-compact transaction-button-sell self-end"
+          className={`transaction-button transaction-button-compact ${variant === "short" ? "transaction-button-buy" : "transaction-button-sell"} self-end`}
           type="button"
           onClick={onSellSubmit}
           disabled={isBuyPending || isTargetPortfolioPending}
         >
-          {isShort || isCfd ? "Zamknij pozycję" : "Sprzedaj"}
+          {variant === "short" ? "Odkup (zamknij)" : variant === "cfd" ? "Zamknij pozycję" : "Sprzedaj"}
         </button>
 
         {isBuyPending ? (

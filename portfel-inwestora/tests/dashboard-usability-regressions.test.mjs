@@ -91,10 +91,10 @@ test("asset entry resets on every open, close and successful add", async () => {
   ]);
   assert.match(context, /resetAssetEntryForm/);
   assert.match(app, /const resetAssetEntryForm = useCallback/);
-  assert.match(app, /setDraft\(createDraftFromMode\("stock-global"\)\)/);
+  assert.match(app, /setDraft\(applyEntryVariant\(createDraftFromMode\("stock-global"\), entryVariantRef\.current\)\)/);
   assert.match(app, /setLastAddedResult\(null\)/);
-  assert.match(routes, /if \(isAddAssetOpen\) resetAssetEntryForm\(\)/);
-  assert.match(routes, /return \(\) => \{ if \(isAddAssetOpen\) resetAssetEntryForm\(\); \}/);
+  assert.match(routes, /if \(isAddAssetOpen\) resetAssetEntryForm\("asset"\)/);
+  assert.match(routes, /return \(\) => \{ if \(isAddAssetOpen\) resetAssetEntryForm\("asset"\); \}/);
 });
 
 test("results use friendly fallback states and never expose raw request errors", async () => {

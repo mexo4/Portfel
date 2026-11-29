@@ -588,3 +588,58 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
   .positions-actions { width: 100%; }
   .positions-actions > * { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ---------- account preferences ---------- */
+.workspace-avatar-image { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.workspace-user-avatar:has(img), .workspace-profile-link:has(img) { overflow: hidden; padding: 0; }
+.workspace-quick-actions-popover .workspace-quick-actions-edit { border-top: 1px solid var(--line); }
+
+/* Text size of the tables and the menu, the places where people read the most. */
+.workspace-shell[data-font-size="small"] .workspace-sidebar-nav .workspace-nav-link.workspace-nav-link { font-size: 12.5px; }
+.workspace-shell[data-font-size="small"] :is(.portfolio-table, .sprint-table, .positions-table, .risk-annual-table) :is(td, td strong) { font-size: 12px; }
+.workspace-shell[data-font-size="large"] .workspace-sidebar-nav .workspace-nav-link.workspace-nav-link { font-size: 15.5px; }
+.workspace-shell[data-font-size="large"] :is(.portfolio-table, .sprint-table, .positions-table, .risk-annual-table) :is(td, td strong) { font-size: 15.5px; }
+.workspace-shell[data-font-size="large"] :is(.portfolio-table, .sprint-table, .positions-table) td small { font-size: 13px; }
+.workspace-shell[data-font-size="large"] :is(.portfolio-table, .sprint-table, .positions-table) thead th { font-size: 13px; }
+
+/* Menu icons coloured by group; "outline" is the plain default. */
+.workspace-shell[data-icon-set="colorful"] .workspace-sidebar-nav [data-group="portfolio"] .workspace-nav-glyph { color: #5ec8ff; }
+.workspace-shell[data-icon-set="colorful"] .workspace-sidebar-nav [data-group="analysis"] .workspace-nav-glyph { color: #ffc14d; }
+.workspace-shell[data-icon-set="colorful"] .workspace-sidebar-nav [data-group="instruments"] .workspace-nav-glyph { color: #4fe0a0; }
+.workspace-shell[data-icon-set="colorful"] .workspace-sidebar-nav [data-group="market"] .workspace-nav-glyph { color: #ff8fb8; }
+.workspace-shell[data-icon-set="colorful"] .workspace-sidebar-nav [data-group="tools"] .workspace-nav-glyph { color: #b9a2ff; }
+.workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="portfolio"] .workspace-nav-glyph { color: #bfe3f5; }
+.workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="analysis"] .workspace-nav-glyph { color: #f3ddb0; }
+.workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="instruments"] .workspace-nav-glyph { color: #c3ead7; }
+.workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="market"] .workspace-nav-glyph { color: #f2cbd9; }
+.workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="tools"] .workspace-nav-glyph { color: #d8cff2; }
+
+/* The settings page: a row of its sections to jump between, and the choices as cards. */
+.settings-section-nav { position: sticky; top: 0; z-index: 4; display: flex; gap: 4px; overflow-x: auto; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff; scrollbar-width: thin; }
+.settings-section-nav a { flex: none; padding: 6px 12px; border-radius: 3px; color: var(--muted); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.settings-section-nav a:hover, .settings-section-nav a:focus-visible { color: var(--text); background: var(--surface-soft); }
+.settings-section-nav a.is-active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.settings-section { scroll-margin-top: 64px; }
+.settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.settings-choice { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #ffffff; text-align: left; cursor: pointer; }
+.settings-choice[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.settings-choice-preview { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; border-radius: 4px; background: var(--nav-bg); color: var(--nav-text); }
+.settings-choice-preview.is-light { background: var(--surface-soft); color: var(--text); }
+.settings-choice-preview .workspace-icon { width: 20px; height: 20px; }
+.settings-choice strong { font-size: 14px; }
+.settings-choice small { color: var(--muted); font-size: 12px; }
+.settings-icon-preview[data-icon-set="colorful"] :nth-child(1) { color: #5ec8ff; }
+.settings-icon-preview[data-icon-set="colorful"] :nth-child(2) { color: #ffc14d; }
+.settings-icon-preview[data-icon-set="colorful"] :nth-child(3) { color: #4fe0a0; }
+.settings-icon-preview[data-icon-set="colorful"] :nth-child(4) { color: #ff8fb8; }
+.settings-icon-preview[data-icon-set="colorful"] :nth-child(5) { color: #b9a2ff; }
+.settings-icon-preview[data-icon-set="pastel"] :nth-child(1) { color: #bfe3f5; }
+.settings-icon-preview[data-icon-set="pastel"] :nth-child(2) { color: #f3ddb0; }
+.settings-icon-preview[data-icon-set="pastel"] :nth-child(3) { color: #c3ead7; }
+.settings-icon-preview[data-icon-set="pastel"] :nth-child(4) { color: #f2cbd9; }
+.settings-icon-preview[data-icon-set="pastel"] :nth-child(5) { color: #d8cff2; }
+.settings-avatar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.settings-avatar-preview { display: grid; width: 96px; height: 96px; place-items: center; overflow: hidden; border-radius: 50%; background: var(--nav-bg); color: #ffffff; font-size: 34px; font-weight: 700; }
+.settings-avatar-drop { display: grid; gap: 8px; justify-items: start; flex: 1 1 260px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 6px; background: var(--surface-soft); }
+.settings-avatar-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.settings-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }

@@ -10,6 +10,7 @@ import { getWorkspaceRoute, type WorkspaceRouteKey } from "@/lib/workspace-route
 import { getPortfolioScopeIds, getWorkspaceReadHref, type PortfolioScopeSelection } from "@/lib/portfolio-selection";
 import { findOperationsHeldTwice } from "@/lib/xtb-import-valuation";
 import PortfolioScopePicker from "@/components/PortfolioScopePicker";
+import { DEFAULT_UI_PREFERENCES, getShortcutActions, type ShortcutId, type UiPreferences } from "@/lib/ui-preferences";
 import type { AuthenticatedUser, CurrencyCode, InvestmentPortfolio } from "@/types/portfolio";
 import { canAccessFeature, type EntitlementFeature } from "@/lib/entitlements";
 
@@ -24,6 +25,7 @@ type AppWorkspaceShellProps = {
   isPortfolioMutationPending: boolean;
   isLoggingOut: boolean;
   isAdmin: boolean;
+  preferences?: UiPreferences;
   onPortfolioScopeChange: (selection: PortfolioScopeSelection) => void;
   onBaseCurrencyChange: (currency: string) => void;
   onQuickAdd: () => void;
@@ -240,7 +242,7 @@ function NavigationLink({ item, active, compact = false }: { item: NavigationIte
   return <Link href={item.href} prefetch={false} className={active ? "workspace-nav-link is-active" : "workspace-nav-link"} aria-current={active ? "page" : undefined} title={compact ? item.label : undefined}><span className="workspace-nav-glyph"><WorkspaceIcon name={item.icon} /></span><span>{item.label}</span></Link>;
 }
 
-export default function AppWorkspaceShell({ account, portfolios, selectedPortfolioId, portfolioScope, activeBaseCurrency, isPortfolioMutationPending, isLoggingOut, isAdmin, onPortfolioScopeChange, onBaseCurrencyChange, onQuickAdd, onLogout, children }: AppWorkspaceShellProps) {
+export default function AppWorkspaceShell({ account, portfolios, selectedPortfolioId, portfolioScope, activeBaseCurrency, isPortfolioMutationPending, isLoggingOut, isAdmin, preferences = DEFAULT_UI_PREFERENCES, onPortfolioScopeChange, onBaseCurrencyChange, onQuickAdd, onLogout, children }: AppWorkspaceShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const route = getWorkspaceRoute(pathname);
@@ -404,7 +406,15 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
     else if (event.key === "Enter") { event.preventDefault(); const entry = commandResults[activeCommandIndex] ?? commandResults[0]; if (entry) runCommand(entry); }
   };
 
-  return <div className={isSidebarCollapsed ? "workspace-shell is-sidebar-collapsed" : "workspace-shell"}>
+  const quickActions = getShortcutActions(preferences.shortcuts);
+  const avatar = preferences.avatar
+    // A data URL checked by isValidAvatar, so next/image has nothing to optimise.
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={preferences.avatar} alt="" className="workspace-avatar-image" />
+    : (account.email[0] ?? "M").toUpperCase();
+  const quickActionIcons: Record<ShortcutId, WorkspaceIconName> = { trade: "operations", cash: "cash", dividend: "dividends", import: "import", portfolios: "portfolios", operations: "operations", positions: "positions", charts: "charts", heatmap: "heatmap", performance: "performance", events: "events", taxes: "taxes" };
+
+  return <div className={isSidebarCollapsed ? "workspace-shell is-sidebar-collapsed" : "workspace-shell"} data-font-size={preferences.fontSize} data-icon-set={preferences.iconSet}>
     <aside className="workspace-sidebar" aria-label="Główna nawigacja">
       <div className="workspace-brand-row"><Link href={getWorkspaceHref("/dashboard")} prefetch={false} className="workspace-brand" aria-label="Mexo — pulpit"><Image src="/mexo-mark-transparent.png" className="workspace-brand-mark" alt="" width={34} height={34} priority /><span className="workspace-brand-name">Mexo</span></Link><button type="button" className="workspace-sidebar-toggle" onClick={() => setIsSidebarCollapsed((current) => !current)} aria-label={isSidebarCollapsed ? "Rozwiń menu" : "Zwiń menu"} title={isSidebarCollapsed ? "Rozwiń menu" : "Zwiń menu"}><span aria-hidden="true">‹</span></button></div>
       <nav ref={sidebarNavRef} className="workspace-sidebar-nav" aria-label="Sekcje aplikacji">
@@ -412,7 +422,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
         {visibleNavigationGroups.map((group) => {
           const isExpanded = isSidebarCollapsed || expandedNavGroups[group.id];
           const linksId = `workspace-nav-${group.id}-links`;
-          return <section key={group.id} className="workspace-nav-group">
+          return <section key={group.id} className="workspace-nav-group" data-group={group.id}>
             <h2>
               <button
                 type="button"
@@ -432,7 +442,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
       <div className="workspace-sidebar-bottom">
         {isAdmin ? <Link href="/admin" prefetch={false} className="workspace-nav-link" title={isSidebarCollapsed ? "Panel admina" : undefined}><span className="workspace-nav-glyph"><WorkspaceIcon name="admin" /></span><span>Panel admina</span></Link> : null}
         <NavigationLink item={withWorkspaceContext({ key: "settings", href: "/settings", label: "Ustawienia", icon: "settings" })} active={route === "settings"} compact={isSidebarCollapsed} />
-        <div className="workspace-user-card"><span className="workspace-user-avatar" aria-hidden="true">{(account.email[0] ?? "M").toUpperCase()}</span><span className="workspace-user-copy"><strong>{account.email.split("@")[0]}</strong><small>{account.testerAccess ? "Tester · " : ""}Mexo {account.subscriptionPlan}</small></span></div>
+        <div className="workspace-user-card"><span className="workspace-user-avatar" aria-hidden="true">{avatar}</span><span className="workspace-user-copy"><strong>{account.email.split("@")[0]}</strong><small>{account.testerAccess ? "Tester · " : ""}Mexo {account.subscriptionPlan}</small></span></div>
       </div>
     </aside>
 
@@ -450,7 +460,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
           <PortfolioScopePicker portfolios={portfolios} selection={portfolioScope} disabled={isPortfolioMutationPending} onApply={onPortfolioScopeChange} />
           <label className="workspace-currency-select"><span>Waluta prezentacji</span><select aria-label="Waluta prezentacji" value={activeBaseCurrency} onChange={(event) => onBaseCurrencyChange(event.target.value)} disabled={isPortfolioMutationPending}><option value="PLN">PLN</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label>
           <button ref={quickActionsTriggerRef} type="button" className="workspace-topbar-add" onClick={() => openQuickActions(false)} aria-label="Otwórz szybkie działania" aria-haspopup="dialog" aria-expanded={isQuickActionsOpen}><WorkspaceIcon name="plus" /><span>Szybkie działania</span></button>
-          <Link href={getWorkspaceHref("/settings")} prefetch={false} className="workspace-profile-link" aria-label="Ustawienia konta">{(account.email[0] ?? "M").toUpperCase()}</Link>
+          <Link href={getWorkspaceHref("/settings")} prefetch={false} className="workspace-profile-link" aria-label="Ustawienia konta">{avatar}</Link>
         </div>
       </header>
       <main className="workspace-content" id="workspace-content" tabIndex={-1}>
@@ -474,9 +484,13 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
 
     {isCommandOpen ? <div className="workspace-command-backdrop" role="presentation" onMouseDown={closeAllOverlays}><section ref={commandDialogRef} tabIndex={-1} className="workspace-command-dialog" role="dialog" aria-modal="true" aria-labelledby="workspace-command-title" onMouseDown={(event) => event.stopPropagation()}><header><span><WorkspaceIcon name="search" /></span><div><p className="eyebrow">Nawigacja Mexo</p><h2 id="workspace-command-title">Dokąd chcesz przejść?</h2></div><button type="button" onClick={closeAllOverlays} aria-label="Zamknij wyszukiwarkę">×</button></header><label className="workspace-command-input"><span className="sr-only">Szukaj strony lub działania</span><WorkspaceIcon name="search" /><input ref={commandInputRef} type="search" value={commandQuery} onChange={(event) => { setCommandQuery(event.target.value); setActiveCommandIndex(0); }} onKeyDown={handleCommandKeyDown} placeholder="Wpisz np. wykresy, dywidendy, import…" autoComplete="off" /></label><div className="workspace-command-results" role="listbox" aria-label="Wyniki wyszukiwania">{commandResults.length ? commandResults.map((entry, index) => <button key={entry.id} type="button" role="option" aria-selected={index === activeCommandIndex} className={index === activeCommandIndex ? "is-active" : undefined} onMouseEnter={() => setActiveCommandIndex(index)} onClick={() => runCommand(entry)}><span><WorkspaceIcon name={entry.icon} /></span><span><strong>{entry.label}</strong><small>{entry.description}</small></span><kbd>↵</kbd></button>) : <div className="workspace-command-empty"><strong>Brak pasujących miejsc</strong><span>Spróbuj krótszej nazwy modułu lub działania.</span></div>}</div><footer><span>↑↓ wybór</span><span>Enter otwiera</span><span>Esc zamyka</span></footer></section></div> : null}
 
-    {isQuickActionsOpen ? <div className="workspace-popover-scrim" role="presentation" onMouseDown={closeAllOverlays}><section ref={quickActionsDialogRef} tabIndex={-1} className="workspace-quick-actions-popover" role="dialog" aria-modal="true" aria-label="Szybkie działania" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">Szybkie działania</p><button type="button" onClick={() => { closeAllOverlays(); onQuickAdd(); }}><span><WorkspaceIcon name="operations" /></span><span><strong>Dodaj transakcję</strong><small>{hasAllPortfoliosSelected ? "Wymaga wyboru realnego portfela" : "Kup, sprzedaj lub dodaj zapis"}</small></span></button><Link href={getWorkspaceHref("/portfolio/cash")} onClick={closeAllOverlays}><span><WorkspaceIcon name="cash" /></span><span><strong>Gotówka</strong><small>Wpłata, wypłata, przelew</small></span></Link><Link href={getWorkspaceHref("/portfolio/import")} onClick={closeAllOverlays}><span><WorkspaceIcon name="import" /></span><span><strong>Importuj operacje</strong><small>Dodaj historię z pliku</small></span></Link></section></div> : null}
+    {isQuickActionsOpen ? <div className="workspace-popover-scrim" role="presentation" onMouseDown={closeAllOverlays}><section ref={quickActionsDialogRef} tabIndex={-1} className="workspace-quick-actions-popover" role="dialog" aria-modal="true" aria-label="Szybkie działania" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">Szybkie działania</p>{quickActions.map((action) => action.id === "trade"
+      ? <button key={action.id} type="button" onClick={() => { closeAllOverlays(); onQuickAdd(); }}><span><WorkspaceIcon name={quickActionIcons[action.id]} /></span><span><strong>{action.label}</strong><small>{hasAllPortfoliosSelected ? "Wymaga wyboru realnego portfela" : action.note}</small></span></button>
+      : <Link key={action.id} href={getWorkspaceHref(action.href)} prefetch={false} onClick={closeAllOverlays}><span><WorkspaceIcon name={quickActionIcons[action.id]} /></span><span><strong>{action.label}</strong><small>{action.note}</small></span></Link>)}<Link href={getWorkspaceHref("/settings#skroty")} prefetch={false} className="workspace-quick-actions-edit" onClick={closeAllOverlays}><span><WorkspaceIcon name="settings" /></span><span><strong>Zmień przyciski</strong><small>Ustawienia: przyciski skrótów</small></span></Link></section></div> : null}
 
-    {isQuickAddOpen ? <div className="workspace-sheet-backdrop" role="presentation" onMouseDown={closeAllOverlays}><section ref={quickAddDialogRef} tabIndex={-1} className="workspace-mobile-sheet" role="dialog" aria-modal="true" aria-label="Szybkie działania" onMouseDown={(event) => event.stopPropagation()}><div className="workspace-sheet-handle" aria-hidden="true" /><p className="eyebrow">Szybkie działania</p><h2>Co chcesz zrobić?</h2><button type="button" className="workspace-sheet-action" onClick={() => { closeAllOverlays(); onQuickAdd(); }}>Dodaj transakcję <span aria-hidden="true">→</span></button><Link href={getWorkspaceHref("/portfolio/cash")} onClick={closeAllOverlays}>Gotówka <span aria-hidden="true">→</span></Link><Link href={getWorkspaceHref("/portfolio/import")} onClick={closeAllOverlays}>Importuj historię <span aria-hidden="true">→</span></Link><button type="button" onClick={closeAllOverlays}>Anuluj</button></section></div> : null}
+    {isQuickAddOpen ? <div className="workspace-sheet-backdrop" role="presentation" onMouseDown={closeAllOverlays}><section ref={quickAddDialogRef} tabIndex={-1} className="workspace-mobile-sheet" role="dialog" aria-modal="true" aria-label="Szybkie działania" onMouseDown={(event) => event.stopPropagation()}><div className="workspace-sheet-handle" aria-hidden="true" /><p className="eyebrow">Szybkie działania</p><h2>Co chcesz zrobić?</h2>{quickActions.map((action) => action.id === "trade"
+      ? <button key={action.id} type="button" className="workspace-sheet-action" onClick={() => { closeAllOverlays(); onQuickAdd(); }}>{action.label} <span aria-hidden="true">→</span></button>
+      : <Link key={action.id} href={getWorkspaceHref(action.href)} prefetch={false} onClick={closeAllOverlays}>{action.label} <span aria-hidden="true">→</span></Link>)}<Link href={getWorkspaceHref("/settings#skroty")} prefetch={false} onClick={closeAllOverlays}>Zmień przyciski <span aria-hidden="true">→</span></Link><button type="button" onClick={closeAllOverlays}>Anuluj</button></section></div> : null}
 
     {isMoreOpen ? <div className="workspace-sheet-backdrop" role="presentation" onMouseDown={closeAllOverlays}><section ref={moreDialogRef} tabIndex={-1} className="workspace-mobile-sheet workspace-more-sheet" role="dialog" aria-modal="true" aria-label="Więcej sekcji" onMouseDown={(event) => event.stopPropagation()}><div className="workspace-sheet-handle" aria-hidden="true" /><p className="eyebrow">Mexo</p><h2>Więcej</h2><button type="button" className="workspace-more-quick-action" onClick={() => { setIsMoreOpen(false); setIsQuickAddOpen(true); }}><WorkspaceIcon name="plus" />Szybkie działania</button><div className="workspace-sheet-links">{visibleNavigationGroups.map((group) => <section className="workspace-more-section" key={group.id}><h3>{group.label}</h3>{group.items.map((item) => <Link key={item.key} href={getWorkspaceHref(item.href)} onClick={closeAllOverlays}><span><WorkspaceIcon name={item.icon} /></span>{item.label}</Link>)}</section>)}<section className="workspace-more-section"><h3>Konto</h3><Link href={getWorkspaceHref("/settings")} onClick={closeAllOverlays}><span><WorkspaceIcon name="settings" /></span>Ustawienia</Link></section></div><button type="button" className="workspace-logout-link" onClick={onLogout} disabled={isLoggingOut}>{isLoggingOut ? "Wylogowywanie…" : "Wyloguj"}</button></section></div> : null}
   </div>;

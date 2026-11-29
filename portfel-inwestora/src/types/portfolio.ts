@@ -1,3 +1,5 @@
+import type { UiPreferences } from "@/lib/ui-preferences";
+
 export type AssetKind = "stock" | "etf" | "crypto" | "bond";
 
 export type InstrumentType =
@@ -1034,6 +1036,8 @@ export type UserProfile = {
   wealthItems: WealthItem[];
   /** The currency split of ETFs the user entered from the funds' factsheets. */
   etfCurrencyProfiles?: EtfCurrencyProfile[];
+  /** Text size, menu icons, quick action buttons and the avatar. */
+  uiPreferences?: UiPreferences;
   createdAt: string;
   updatedAt: string;
 };

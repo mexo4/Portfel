@@ -11,6 +11,7 @@ import type {
   TreasuryBondSeries,
 } from "@/types/portfolio";
 import { formatFixed } from "@/lib/regional-format";
+import { describeTreasuryBondSaleMonth, getCurrentSeriesRate, isTreasuryBondPurchaseDateInIssueWindow } from "@/lib/treasury-bonds";
 
 type TreasuryBondFormProps = {
   draft: TreasuryBondDraft;
@@ -80,6 +81,11 @@ export default function TreasuryBondForm({
   successMessage,
 }: TreasuryBondFormProps) {
   const swapPriceValue = series?.swapPrice ?? Math.max((series?.salePrice ?? 100) - 0.1, 0);
+
+  const isOutsideSaleMonth = Boolean(series && draft.purchaseDate && !isTreasuryBondPurchaseDateInIssueWindow(series.code, draft.purchaseDate));
+  // For a date the series was not sold, the quote of "a purchase" means nothing; the series' own rate does.
+  const quoteRate = quote && (quote.annualRate > 0 || !series?.ratesIncomplete) ? quote.annualRate : null;
+  const shownRate = series ? (isOutsideSaleMonth ? getCurrentSeriesRate(series) : quoteRate) : null;
 
   return (
     <section className="panel">
@@ -243,6 +249,13 @@ export default function TreasuryBondForm({
         </p>
       ) : null}
 
+      {series && isOutsideSaleMonth ? (
+        <p className="field-note mt-3" role="note">
+          Serię {series.code} sprzedawano tylko {describeTreasuryBondSaleMonth(series.code)}. Żeby dodać taki zakup albo zobaczyć jego
+          wartość i odsetki, ustaw datę operacji na dzień zakupu z tego miesiąca.
+        </p>
+      ) : null}
+
       {error ? <p className="field-note field-note-error mt-4">{error}</p> : null}
       {successMessage ? <p className="field-note tone-positive mt-4" role="status">{successMessage}</p> : null}
       {redemptionError ? <p className="field-note field-note-error mt-2">{redemptionError}</p> : null}
@@ -271,7 +284,7 @@ export default function TreasuryBondForm({
           <article className="lot-card">
             <p className="table-title">Wartość 1 szt. dzisiaj</p>
             <strong>
-              {quote ? formatCurrency(quote.grossValue) : formatCurrency(series.salePrice)}
+              {isOutsideSaleMonth ? "—" : quote ? formatCurrency(quote.grossValue) : formatCurrency(series.salePrice)}
             </strong>
             <p className="table-note mt-2">
               Cena zamiany: {formatCurrency(swapPriceValue)}
@@ -280,20 +293,24 @@ export default function TreasuryBondForm({
         </div>
       ) : null}
 
-      {quote ? (
+      {series && quote ? (
         <div className="mt-3 grid gap-3 xl:grid-cols-3">
           <article className="lot-card">
-            <p className="table-title">Bieżące oprocentowanie</p>
-            <p className="table-note mt-2">{formatFixed(quote.annualRate, 2)}% rocznie</p>
+            <p className="table-title">{isOutsideSaleMonth ? "Bieżące oprocentowanie serii" : "Bieżące oprocentowanie"}</p>
+            <p className="table-note mt-2">{shownRate === null ? "Nie udało się pobrać z tabel odsetkowych" : `${formatFixed(shownRate, 2)}% rocznie`}</p>
           </article>
-          <article className="lot-card">
-            <p className="table-title">Termin wykupu zakupu</p>
-            <p className="table-note mt-2">{formatDate(quote.maturityDate)}</p>
-          </article>
-          <article className="lot-card">
-            <p className="table-title">Narastajace odsetki</p>
-            <p className="table-note mt-2">{formatCurrency(quote.grossInterest)}</p>
-          </article>
+          {isOutsideSaleMonth ? null : (
+            <>
+              <article className="lot-card">
+                <p className="table-title">Termin wykupu zakupu</p>
+                <p className="table-note mt-2">{formatDate(quote.maturityDate)}</p>
+              </article>
+              <article className="lot-card">
+                <p className="table-title">Narastające odsetki</p>
+                <p className="table-note mt-2">{formatCurrency(quote.grossInterest)}</p>
+              </article>
+            </>
+          )}
         </div>
       ) : null}
 

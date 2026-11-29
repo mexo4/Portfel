@@ -88,7 +88,7 @@ test("a coupon counts only from its payment day", () => {
 test("the made-up inflation lookup is gone", async () => {
   const source = await readFile(new URL("../src/lib/server/treasury-bonds.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /bdl\.stat\.gov\.pl|GUS_VARIABLE/);
-  assert.match(source, /SERIES_CACHE_PREFIX = "treasury-bond-series-v2:"/);
+  assert.match(source, /SERIES_CACHE_PREFIX = "treasury-bond-series-v3:"/);
 });
 
 test("the chart values the holding with the same calculation, from each purchase", async () => {
@@ -113,4 +113,19 @@ test("the chart values the holding with the same calculation, from each purchase
 test("adding a bond keeps the bond form open with its confirmation", async () => {
   const app = await readFile(new URL("../src/components/PortfolioApp.tsx", import.meta.url), "utf8");
   assert.match(app, /resetAssetEntryForm\(\);\r?\n.*\r?\n\s*setEntryMode\("bond"\);\r?\n\s*setBondSuccess\(`Obligacja została dodana/);
+});
+
+test("an old series is said to be sold in its month only, and a rate that was not read is not 0%", async () => {
+  const { describeTreasuryBondSaleMonth, getCurrentSeriesRate, isTreasuryBondPurchaseDateInIssueWindow } = await import("../src/lib/treasury-bonds.ts");
+  assert.equal(describeTreasuryBondSaleMonth("EDO0528"), "w maju 2018");
+  assert.equal(isTreasuryBondPurchaseDateInIssueWindow("EDO0528", "2018-05-15"), true);
+  assert.equal(isTreasuryBondPurchaseDateInIssueWindow("EDO0528", "2026-11-29"), false);
+  const entry = (yearIndex, annualRate, source = "official-table") => ({ yearIndex, annualRate, source });
+  assert.equal(getCurrentSeriesRate({ rateSchedule: [entry(1, 2.7), entry(9, 4.5)] }), 4.5);
+  assert.equal(getCurrentSeriesRate({ rateSchedule: [entry(1, 0, "fallback"), entry(2, 0, "fallback")], ratesIncomplete: true }), null);
+  assert.equal(getCurrentSeriesRate({ rateSchedule: [] }), null);
+  const app = await readFile(new URL("../src/components/PortfolioApp.tsx", import.meta.url), "utf8");
+  assert.ok(app.indexOf("!isTreasuryBondPurchaseDateInIssueWindow(normalizedCode, purchaseDate)") > 0);
+  const server = await readFile(new URL("../src/lib/server/treasury-bonds.ts", import.meta.url), "utf8");
+  assert.match(server, /\.\.\.\(letterUrl && !letterText \? \{ ratesIncomplete: true \} : \{\}\)/);
 });

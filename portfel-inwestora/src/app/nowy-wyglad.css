@@ -615,11 +615,14 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="tools"] .workspace-nav-glyph { color: #d8cff2; }
 
 /* The settings page: a row of its sections to jump between, and the choices as cards. */
-.settings-section-nav { position: sticky; top: 0; z-index: 4; display: flex; gap: 4px; overflow-x: auto; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff; scrollbar-width: thin; }
+/* Below the app bar, which is sticky at the very top. */
+.settings-section-nav { position: sticky; top: 78px; z-index: 4; display: flex; gap: 4px; overflow-x: auto; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff; scrollbar-width: thin; }
 .settings-section-nav a { flex: none; padding: 6px 12px; border-radius: 3px; color: var(--muted); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
 .settings-section-nav a:hover, .settings-section-nav a:focus-visible { color: var(--text); background: var(--surface-soft); }
 .settings-section-nav a.is-active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-.settings-section { scroll-margin-top: 64px; }
+.settings-section { scroll-margin-top: 140px; }
+.workspace-shell .profile-avatar { overflow: hidden; border-radius: 50%; background: var(--nav-bg); color: #ffffff; }
+@media (max-width: 900px) { .settings-section-nav { position: static; } .settings-section { scroll-margin-top: 12px; } }
 .settings-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .settings-choice { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #ffffff; text-align: left; cursor: pointer; }
 .settings-choice[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

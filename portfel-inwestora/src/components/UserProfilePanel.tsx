@@ -64,7 +64,11 @@ export default function UserProfilePanel({
     <section className="panel">
       <div className="profile-shell">
         <div className="profile-hero">
-          <div className="profile-avatar">{initials}</div>
+          <div className="profile-avatar">
+            {/* A data URL checked by isValidAvatar, so next/image has nothing to optimise. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {profile.uiPreferences?.avatar ? <img src={profile.uiPreferences.avatar} alt="" className="workspace-avatar-image" /> : initials}
+          </div>
 
           <div className="min-w-0">
             <p className="eyebrow">Konto inwestora</p>

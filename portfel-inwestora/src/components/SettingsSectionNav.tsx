@@ -21,7 +21,7 @@ export default function SettingsSectionNav() {
       let current: string = SECTIONS[0].id;
       for (const section of SECTIONS) {
         const element = document.getElementById(section.id);
-        if (element && element.getBoundingClientRect().top <= 120) current = section.id;
+        if (element && element.getBoundingClientRect().top <= 160) current = section.id;
       }
       // At the very bottom the last sections are too short to reach the top.
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = SECTIONS.at(-1)!.id;

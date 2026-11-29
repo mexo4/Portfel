@@ -46,8 +46,8 @@ export const INVESTOR_EXPERIENCE_OPTIONS: Array<{
   value: InvestorExperience;
   label: string;
 }> = [
-  { value: "beginner", label: "Poczatkujacy" },
-  { value: "intermediate", label: "Sredniozaawansowany" },
+  { value: "beginner", label: "Początkujący" },
+  { value: "intermediate", label: "Średniozaawansowany" },
   { value: "advanced", label: "Zaawansowany" },
 ];
 

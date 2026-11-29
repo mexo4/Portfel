@@ -117,7 +117,17 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-brand-mark { filter: brightness(0) invert(1); }
 .workspace-sidebar-toggle { border-color: rgba(255, 255, 255, 0.18); color: var(--nav-text); background: transparent; }
 .workspace-sidebar-toggle:hover { color: #ffffff; border-color: rgba(255, 255, 255, 0.4); }
-.workspace-sidebar-nav { gap: 6px; padding: 2px 0 10px; }
+.workspace-sidebar-nav { gap: 6px; padding: 2px 0 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent; }
+/* With one entry per function the menu is longer than most screens: its scrollbar must be seen. */
+.workspace-sidebar-nav::-webkit-scrollbar { display: block; width: 6px; }
+.workspace-sidebar-nav::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(255, 255, 255, 0.3); }
+@media (max-height: 1100px) {
+  .workspace-shell:not(.is-sidebar-collapsed) .workspace-sidebar-nav { gap: 3px; }
+  .workspace-shell:not(.is-sidebar-collapsed) .workspace-sidebar-nav .workspace-nav-link { min-height: 28px; font-size: 13.5px; }
+  .workspace-shell:not(.is-sidebar-collapsed) .workspace-sidebar-nav .workspace-nav-group-toggle { min-height: 22px; }
+}
+/* The heat map has a page of its own, so it takes the height of the screen. */
+.workspace-heatmap-page .report-heatmap { height: clamp(420px, calc(100vh - 320px), 880px); }
 .workspace-nav-group { gap: 1px; }
 .workspace-nav-group-toggle { min-height: 26px; padding: 0 10px; color: var(--nav-muted); font-size: 12px; font-weight: 600; background: transparent; }
 .workspace-nav-group-toggle:hover { color: #ffffff; background: transparent; }

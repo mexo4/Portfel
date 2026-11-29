@@ -260,6 +260,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
   const quickAddTriggerRef = useRef<HTMLButtonElement | null>(null);
   const quickActionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const commandTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
   const meta = routeMeta[route];
   const hasAllPortfoliosSelected = portfolioScope.mode !== "SINGLE";
   // The same broker operations in two selected portfolios would be counted twice in the combined view.
@@ -322,6 +323,19 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
     });
     return () => window.cancelAnimationFrame(frame);
   }, [route]);
+  // The open page's entry stays in sight in the long menu. Only the menu scrolls, never the page.
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const nav = sidebarNavRef.current;
+      const active = nav?.querySelector<HTMLElement>(".workspace-nav-link.is-active");
+      if (!nav || !active) return;
+      const box = nav.getBoundingClientRect();
+      const entry = active.getBoundingClientRect();
+      if (entry.top < box.top) nav.scrollTop -= box.top - entry.top + 40;
+      else if (entry.bottom > box.bottom) nav.scrollTop += entry.bottom - box.bottom + 40;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [route, expandedNavGroups]);
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === "k") { event.preventDefault(); openCommand(); }
@@ -367,7 +381,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
   return <div className={isSidebarCollapsed ? "workspace-shell is-sidebar-collapsed" : "workspace-shell"}>
     <aside className="workspace-sidebar" aria-label="Główna nawigacja">
       <div className="workspace-brand-row"><Link href={getWorkspaceHref("/dashboard")} prefetch={false} className="workspace-brand" aria-label="Mexo — pulpit"><Image src="/mexo-mark-transparent.png" className="workspace-brand-mark" alt="" width={34} height={34} priority /><span className="workspace-brand-name">Mexo</span></Link><button type="button" className="workspace-sidebar-toggle" onClick={() => setIsSidebarCollapsed((current) => !current)} aria-label={isSidebarCollapsed ? "Rozwiń menu" : "Zwiń menu"} title={isSidebarCollapsed ? "Rozwiń menu" : "Zwiń menu"}><span aria-hidden="true">‹</span></button></div>
-      <nav className="workspace-sidebar-nav" aria-label="Sekcje aplikacji">
+      <nav ref={sidebarNavRef} className="workspace-sidebar-nav" aria-label="Sekcje aplikacji">
         {directNavigation.map((item) => <NavigationLink key={item.key} item={withWorkspaceContext(item)} active={route === item.key} compact={isSidebarCollapsed} />)}
         {visibleNavigationGroups.map((group) => {
           const isExpanded = isSidebarCollapsed || expandedNavGroups[group.id];

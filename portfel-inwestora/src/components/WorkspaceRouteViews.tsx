@@ -198,7 +198,9 @@ export function WorkspaceCalendarFeedsPage() { return <div className="workspace-
 /** Planned deposits, withdrawals and fees. They belong to one portfolio, so a combined view asks which. */
 export function WorkspaceRecurringPage() {
   const workspace = usePortfolioWorkspace();
-  const portfolio = workspace.isAllPortfoliosSelected ? undefined : workspace.activePortfolio;
+  // A combined view of a single portfolio is that portfolio: nothing to choose.
+  const portfolio = workspace.selectedPortfolios.length === 1 ? workspace.selectedPortfolios[0]
+    : workspace.isAllPortfoliosSelected ? undefined : workspace.activePortfolio;
   if (!portfolio) {
     return (
       <div className="workspace-page">

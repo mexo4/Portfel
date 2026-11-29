@@ -7,7 +7,6 @@ import {
   getBondPeriodEndDate,
   getBondPeriodStartDate,
   getBondQuoteAccrual,
-  getBondReferenceMonthKey,
   getDaysBetweenDates,
   getDaysInBondPeriod,
   getTreasuryBondMaturityDate,
@@ -16,6 +15,16 @@ import {
   shiftBondDateByDays,
 } from "@/lib/treasury-bonds";
 import { normalizeSymbol } from "@/lib/ticker";
+import {
+  INTEREST_TABLE_PAGE_URL,
+  parseInterestTableIndex,
+  parseInterestTablePdfPath,
+  parseInterestTableRate,
+  parseLetterMargin,
+  parseLetterRedemptionFee,
+  type InterestTablePeriod,
+} from "@/lib/treasury-bond-tables";
+import { readOfficialMeetingPdf } from "@/lib/server/general-meeting-pdf";
 import { round, toDateInputValue } from "@/lib/utils";
 import type {
   BondRedemptionQuote,
@@ -30,16 +39,6 @@ import {
   normalizePortfolioAccountType,
 } from "@/lib/portfolio-account-rules";
 
-type GusDataPoint = {
-  val?: number | null;
-  values?: Array<number | null>;
-};
-
-type GusDataResponse = {
-  results?: Array<GusDataPoint>;
-  data?: Array<GusDataPoint>;
-};
-
 type BondQuoteSnapshot = {
   price: number;
   previousClose?: number;
@@ -51,17 +50,16 @@ type BondQuoteSnapshot = {
   rateSchedule: TreasuryBondRateEntry[];
 };
 
-const SERIES_CACHE_PREFIX = "treasury-bond-series-v1:";
-const CPI_CACHE_PREFIX = "treasury-bond-cpi-v1:";
+// v2: the rates come from the official interest tables (v1 held rates computed without inflation).
+const SERIES_CACHE_PREFIX = "treasury-bond-series-v2:";
 const SERIES_CACHE_TTL_MS = 24 * 60 * 60 * 1_000;
-const CPI_CACHE_TTL_MS = 31 * 24 * 60 * 60 * 1_000;
-const GUS_VARIABLE_CANDIDATES = [2955, 2496];
-const POLAND_UNIT_LEVEL = 0;
+const INCOMPLETE_SERIES_CACHE_TTL_MS = 10 * 60 * 1_000;
+const PERIOD_LIST_CACHE_PREFIX = "treasury-bond-series-periods-v1:";
+const PERIOD_LIST_CACHE_TTL_MS = 12 * 60 * 60 * 1_000;
+const PERIOD_RATE_CACHE_PREFIX = "treasury-bond-rate-v1:";
+const PERIOD_RATE_CACHE_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1_000;
 const getCachedPayload = getMarketCachePayload;
 const setCachedPayload = setMarketCachePayload;
-
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
 
 const safeFetchText = async (url: string, timeoutMs = 15_000) => {
   const controller = new AbortController();
@@ -89,39 +87,15 @@ const safeFetchText = async (url: string, timeoutMs = 15_000) => {
   }
 };
 
-const safeFetchJson = async <T,>(url: string, timeoutMs = 15_000): Promise<T | null> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const response = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-      },
-      cache: "no-store",
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      return null;
-    }
-
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
-
 const toJinaProxyUrl = (url: string) => {
   const parsedUrl = new URL(url);
   return `https://r.jina.ai/http://${parsedUrl.host}${parsedUrl.pathname}${parsedUrl.search}`;
 };
 
 const fetchOfficialText = async (url: string) => {
+  // The issue letter is read from the official PDF itself, not through a third-party reader.
   if (/\.pdf(\?|$)/i.test(url)) {
-    return safeFetchText(toJinaProxyUrl(url), 20_000);
+    return (await readOfficialMeetingPdf(url)) ?? null;
   }
 
   const directContent = await safeFetchText(url, 20_000);
@@ -213,17 +187,13 @@ const parseSeriesMetadata = async (code: string) => {
     ) ??
     fallbackSeries.firstYearRate;
   const marginRate =
-    parseDecimal(
-      fullText.match(/sta[łl]a marż[ae]\s+w wysoko[śs]ci\s+([\d,.]+)%/i)?.[1]
-    ) ??
+    parseDecimal(parseLetterMargin(fullText)) ??
     parseDecimal(
       fullText.match(/marż[ae]\s+([\d,.]+)%\s*\+\s*inflacja/i)?.[1]
     ) ??
     fallbackSeries.marginRate;
   const earlyRedemptionFee =
-    parseDecimal(
-      fullText.match(/nie wyższ[ay]\s+niż\s+([\d,.]+)\s*zł/i)?.[1]
-    ) ?? fallbackSeries.earlyRedemptionFee;
+    parseDecimal(parseLetterRedemptionFee(normalizedLetterText)) ?? fallbackSeries.earlyRedemptionFee;
   const salePrice =
     parseDecimal(
       fullText.match(/Cena sprzedaży jednej obligacji:\s*([\d,.]+)\s*zł/i)?.[1]
@@ -253,85 +223,64 @@ const parseSeriesMetadata = async (code: string) => {
   } satisfies TreasuryBondSeries;
 };
 
-const parseInflationResponseValue = (payload: GusDataResponse | null) => {
-  if (!payload) {
-    return null;
-  }
-
-  const directValue = payload.results?.find((entry) => isFiniteNumber(entry.val))?.val;
-
-  if (isFiniteNumber(directValue)) {
-    return directValue > 30 ? round(directValue - 100, 2) : round(directValue, 2);
-  }
-
-  const valueFromArray = payload.data?.flatMap((entry) => entry.values ?? []).find(isFiniteNumber);
-
-  if (isFiniteNumber(valueFromArray)) {
-    return valueFromArray > 30 ? round(valueFromArray - 100, 2) : round(valueFromArray, 2);
-  }
-
-  return null;
+/** The rate of one period, from its official table. Published tables never change, so a read rate is kept. */
+const readPeriodRate = async (code: string, tableId: string) => {
+  const cacheKey = `${PERIOD_RATE_CACHE_PREFIX}${tableId}`;
+  const cached = await getCachedPayload<{ annualRate: number; yearIndex: number }>(cacheKey, PERIOD_RATE_CACHE_TTL_MS);
+  if (cached) return cached;
+  const page = await safeFetchText(`${INTEREST_TABLE_PAGE_URL}?table_id=${encodeURIComponent(tableId)}`, 20_000);
+  const pdfPath = page ? parseInterestTablePdfPath(page) : undefined;
+  if (!pdfPath) return null;
+  const text = await readOfficialMeetingPdf(new URL(pdfPath, INTEREST_TABLE_PAGE_URL).toString());
+  const rate = text ? parseInterestTableRate(text, code) : null;
+  if (rate) await setCachedPayload(cacheKey, rate);
+  return rate;
 };
 
-const fetchInflationRateForMonth = async (referenceMonth: string) => {
-  const cacheKey = `${CPI_CACHE_PREFIX}${referenceMonth}`;
-  const cachedValue = await getCachedPayload<number>(cacheKey, CPI_CACHE_TTL_MS);
+/** The published interest periods of a series; the list page is large, so it is kept for a few hours. */
+const readSeriesPeriods = async (code: string) => {
+  const cacheKey = `${PERIOD_LIST_CACHE_PREFIX}${code}`;
+  const cached = await getCachedPayload<InterestTablePeriod[]>(cacheKey, PERIOD_LIST_CACHE_TTL_MS, { ignoreEmptyArray: true });
+  if (cached) return cached;
+  const page = await safeFetchText(INTEREST_TABLE_PAGE_URL, 30_000);
+  const periods = page ? parseInterestTableIndex(page).get(code) ?? [] : [];
+  if (periods.length > 0) await setCachedPayload(cacheKey, periods);
+  return periods;
+};
 
-  if (cachedValue !== null) {
-    return cachedValue;
+/**
+ * The rate of every published period. A period that has started and whose table could not be read takes
+ * the previous period's rate, marked "fallback", and the series is reported as incomplete.
+ */
+export const buildRateSchedule = async (
+  series: TreasuryBondSeries,
+  readers: { periods: typeof readSeriesPeriods; rate: typeof readPeriodRate } = { periods: readSeriesPeriods, rate: readPeriodRate },
+  today = toDateInputValue(new Date().toISOString())
+) => {
+  const periods = await readers.periods(series.code);
+  const published = new Map<number, number>();
+  for (let start = 0; start < periods.length; start += 3) {
+    const rates = await Promise.all(periods.slice(start, start + 3).map((period) => readers.rate(series.code, period.tableId)));
+    for (const rate of rates) if (rate) published.set(rate.yearIndex, rate.annualRate);
   }
-
-  const [year] = referenceMonth.split("-");
-  let resolvedValue: number | null = null;
-
-  for (const variableId of GUS_VARIABLE_CANDIDATES) {
-    const payload = await safeFetchJson<GusDataResponse>(
-      `https://bdl.stat.gov.pl/api/v1/data/by-variable/${variableId}?year=${encodeURIComponent(year)}&unit-level=${POLAND_UNIT_LEVEL}&format=json`,
-      12_000
-    );
-    const parsedValue = parseInflationResponseValue(payload);
-
-    if (parsedValue !== null) {
-      resolvedValue = Math.max(0, parsedValue);
-      break;
+  const rateSchedule: TreasuryBondRateEntry[] = [];
+  let complete = true;
+  let lastRate = series.firstYearRate;
+  for (let yearIndex = 1; yearIndex <= series.yearsToMaturity; yearIndex += 1) {
+    const rate = published.get(yearIndex) ?? (yearIndex === 1 && series.firstYearRate > 0 ? series.firstYearRate : undefined);
+    if (rate !== undefined) {
+      lastRate = rate;
+      rateSchedule.push({ yearIndex, annualRate: round(rate, 4), source: published.has(yearIndex) ? "official-table" : "official" });
+      continue;
     }
+    // Periods are counted from the series' issue month: the later ones have not started and have no rate yet.
+    const startsOn = addUtcYears(`${series.issueYear}-${String(series.issueMonth).padStart(2, "0")}-01`, yearIndex - 1);
+    if (startsOn > today) break;
+    complete = false;
+    rateSchedule.push({ yearIndex, annualRate: round(lastRate, 4), source: "fallback" });
   }
-
-  const finalValue = resolvedValue ?? 0;
-  await setCachedPayload(cacheKey, finalValue);
-  return finalValue;
-};
-
-const buildRateSchedule = async (series: TreasuryBondSeries) => {
-  if (series.rateSchedule?.length === series.yearsToMaturity) {
-    return series.rateSchedule;
-  }
-
-  const referenceStartDate = `${series.issueYear}-${String(series.issueMonth).padStart(2, "0")}-01`;
-  const rateSchedule: TreasuryBondRateEntry[] = [
-    {
-      yearIndex: 1,
-      annualRate: round(series.firstYearRate, 4),
-      source: "official",
-    },
-  ];
-
-  for (let yearIndex = 2; yearIndex <= series.yearsToMaturity; yearIndex += 1) {
-    const periodStartDate = addUtcYears(referenceStartDate, yearIndex - 1);
-    const referenceMonth = getBondReferenceMonthKey(periodStartDate);
-    const inflationRate = await fetchInflationRateForMonth(referenceMonth);
-    const annualRate = round(Math.max(0, inflationRate) + series.marginRate, 4);
-
-    rateSchedule.push({
-      yearIndex,
-      annualRate,
-      referenceMonth,
-      inflationRate,
-      source: inflationRate > 0 ? "inflation" : "fallback",
-    });
-  }
-
-  return rateSchedule;
+  if (rateSchedule.length === 0) complete = false;
+  return { rateSchedule, complete };
 };
 
 // /api/bonds/series asks for the series and for a quote at once, and the quote
@@ -349,15 +298,19 @@ export const resolveTreasuryBondSeries = (code: string): Promise<TreasuryBondSer
       SERIES_CACHE_TTL_MS
     );
 
-    if (cachedSeries) {
+    // A series with a rate still missing is asked for again after a few minutes.
+    if (cachedSeries && (!cachedSeries.ratesIncomplete ||
+      Date.now() - Date.parse(cachedSeries.resolvedAt) < INCOMPLETE_SERIES_CACHE_TTL_MS)) {
       return cachedSeries;
     }
 
     const baseSeries = await parseSeriesMetadata(normalizedCode);
-    const rateSchedule = await buildRateSchedule(baseSeries);
+    const { rateSchedule, complete } = await buildRateSchedule(baseSeries);
     const resolvedSeries = {
       ...baseSeries,
+      firstYearRate: rateSchedule[0]?.annualRate ?? baseSeries.firstYearRate,
       rateSchedule,
+      ratesIncomplete: !complete,
       resolvedAt: new Date().toISOString(),
     } satisfies TreasuryBondSeries;
 
@@ -368,9 +321,10 @@ export const resolveTreasuryBondSeries = (code: string): Promise<TreasuryBondSer
 
 const getRateForYear = (series: TreasuryBondSeries, yearIndex: number) =>
   series.rateSchedule?.find((entry) => entry.yearIndex === yearIndex)?.annualRate ??
-  (yearIndex === 1 ? series.firstYearRate : round(series.marginRate, 4));
+  series.rateSchedule?.filter((entry) => entry.yearIndex < yearIndex).at(-1)?.annualRate ??
+  series.firstYearRate;
 
-const calculateBondQuoteSnapshot = ({
+export const calculateBondQuoteSnapshot = ({
   series,
   purchaseDate,
   asOfDate,

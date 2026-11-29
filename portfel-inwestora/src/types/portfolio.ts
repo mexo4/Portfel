@@ -133,7 +133,8 @@ export type TreasuryBondRateEntry = {
   annualRate: number;
   referenceMonth?: string;
   inflationRate?: number;
-  source: "official" | "inflation" | "fallback";
+  /** "official-table": the period's own official interest table; "fallback": that table could not be read. */
+  source: "official-table" | "official" | "inflation" | "fallback";
 };
 
 export type TreasuryBondSeries = {
@@ -154,6 +155,8 @@ export type TreasuryBondSeries = {
   interestPaymentDescription: string;
   isFamilyOnly: boolean;
   rateSchedule?: TreasuryBondRateEntry[];
+  /** Some period that has started has no rate read from its table yet. */
+  ratesIncomplete?: boolean;
   sourceLinks?: TreasuryBondSourceLinks;
   resolvedAt: string;
 };

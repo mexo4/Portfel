@@ -242,11 +242,5 @@ export const getBondPeriodStartDate = (purchaseDate: string, yearIndex: number) 
 
 export const shiftBondDateByDays = (value: string, days: number) => addUtcDays(value, days);
 
-export const getBondReferenceMonthKey = (periodStartDate: string) => {
-  const date = toUtcDate(periodStartDate);
-  date.setUTCMonth(date.getUTCMonth() - 1);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-};
-
 export const getBondRedemptionCodeSuffix = (series: Pick<TreasuryBondSeries, "code">) =>
   getShortYear(parseTreasuryBondCode(series.code).redemptionYear);

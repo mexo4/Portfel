@@ -543,7 +543,10 @@ function InstrumentComparison({ instruments: held }: { instruments: ChartInstrum
   // One quote draws no line, and as the common first day it would cut every other line to that day.
   const ready = selected.filter((key) => (loaded.get(key)?.points.length ?? 0) > 1);
   const tooShort = selected.filter((key) => loaded.get(key) && !ready.includes(key));
-  const { rows, baseDate } = useMemo(() => buildComparisonRows(ready.map((key) => ({ key, points: loaded.get(key)!.points })), start), [loaded, ready, start]);
+  const { rows, baseDate } = useMemo(() => buildComparisonRows(selected.flatMap((key) => {
+    const points = loaded.get(key)?.points ?? [];
+    return points.length > 1 ? [{ key, points }] : [];
+  }), start), [loaded, selected, start]);
   const names = getComparisonLabels(instruments);
   const finalValues = selected.map((key) => ({ key, value: (rows.at(-1)?.[key] as number | null | undefined) ?? null }));
   const failed = selected.filter((key) => loaded.has(key) && !ready.includes(key));

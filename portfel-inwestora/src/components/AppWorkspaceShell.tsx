@@ -129,8 +129,9 @@ const DEFAULT_NAV_GROUP_STATE: Record<NavigationGroupId, boolean> = {
   tools: true,
 };
 
-const getInitialNavGroupState = (): Record<NavigationGroupId, boolean> => {
-  if (typeof window === "undefined") return DEFAULT_NAV_GROUP_STATE;
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "mexo.workspace.sidebar-collapsed";
+
+const readStoredNavGroupState = (): Record<NavigationGroupId, boolean> => {
   try {
     const stored = JSON.parse(window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY) ?? "{}") as Partial<Record<NavigationGroupId, unknown>>;
     return Object.fromEntries(
@@ -243,8 +244,11 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
   const pathname = usePathname();
   const router = useRouter();
   const route = getWorkspaceRoute(pathname);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.localStorage.getItem("mexo.workspace.sidebar-collapsed") === "true");
-  const [expandedNavGroups, setExpandedNavGroups] = useState(getInitialNavGroupState);
+  // The server cannot know what this browser remembers, so the first render is the default menu and the
+  // remembered one follows it. Reading it during the first render left the page and React disagreeing.
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [expandedNavGroups, setExpandedNavGroups] = useState(DEFAULT_NAV_GROUP_STATE);
+  const [hasReadMenuPreferences, setHasReadMenuPreferences] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
@@ -261,6 +265,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
   const quickActionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const commandTriggerRef = useRef<HTMLButtonElement | null>(null);
   const sidebarNavRef = useRef<HTMLElement | null>(null);
+  const sectionTabsRef = useRef<HTMLElement | null>(null);
   const meta = routeMeta[route];
   const hasAllPortfoliosSelected = portfolioScope.mode !== "SINGLE";
   // The same broker operations in two selected portfolios would be counted twice in the combined view.
@@ -313,8 +318,17 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
   const openQuickActions = (mobile: boolean) => { setIsMoreOpen(false); setIsCommandOpen(false); if (mobile) setIsQuickAddOpen(true); else setIsQuickActionsOpen(true); };
   const runCommand = (entry: (typeof commandEntries)[number]) => { closeAllOverlays(); if (entry.action === "quick-add") onQuickAdd(); else if (entry.href) router.push(entry.href); };
 
-  useEffect(() => { window.localStorage.setItem("mexo.workspace.sidebar-collapsed", String(isSidebarCollapsed)); }, [isSidebarCollapsed]);
-  useEffect(() => { window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(expandedNavGroups)); }, [expandedNavGroups]);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try { setIsSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"); } catch { /* the menu stays open */ }
+      setExpandedNavGroups(readStoredNavGroupState());
+      setHasReadMenuPreferences(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+  // Saved only after reading, so the defaults of the first render never overwrite what was remembered.
+  useEffect(() => { if (hasReadMenuPreferences) window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(isSidebarCollapsed)); }, [hasReadMenuPreferences, isSidebarCollapsed]);
+  useEffect(() => { if (hasReadMenuPreferences) window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(expandedNavGroups)); }, [expandedNavGroups, hasReadMenuPreferences]);
   useEffect(() => {
     const activeGroup = navigationGroups.find((group) => isGroupActive(route, group));
     if (!activeGroup) return;
@@ -336,6 +350,18 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
     });
     return () => window.cancelAnimationFrame(frame);
   }, [route, expandedNavGroups]);
+  // The same for the row of tabs, which scrolls sideways on a phone.
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const row = sectionTabsRef.current;
+      const active = row?.querySelector<HTMLElement>("a.is-active");
+      if (!row || !active) return;
+      const box = row.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left < box.left || tab.right > box.right) row.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [route]);
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === "k") { event.preventDefault(); openCommand(); }
@@ -430,7 +456,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
       <main className="workspace-content" id="workspace-content" tabIndex={-1}>
         <div className="workspace-page-bar">
           <header className="workspace-page-header"><div><span className="workspace-breadcrumb">{meta.breadcrumb}</span><h1>{meta.title} <span className="workspace-page-help" title={meta.description} aria-label={`O stronie: ${meta.description}`} role="img">?</span></h1><p>{meta.description}</p></div></header>
-          {showSectionTabs ? <nav className="workspace-section-tabs" aria-label={`Sekcja ${currentNavigationGroup.label}`}>{currentNavigationGroup.items.map((item) => <Link key={item.key} href={getWorkspaceHref(item.href)} prefetch={false} className={route === item.key ? "is-active" : undefined} aria-current={route === item.key ? "page" : undefined}>{item.label}</Link>)}</nav> : null}
+          {showSectionTabs ? <nav ref={sectionTabsRef} className="workspace-section-tabs" aria-label={`Sekcja ${currentNavigationGroup.label}`}>{currentNavigationGroup.items.map((item) => <Link key={item.key} href={getWorkspaceHref(item.href)} prefetch={false} className={route === item.key ? "is-active" : undefined} aria-current={route === item.key ? "page" : undefined}>{item.label}</Link>)}</nav> : null}
         </div>
         <Suspense fallback={null}><PageViewTabs route={route} getHref={getWorkspaceHref} label={meta.title} /></Suspense>
         {doubleCounted ? <div className="workspace-warning"><p role="alert">W portfelach {doubleCounted.portfolioNames.map((name) => `„${name}”`).join(" i ")} są te same operacje brokera (liczba: {doubleCounted.count}). Widok łączny liczy je dwa razy, więc zysk i wartość są zawyżone. Usuń jeden z tych portfeli albo oglądaj je osobno.</p><Link href={getWorkspaceHref("/portfolios")} prefetch={false}>Przejdź do portfeli</Link></div> : null}
@@ -443,7 +469,7 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
       <NavigationLink item={withWorkspaceContext({ key: "positions", href: "/portfolio/positions", label: "Portfel", icon: "positions" })} active={isGroupActive(route, groupById("portfolio"))} />
       <NavigationLink item={withWorkspaceContext({ key: "watchlist", href: "/market/watchlist", label: "Rynek", icon: "watchlist" })} active={isGroupActive(route, groupById("market")) || isGroupActive(route, groupById("instruments"))} />
       <NavigationLink item={withWorkspaceContext({ key: "performance", href: "/analytics/performance", label: "Analiza", icon: "performance" })} active={isGroupActive(route, groupById("analysis"))} />
-      <button ref={moreTriggerRef} type="button" className={isMoreOpen || route === "settings" || route === "import" ? "workspace-mobile-more is-active" : "workspace-mobile-more"} onClick={() => { closeAllOverlays(); setIsMoreOpen(true); }} aria-haspopup="dialog" aria-expanded={isMoreOpen}><WorkspaceIcon name="more" /><small>Więcej</small></button>
+      <button ref={moreTriggerRef} type="button" className={isMoreOpen || route === "settings" || currentNavigationGroup?.id === "tools" ? "workspace-mobile-more is-active" : "workspace-mobile-more"} onClick={() => { closeAllOverlays(); setIsMoreOpen(true); }} aria-haspopup="dialog" aria-expanded={isMoreOpen}><WorkspaceIcon name="more" /><small>Więcej</small></button>
     </nav>
 
     {isCommandOpen ? <div className="workspace-command-backdrop" role="presentation" onMouseDown={closeAllOverlays}><section ref={commandDialogRef} tabIndex={-1} className="workspace-command-dialog" role="dialog" aria-modal="true" aria-labelledby="workspace-command-title" onMouseDown={(event) => event.stopPropagation()}><header><span><WorkspaceIcon name="search" /></span><div><p className="eyebrow">Nawigacja Mexo</p><h2 id="workspace-command-title">Dokąd chcesz przejść?</h2></div><button type="button" onClick={closeAllOverlays} aria-label="Zamknij wyszukiwarkę">×</button></header><label className="workspace-command-input"><span className="sr-only">Szukaj strony lub działania</span><WorkspaceIcon name="search" /><input ref={commandInputRef} type="search" value={commandQuery} onChange={(event) => { setCommandQuery(event.target.value); setActiveCommandIndex(0); }} onKeyDown={handleCommandKeyDown} placeholder="Wpisz np. wykresy, dywidendy, import…" autoComplete="off" /></label><div className="workspace-command-results" role="listbox" aria-label="Wyniki wyszukiwania">{commandResults.length ? commandResults.map((entry, index) => <button key={entry.id} type="button" role="option" aria-selected={index === activeCommandIndex} className={index === activeCommandIndex ? "is-active" : undefined} onMouseEnter={() => setActiveCommandIndex(index)} onClick={() => runCommand(entry)}><span><WorkspaceIcon name={entry.icon} /></span><span><strong>{entry.label}</strong><small>{entry.description}</small></span><kbd>↵</kbd></button>) : <div className="workspace-command-empty"><strong>Brak pasujących miejsc</strong><span>Spróbuj krótszej nazwy modułu lub działania.</span></div>}</div><footer><span>↑↓ wybór</span><span>Enter otwiera</span><span>Esc zamyka</span></footer></section></div> : null}

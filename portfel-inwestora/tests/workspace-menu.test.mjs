@@ -65,3 +65,10 @@ test("a due recurring operation is still announced on the cash page", async () =
   assert.match(cash, /getDueRecurringOccurrences\(selectedPortfolio/);
   assert.match(cash, /\/portfolio\/recurring\?portfolio=/);
 });
+
+test("the remembered folded menu is read after the first render, and not overwritten before that", () => {
+  assert.match(shell, /const \[isSidebarCollapsed, setIsSidebarCollapsed\] = useState\(false\);/);
+  assert.match(shell, /const \[expandedNavGroups, setExpandedNavGroups\] = useState\(DEFAULT_NAV_GROUP_STATE\);/);
+  assert.match(shell, /if \(hasReadMenuPreferences\) window\.localStorage\.setItem\(SIDEBAR_COLLAPSED_STORAGE_KEY/);
+  assert.match(shell, /if \(hasReadMenuPreferences\) window\.localStorage\.setItem\(NAV_GROUPS_STORAGE_KEY/);
+});

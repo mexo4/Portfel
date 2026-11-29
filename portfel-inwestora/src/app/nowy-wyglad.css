@@ -646,6 +646,8 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 
 /* The pages of CFD and short sales. */
 .workspace-shell .derivative-intro { margin: 0 0 10px; }
+/* Columns as wide as their content: equal columns cut the buttons off. */
+@media (min-width: 768px) { .workspace-shell .derivative-table { table-layout: auto; width: 100%; } .workspace-shell .derivative-table td:first-child { width: 100%; } }
 .workspace-shell .derivative-actions { white-space: nowrap; text-align: right; }
 .workspace-shell .derivative-actions .ghost-button { min-height: 30px; padding: 4px 12px; margin-left: 6px; font-size: 13px; }
 @media (max-width: 767px) { .workspace-shell .derivative-actions { text-align: left; } .workspace-shell .derivative-actions .ghost-button { margin: 4px 6px 0 0; } }

@@ -5,13 +5,14 @@ import { buildCalendarMonth, listClosingMonths, shiftMonth } from "@/lib/closed-
 import { buildClosedInvestments } from "@/lib/closed-investments";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { InvestmentPortfolio } from "@/types/portfolio";
+import { createDateFormat, createNumberFormat } from "@/lib/regional-format";
 
 /** The realized result on a calendar: green and red days, stronger colour for a larger amount. */
 
 const WEEKDAYS = ["Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Nd"];
-const monthName = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric", timeZone: "UTC" });
-const compact = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
-const quantityFormatter = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 6 });
+const monthName = createDateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+const compact = createNumberFormat({ maximumFractionDigits: 0 });
+const quantityFormatter = createNumberFormat({ maximumFractionDigits: 6 });
 const tone = (value: number) => (value > 0 ? "tone-positive" : value < 0 ? "tone-negative" : undefined);
 const signed = (value: number) => `${value > 0 ? "+" : ""}${formatCurrency(value, "PLN")}`;
 /** Whole złoty on the narrow cells; the exact amount is in the label and the list below. */

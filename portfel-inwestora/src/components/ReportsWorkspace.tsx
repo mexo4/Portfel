@@ -18,13 +18,14 @@ import {
   type ProfitGroupReport,
 } from "@/lib/portfolio-reports";
 import { formatCurrency } from "@/lib/utils";
+import { createNumberFormat } from "@/lib/regional-format";
 
 const POSITIVE = "#087657";
 const NEGATIVE = "#b42318";
 const NEUTRAL = "#e7e1d7";
 const AXIS = { fill: "#7b8895", fontSize: 11, fontWeight: 700 };
 
-const percentFormatter = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatPercent = (value: number | null) => (value === null ? "—" : `${value > 0 ? "+" : ""}${percentFormatter.format(value)}%`);
 const tone = (value: number) => (value > 0 ? "tone-positive" : value < 0 ? "tone-negative" : undefined);
 

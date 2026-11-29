@@ -17,6 +17,7 @@ import type {
   PortfolioRealizedAdjustment,
   PortfolioSale,
 } from "@/types/portfolio";
+import { formatFixed } from "@/lib/regional-format";
 
 type PortfolioChartsProps = {
   assets: PortfolioAsset[];
@@ -255,7 +256,7 @@ export default function PortfolioCharts({
                       {formatCurrency(item.currentValuePln, baseCurrency)}
                     </p>                    <p className="table-note">
                       zwrot: {item.returnPercent >= 0 ? "+" : ""}
-                      {item.returnPercent.toFixed(2)}%
+                      {formatFixed(item.returnPercent, 2)}%
                     </p>                  </div>
                   <strong
                     className={
@@ -263,7 +264,7 @@ export default function PortfolioCharts({
                     }
                   >
                     {item.returnPercent >= 0 ? "+" : ""}
-                    {item.returnPercent.toFixed(2)}%
+                    {formatFixed(item.returnPercent, 2)}%
                   </strong>
                 </div>
 
@@ -321,7 +322,7 @@ export default function PortfolioCharts({
                     {asset.name} <span className="table-note">({asset.symbol})</span>
                   </TruncatedText>
                   <p className="table-note">
-                    {asset.share.toFixed(1)}% portfela · {formatCurrency(asset.totalValue, baseCurrency)}
+                    {formatFixed(asset.share, 1)}% portfela · {formatCurrency(asset.totalValue, baseCurrency)}
                   </p>
                 </div>
                 <strong>{formatCurrency(asset.totalProfitLoss, baseCurrency)}</strong>
@@ -369,7 +370,7 @@ export default function PortfolioCharts({
                 <div>
                   <p className="table-title">{item.label}</p>
                   <p className="table-note">
-                    {item.share.toFixed(1)}% · {formatCurrency(item.totalValue, baseCurrency)}
+                    {formatFixed(item.share, 1)}% · {formatCurrency(item.totalValue, baseCurrency)}
                   </p>
                 </div>
               </div>
@@ -390,7 +391,7 @@ export default function PortfolioCharts({
               <span className="legend-swatch" style={{ background: item.color }} />
               <div>
                 <p className="table-title">{item.country}</p>
-                <p className="table-note">{item.share.toFixed(1)}% · {formatCurrency(item.totalValue, baseCurrency)}</p>
+                <p className="table-note">{formatFixed(item.share, 1)}% · {formatCurrency(item.totalValue, baseCurrency)}</p>
               </div>
             </div>
           ))}

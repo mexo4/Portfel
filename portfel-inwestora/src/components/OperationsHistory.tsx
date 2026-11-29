@@ -20,6 +20,7 @@ import { buildAutomaticBondCouponAdjustments } from "@/lib/portfolio-state";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { buildOperationsCsv, getExportFileDate, toSafeFileName } from "@/lib/portfolio-export";
 import type { CurrencyCode, FxRates, PortfolioSale } from "@/types/portfolio";
+import { createNumberFormat, formatFixed } from "@/lib/regional-format";
 
 const PAGE_SIZE = 30;
 
@@ -162,7 +163,7 @@ export default function OperationsHistory({
             </button>
           ) : null}
           <span className="aggregate-operations-count" aria-live="polite">
-            {filteredRows.length.toLocaleString("pl-PL")} {getPolishOperationCountLabel(filteredRows.length)}
+            {createNumberFormat().format(filteredRows.length)} {getPolishOperationCountLabel(filteredRows.length)}
           </span>
         </div>
       </header>
@@ -332,7 +333,7 @@ export default function OperationsHistory({
                       {sale ? (
                         <>
                           {sale.settlementDate ? <div><span>Data rozliczenia</span><strong>{formatDate(sale.settlementDate)}</strong></div> : null}
-                          <div><span>Wynik w walucie transakcji</span><strong>{formatCurrency(getSaleDisplayProfit(sale), sale.realizedValueCurrency ?? "PLN")}{realizedReturnPercent !== undefined ? ` · ${realizedReturnPercent > 0 ? "+" : ""}${realizedReturnPercent.toFixed(2)}% od kosztu FIFO` : ""}</strong></div>
+                          <div><span>Wynik w walucie transakcji</span><strong>{formatCurrency(getSaleDisplayProfit(sale), sale.realizedValueCurrency ?? "PLN")}{realizedReturnPercent !== undefined ? ` · ${realizedReturnPercent > 0 ? "+" : ""}${formatFixed(realizedReturnPercent, 2)}% od kosztu FIFO` : ""}</strong></div>
                           <div><span>{isBondSettlement ? "Wpływ brutto" : "Wpływ netto"}</span><strong>{formatCurrency(convertFromPln(isBondSettlement ? sale.grossProceedsPln ?? sale.realizedProceedsPln : sale.realizedProceedsPln, baseCurrency, fxRates), baseCurrency)}</strong></div>
                           <div><span>Koszt FIFO</span><strong>{formatCurrency(saleBaseInvested ?? 0, baseCurrency)}</strong></div>
                           <div><span>{isBondSettlement ? "Wpływ netto" : "Prowizja"}</span><strong>{isBondSettlement ? formatCurrency(convertFromPln(sale.realizedProceedsPln, baseCurrency, fxRates), baseCurrency) : formatCurrency(convertFromPln(sale.feePln, baseCurrency, fxRates), baseCurrency)}</strong></div>
@@ -375,7 +376,7 @@ export default function OperationsHistory({
           </div>
           {sortedRows.length > shownRows.length ? (
             <footer className="aggregate-operations-pagination">
-              <span>Wyświetlono {shownRows.length.toLocaleString("pl-PL")} z {sortedRows.length.toLocaleString("pl-PL")}</span>
+              <span>Wyświetlono {createNumberFormat().format(shownRows.length)} z {createNumberFormat().format(sortedRows.length)}</span>
               <button className="ghost-button" type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
                 Pokaż kolejne {Math.min(PAGE_SIZE, sortedRows.length - shownRows.length)}
               </button>

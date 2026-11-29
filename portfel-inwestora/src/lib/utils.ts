@@ -1,4 +1,5 @@
 import type { CurrencyCode } from "@/types/portfolio";
+import { createDateFormat, createNumberFormat } from "@/lib/regional-format";
 
 const DATE_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATE_PREFIX_PATTERN = /^\d{4}-\d{2}-\d{2}T/;
@@ -59,7 +60,7 @@ export const formatCurrency = (value: number, currency: CurrencyCode = "PLN") =>
   const isSubCent = Number.isFinite(value) && value !== 0 && Math.abs(value) < 0.01;
 
   try {
-    return new Intl.NumberFormat("pl-PL", {
+    return createNumberFormat({
       style: "currency",
       currency,
       ...(isSubCent
@@ -67,7 +68,7 @@ export const formatCurrency = (value: number, currency: CurrencyCode = "PLN") =>
         : { maximumFractionDigits: currency === "PLN" ? 2 : 4 }),
     }).format(value);
   } catch {
-    return `${new Intl.NumberFormat("pl-PL", {
+    return `${createNumberFormat({
       minimumFractionDigits: 0,
       maximumFractionDigits: currency === "PLN" ? 2 : 4,
     }).format(value)} ${currency}`;
@@ -75,14 +76,14 @@ export const formatCurrency = (value: number, currency: CurrencyCode = "PLN") =>
 };
 
 export const formatNumber = (value: number, fractionDigits = 4) =>
-  new Intl.NumberFormat("pl-PL", {
+  createNumberFormat({
     minimumFractionDigits: 0,
     maximumFractionDigits: fractionDigits,
   }).format(value);
 
 export const formatDateTime = (value?: string) => {
   if (!value) return "brak";
-  return new Intl.DateTimeFormat("pl-PL", {
+  return createDateFormat({
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -104,7 +105,7 @@ export const formatDate = (value?: string) => {
     return "brak";
   }
 
-  return new Intl.DateTimeFormat("pl-PL", {
+  return createDateFormat({
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

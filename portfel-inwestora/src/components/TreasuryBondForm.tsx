@@ -10,6 +10,7 @@ import type {
   TreasuryBondQuote,
   TreasuryBondSeries,
 } from "@/types/portfolio";
+import { formatFixed } from "@/lib/regional-format";
 
 type TreasuryBondFormProps = {
   draft: TreasuryBondDraft;
@@ -283,7 +284,7 @@ export default function TreasuryBondForm({
         <div className="mt-3 grid gap-3 xl:grid-cols-3">
           <article className="lot-card">
             <p className="table-title">Bieżące oprocentowanie</p>
-            <p className="table-note mt-2">{quote.annualRate.toFixed(2)}% rocznie</p>
+            <p className="table-note mt-2">{formatFixed(quote.annualRate, 2)}% rocznie</p>
           </article>
           <article className="lot-card">
             <p className="table-title">Termin wykupu zakupu</p>

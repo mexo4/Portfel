@@ -44,6 +44,7 @@ import type {
   FxRates,
   PortfolioAsset,
 } from "@/types/portfolio";
+import { formatFixed } from "@/lib/regional-format";
 
 type AssetTableProps = {
   assets: PortfolioAsset[];
@@ -110,7 +111,7 @@ const formatSignedCurrency = (value: number, currency: CurrencyCode) =>
   `${value > 0 ? "+" : ""}${formatCurrency(value, currency)}`;
 
 const formatSignedPercent = (value: number) =>
-  `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+  `${value > 0 ? "+" : ""}${formatFixed(value, 2)}%`;
 
 const getGroupTypeLabel = (group: PortfolioAssetGroup) => {
   const instrumentClass = getPortfolioInstrumentClass(group);

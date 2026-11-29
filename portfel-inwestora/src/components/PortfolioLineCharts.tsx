@@ -98,6 +98,7 @@ import type {
   PortfolioRealizedAdjustment,
   PortfolioSale,
 } from "@/types/portfolio";
+import { createDateFormat, createNumberFormat } from "@/lib/regional-format";
 
 type PortfolioLineChartsProps = {
   assets: PortfolioAsset[];
@@ -387,7 +388,7 @@ const getDateRange = (startDate: string, endDate: string) => {
 };
 
 const formatPercent = (value: number, fractionDigits = 2) =>
-  `${new Intl.NumberFormat("pl-PL", {
+  `${createNumberFormat({
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(value)}%`;
@@ -399,7 +400,7 @@ const formatSignedCurrency = (value: number, currency: CurrencyCode) =>
   `${value > 0 ? "+" : ""}${formatCurrency(value, currency)}`;
 
 const formatSignedPercentagePoints = (value: number, fractionDigits = 2) =>
-  `${value > 0 ? "+" : ""}${new Intl.NumberFormat("pl-PL", {
+  `${value > 0 ? "+" : ""}${createNumberFormat({
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(value)} p.p.`;
@@ -493,7 +494,7 @@ const downloadBlob = (blob: Blob, fileName: string) => {
 };
 
 const formatShortDate = (value: string) =>
-  new Intl.DateTimeFormat("pl-PL", {
+  createDateFormat({
     day: "2-digit",
     month: "short",
   }).format(getPointDate(value));

@@ -7,6 +7,7 @@ import { PLAN_DEFINITIONS } from "@/lib/entitlements";
 import { FREE_PLAN_PORTFOLIO_LIMIT } from "@/lib/constants";
 import { updateSubscriptionPlan } from "@/lib/api";
 import type { AuthenticatedUser, SubscriptionPlan } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
 type PricingPlansProps = {
   account: AuthenticatedUser | null;
@@ -15,7 +16,7 @@ type PricingPlansProps = {
 
 const plans = Object.values(PLAN_DEFINITIONS);
 
-const formatPrice = (price: number) => new Intl.NumberFormat("pl-PL", {
+const formatPrice = (price: number) => createNumberFormat({
   style: "currency", currency: "PLN", minimumFractionDigits: 2,
 }).format(price);
 

@@ -9,6 +9,7 @@ import {
 } from "@/lib/corporate-events";
 import { fetchDividendCalendar } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { createDateFormat } from "@/lib/regional-format";
 
 type DividendSort = "record-asc" | "record-desc" | "payment-asc" | "payment-desc";
 
@@ -27,7 +28,7 @@ const formatSyncTime = (value?: string) => {
   if (!value) return undefined;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return undefined;
-  return new Intl.DateTimeFormat("pl-PL", {
+  return createDateFormat({
     timeZone: "Europe/Warsaw",
     day: "2-digit",
     month: "2-digit",

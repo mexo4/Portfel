@@ -1,5 +1,6 @@
 import { formatCurrency } from "@/lib/utils";
 import type { CurrencyCode } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /** The confirmation shown after a purchase or a sale has been saved, or that it was not. */
 export type TradeNotice = { id: number; side: "buy" | "sell" | "error"; title: string; detail: string };
@@ -28,7 +29,7 @@ const ACTIONS: Record<TradeAction, { side: TradeNotice["side"]; title: string }>
   "swap-bond": { side: "buy", title: "Zamieniono obligacje" },
 };
 
-const quantityFormatter = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 8 });
+const quantityFormatter = createNumberFormat({ maximumFractionDigits: 8 });
 
 export const describeTrade = (trade: {
   action: TradeAction;

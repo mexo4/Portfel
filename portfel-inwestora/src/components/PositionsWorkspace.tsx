@@ -15,6 +15,7 @@ import { getAssetInvestedPln, getAssetMarketValuePln, getAssetProfitLossPln, has
 import { convertFromPln } from "@/lib/pricing";
 import type { CurrencyCode, FxRates, PortfolioAsset } from "@/types/portfolio";
 import { formatCurrency, formatDate, round } from "@/lib/utils";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /**
  * Pozycje as a list with a preview: holdings grouped by asset class on the left, the selected
@@ -40,8 +41,8 @@ const getLotResult = (lot: PortfolioAsset, fxRates: FxRates, base: CurrencyCode)
   };
 };
 
-const pct = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qty = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 6 });
+const pct = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = createNumberFormat({ maximumFractionDigits: 6 });
 const formatPercent = (value: number | null | undefined) => (typeof value === "number" && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${pct.format(value)}%` : "—");
 const tone = (value: number | null | undefined) => (typeof value === "number" ? (value > 0.004 ? "tone-positive" : value < -0.004 ? "tone-negative" : undefined) : undefined);
 const signed = (value: number, currency: string) => `${value > 0 ? "+" : ""}${formatCurrency(value, currency)}`;

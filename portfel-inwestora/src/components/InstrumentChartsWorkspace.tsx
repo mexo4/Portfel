@@ -32,6 +32,7 @@ import {
 } from "@/lib/instrument-chart";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { InvestmentPortfolio } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
 /** Validated categorical order (colour-blind safe neighbours); a ninth instrument is not allowed. */
 const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
@@ -40,8 +41,8 @@ const MAX_COMPARED = SERIES.length;
 type RangeKey = "6M" | "1Y" | "3Y" | "5Y" | "ALL";
 const RANGE_LABELS: Record<RangeKey, string> = { "6M": "6M", "1Y": "1R", "3Y": "3L", "5Y": "5L", ALL: "Od 1. zakupu" };
 
-const quantityFormatter = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 6 });
-const percentFormatter = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const quantityFormatter = createNumberFormat({ maximumFractionDigits: 6 });
+const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatPercent = (value: number | null) => (value === null ? "—" : `${value > 0 ? "+" : ""}${percentFormatter.format(value)}%`);
 const tone = (value: number) => (value > 0 ? "tone-positive" : value < 0 ? "tone-negative" : undefined);
 

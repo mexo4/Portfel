@@ -3,8 +3,10 @@
 import { useRef, useState, type DragEvent } from "react";
 import { WorkspaceIcon } from "@/components/AppWorkspaceShell";
 import { getUserInitials } from "@/lib/profile";
+import { DATE_STYLES, NUMBER_STYLES, type DateStyle, type NumberStyle } from "@/lib/regional-format";
 import { THEMES, type Theme } from "@/lib/theme";
 import {
+  DISPLAY_CURRENCIES,
   FONT_SIZES,
   ICON_SETS,
   MAX_AVATAR_DATA_URL_LENGTH,
@@ -12,6 +14,7 @@ import {
   isValidAvatar,
   normalizeUiPreferences,
   toShortcutSlots,
+  type DisplayCurrency,
   type ShortcutId,
   type UiPreferences,
 } from "@/lib/ui-preferences";
@@ -70,7 +73,7 @@ const ICON_SAMPLE = ["portfolios", "performance", "heatmap", "events", "taxes"] 
 
 type Props = { profile: UserProfile; email: string; onChange: (patch: Partial<UserProfile>) => void };
 
-/** Avatar, appearance, text size, menu icons and the quick action buttons. Every change is saved with the profile. */
+/** Avatar, appearance, notation, currency and the quick action buttons. Every change is saved with the profile. */
 export default function AccountPreferencesPanel({ profile, email, onChange }: Props) {
   const preferences = normalizeUiPreferences(profile.uiPreferences);
   const update = (patch: Partial<UiPreferences>) => onChange({ uiPreferences: { ...preferences, ...patch } });
@@ -160,6 +163,32 @@ export default function AccountPreferencesPanel({ profile, email, onChange }: Pr
             </button>
           ))}
         </div>
+      </section>
+
+      <section id="regionalne" className="panel settings-section">
+        <p className="eyebrow">Ustawienia regionalne</p>
+        <h2 className="section-title">Zapis liczb, dat i waluta</h2>
+        <div className="settings-shortcuts mt-4">
+          <label className="field">
+            <span>Format liczb</span>
+            <select value={preferences.numberStyle} onChange={(event) => update({ numberStyle: event.target.value as NumberStyle })}>
+              {NUMBER_STYLES.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Format daty</span>
+            <select value={preferences.dateStyle} onChange={(event) => update({ dateStyle: event.target.value as DateStyle })}>
+              {DATE_STYLES.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Domyślna waluta prezentacji</span>
+            <select value={preferences.displayCurrency} onChange={(event) => update({ displayCurrency: event.target.value as DisplayCurrency })}>
+              {DISPLAY_CURRENCIES.map((currency) => <option key={currency.id} value={currency.id}>{currency.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="field-note mt-3">Format dotyczy liczb i dat pisanych cyframi; daty z nazwą miesiąca zostają po polsku. Pola, w które wpisujesz kwoty, działają jak dotąd, a pliki CSV się nie zmieniają. Waluta obowiązuje, dopóki nie wybierzesz innej na górnym pasku, i nie zmienia zapisanych transakcji.</p>
       </section>
 
       <section id="skroty" className="panel settings-section">

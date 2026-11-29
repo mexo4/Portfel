@@ -5,8 +5,9 @@ import {
   EDUCATIONAL_YEARS,
   EDUCATIONAL_PRINCIPAL,
 } from "./compound-interest-content";
+import { createNumberFormat } from "@/lib/regional-format";
 
-const pln = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
+const pln = createNumberFormat({ maximumFractionDigits: 0 });
 
 export default function CompoundInterestGuide() {
   return (

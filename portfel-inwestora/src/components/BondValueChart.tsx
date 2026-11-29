@@ -10,6 +10,7 @@ import { niceTicks } from "@/lib/chart-events";
 import { shiftBondDateByDays } from "@/lib/treasury-bonds";
 import { formatCurrency, formatDate, getTodayDateInputValue } from "@/lib/utils";
 import type { PortfolioAsset, TreasuryBondSeries } from "@/types/portfolio";
+import { createNumberFormat } from "@/lib/regional-format";
 
 type Range = "6M" | "1Y" | "3Y" | "ALL";
 const RANGES: Record<Range, { label: string; days: number | null }> = {
@@ -17,8 +18,8 @@ const RANGES: Record<Range, { label: string; days: number | null }> = {
 };
 const PAID_IN = "#8a94a0";
 const toTime = (date: string) => Date.parse(`${date}T00:00:00.000Z`);
-const percent = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
+const percent = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const compact = createNumberFormat({ maximumFractionDigits: 0 });
 
 type Row = BondValuePoint & { t: number; total: number };
 

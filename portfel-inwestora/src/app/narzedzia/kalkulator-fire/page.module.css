@@ -126,3 +126,93 @@
   .cta { padding:26px 22px; }
   .footer { flex-direction:column; }
 }
+
+/* dark theme: written by scripts/build-dark-theme.mjs, do not edit below */
+@media screen {
+:global(html[data-theme="dark"]) .hero h1 { color: var(--text); }
+:global(html[data-theme="dark"]) .lead { color: var(--muted); }
+:global(html[data-theme="dark"]) .controlsPanel,
+:global(html[data-theme="dark"]) .resultsPanel,
+:global(html[data-theme="dark"]) .chartCard { border-color: var(--line); background-color: rgba(23, 30, 41, 0.86); background-image: none; box-shadow: var(--shadow); }
+:global(html[data-theme="dark"]) .resultsPanel { background-color: var(--surface-strong); background-image: linear-gradient(145deg,rgba(0, 53, 45, 0.82),rgba(23, 30, 41, 0.94) 58%); }
+:global(html[data-theme="dark"]) .panelHeading h2,
+:global(html[data-theme="dark"]) .chartHeader h2,
+:global(html[data-theme="dark"]) .methodology h2,
+:global(html[data-theme="dark"]) .drivers h2,
+:global(html[data-theme="dark"]) .limits h2,
+:global(html[data-theme="dark"]) .faqSection h2,
+:global(html[data-theme="dark"]) .cta h2 { color: var(--text); }
+:global(html[data-theme="dark"]) .resetButton { border-color: currentcolor; color: var(--muted); background-color: transparent; background-image: none; }
+:global(html[data-theme="dark"]) .resetButton:hover { color: var(--text); }
+:global(html[data-theme="dark"]) .fieldLabel { color: var(--text); }
+:global(html[data-theme="dark"]) .field small,
+:global(html[data-theme="dark"]) .sliderField small,
+:global(html[data-theme="dark"]) .swrField small { color: var(--muted); }
+:global(html[data-theme="dark"]) .moneyInput { border-color: var(--line); background-color: rgba(23, 30, 41, 0.76); background-image: none; }
+:global(html[data-theme="dark"]) .moneyInput:focus-within { border-color: rgba(15,118,110,.52); background-color: #171e29; background-image: none; box-shadow: 0 0 0 4px rgba(15,118,110,.08); }
+:global(html[data-theme="dark"]) .moneyInput input { border-color: currentcolor; outline-color: currentcolor; color: var(--text); background-color: transparent; background-image: none; }
+:global(html[data-theme="dark"]) .moneyInput span { color: var(--muted); }
+:global(html[data-theme="dark"]) .sliderHead { color: var(--text); }
+:global(html[data-theme="dark"]) .range { accent-color: var(--accent); }
+:global(html[data-theme="dark"]) .rangeScale { color: var(--muted); }
+:global(html[data-theme="dark"]) .swrField { border-color: currentcolor; }
+:global(html[data-theme="dark"]) .swrField legend { color: var(--text); }
+:global(html[data-theme="dark"]) .swrOptions button { border-color: var(--line); color: var(--muted); background-color: rgba(23, 30, 41, 0.74); background-image: none; }
+:global(html[data-theme="dark"]) .swrOptions button:hover,
+:global(html[data-theme="dark"]) .swrOptions button:focus-visible { border-color: color-mix(in srgb,var(--accent) 52%,var(--line)); color: var(--text); }
+:global(html[data-theme="dark"]) .swrOptions button[aria-pressed="true"] { border-color: var(--accent); color: #7fbfb8; background-color: var(--accent-soft); background-image: none; box-shadow: 0 0 0 3px rgba(15,118,110,.08); }
+:global(html[data-theme="dark"]) .toggleTrack { background-color: #364f58; background-image: none; }
+:global(html[data-theme="dark"]) .toggleTrack span { background-color: #171e29; background-image: none; box-shadow: 0 1px 3px rgba(20,35,48,.22); }
+:global(html[data-theme="dark"]) .toggle input:checked + .toggleTrack { background-color: var(--accent-fill); background-image: none; }
+:global(html[data-theme="dark"]) .toggle input:focus-visible + .toggleTrack { outline-color: color-mix(in srgb,var(--accent) 48%,transparent); }
+:global(html[data-theme="dark"]) .toggle > span:last-child { color: var(--text); }
+:global(html[data-theme="dark"]) .toggle small { color: var(--muted); }
+:global(html[data-theme="dark"]) .resultTopline { color: var(--muted); }
+:global(html[data-theme="dark"]) .resultTag { border-color: rgba(15,118,110,.16); color: #7ec0b7; background-color: rgba(0, 53, 45, 0.66); background-image: none; }
+:global(html[data-theme="dark"]) .resultHero > span,
+:global(html[data-theme="dark"]) .resultStats span { color: var(--muted); }
+:global(html[data-theme="dark"]) .resultHero strong { color: var(--text); }
+:global(html[data-theme="dark"]) .resultHero p { color: var(--muted); }
+:global(html[data-theme="dark"]) .fiProgressHead { color: var(--text); }
+:global(html[data-theme="dark"]) .fiProgressHead strong { color: var(--accent); }
+:global(html[data-theme="dark"]) .fiProgressTrack { background-color: rgba(15,118,110,.12); background-image: none; }
+:global(html[data-theme="dark"]) .fiProgressTrack span { background-color: transparent; background-image: linear-gradient(90deg,#0f766e,#1b9c8d); }
+:global(html[data-theme="dark"]) .fiProgressScale { color: var(--muted); }
+:global(html[data-theme="dark"]) .resultStats > div { border-top-color: var(--line); }
+:global(html[data-theme="dark"]) .resultStats strong { color: var(--text); }
+:global(html[data-theme="dark"]) .positive { color: var(--accent) !important; }
+:global(html[data-theme="dark"]) .warning { color: #ecc388 !important; }
+:global(html[data-theme="dark"]) .timelineLine { background-color: rgba(255, 255, 255, 0.117); background-image: none; }
+:global(html[data-theme="dark"]) .timelineLine::before,
+:global(html[data-theme="dark"]) .timelineLine::after { border-color: var(--surface-strong); background-color: #617180; background-image: none; box-shadow: 0 0 0 1px #617180; }
+:global(html[data-theme="dark"]) .timelineLine::after { background-color: var(--accent-fill); background-image: none; box-shadow: 0 0 0 1px var(--accent); }
+:global(html[data-theme="dark"]) .timelineLine span { border-color: var(--surface-strong); background-color: var(--accent-warm); background-image: none; box-shadow: 0 0 0 1px var(--accent-warm); }
+:global(html[data-theme="dark"]) .timelineLabels { color: var(--muted); }
+:global(html[data-theme="dark"]) .timelineLabels strong { color: var(--text); }
+:global(html[data-theme="dark"]) .resultNotice { border-top-color: rgba(15,118,110,.15); color: #94bab7; }
+:global(html[data-theme="dark"]) .chartLegend { color: var(--muted); }
+:global(html[data-theme="dark"]) .valueDot { background-color: var(--accent-fill); background-image: none; }
+:global(html[data-theme="dark"]) .targetDot { background-color: var(--accent-warm); background-image: none; }
+:global(html[data-theme="dark"]) .chartSummary { color: var(--muted); }
+:global(html[data-theme="dark"]) .methodology,
+:global(html[data-theme="dark"]) .drivers { border-top-color: var(--line); }
+:global(html[data-theme="dark"]) .methodologyCopy { color: var(--muted); }
+:global(html[data-theme="dark"]) .driversHeading > p:last-child { color: var(--muted); }
+:global(html[data-theme="dark"]) .driverList li { border-top-color: var(--line); }
+:global(html[data-theme="dark"]) .driverList li > span { color: var(--accent); }
+:global(html[data-theme="dark"]) .driverList h3 { color: var(--text); }
+:global(html[data-theme="dark"]) .driverList p { color: var(--muted); }
+:global(html[data-theme="dark"]) .limits { border-color: rgba(138,103,42,.2); background-color: rgba(52, 40, 2, 0.7); background-image: none; }
+:global(html[data-theme="dark"]) .limitsMark { border-color: rgba(138,103,42,.3); color: #d4b686; }
+:global(html[data-theme="dark"]) .limits p:last-child { color: var(--muted); }
+:global(html[data-theme="dark"]) .faqSection { border-top-color: var(--line); }
+:global(html[data-theme="dark"]) .faqList { border-top-color: var(--line); }
+:global(html[data-theme="dark"]) .faqItem { border-bottom-color: var(--line); }
+:global(html[data-theme="dark"]) .faqItem summary { color: var(--text); }
+:global(html[data-theme="dark"]) .faqItem p { color: var(--muted); }
+:global(html[data-theme="dark"]) .faqPlus { color: var(--muted); }
+:global(html[data-theme="dark"]) .cta { border-color: rgba(15,118,110,.2); background-color: var(--surface-strong); background-image: linear-gradient(145deg,rgba(0, 53, 45, 0.84),rgba(23, 30, 41, 0.88)); box-shadow: var(--shadow); }
+:global(html[data-theme="dark"]) .cta p:not(:first-child) { color: var(--muted); }
+:global(html[data-theme="dark"]) .relatedLinks a { color: var(--accent); }
+:global(html[data-theme="dark"]) .footer { color: var(--muted); }
+}

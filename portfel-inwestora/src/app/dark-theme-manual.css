@@ -1,0 +1,76 @@
+/*
+ * The hand-written half of the dark appearance. It comes after dark-theme.css (generated from the
+ * light sheets), so what is set here wins: the colour variables, the charts and a few utilities.
+ */
+@media screen {
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0f141d;
+  --canvas-strong: #171e29;
+  --surface: #171e29;
+  --surface-strong: #171e29;
+  --surface-soft: #202938;
+  --line: #2c3646;
+  --line-strong: #3d4a5e;
+  --text: #e6ebf2;
+  --muted: #9eabbc;
+  /* The accent as text and lines; the -fill pair stays deep enough for white text on it. */
+  --accent: #9dbdf0;
+  --accent-hover: #bcd2f6;
+  --accent-fill: #3763a6;
+  --accent-hover-fill: #4274bd;
+  --accent-soft: #223150;
+  --accent-warm: #e2a850;
+  --positive: #4cc38a;
+  --negative: #ff7f75;
+  --nav-bg: #131b2b;
+  --nav-active: #253756;
+  --elevation: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --buy-text: #86d6ad;
+  --buy-bg: #15302a;
+  --buy-bg-hover: #1a3c33;
+  --buy-line: #2f6350;
+  --sell-text: #ffa79d;
+  --sell-bg: #382327;
+  --sell-bg-hover: #462a2e;
+  --sell-line: #7a4547;
+  --dividend-text: #ecc06c;
+  --dividend-bg: #332b19;
+  --dividend-bg-hover: #3f351e;
+  --dividend-line: #6f5a2a;
+}
+
+/* Charts. Their colours are SVG attributes, which a style sheet overrides. */
+html[data-theme="dark"] .recharts-cartesian-grid line,
+html[data-theme="dark"] .recharts-polar-grid line { stroke: #2c3646; }
+html[data-theme="dark"] .recharts-cartesian-axis-line,
+html[data-theme="dark"] .recharts-cartesian-axis-tick-line { stroke: #3d4a5e; }
+html[data-theme="dark"] .recharts-cartesian-axis-tick-value { fill: #94a2b5; }
+html[data-theme="dark"] .recharts-default-tooltip {
+  background-color: #1d2635 !important;
+  border-color: #3d4a5e !important;
+  color: var(--text);
+}
+html[data-theme="dark"] .recharts-default-tooltip .recharts-tooltip-label { color: var(--text); }
+html[data-theme="dark"] .recharts-tooltip-cursor[fill] { fill: rgba(255, 255, 255, 0.06); }
+/* The navy series would vanish on a dark panel. Only drawn shapes: the "D" on a dividend mark stays navy. */
+html[data-theme="dark"] .recharts-wrapper :is(path, line, circle, rect)[stroke="#13314a"],
+html[data-theme="dark"] .recharts-wrapper :is(path, line, circle, rect)[stroke="#16202a"],
+html[data-theme="dark"] .recharts-wrapper :is(path, line, circle, rect)[stroke="#142330"] { stroke: #a8c5ee; }
+html[data-theme="dark"] .recharts-wrapper :is(path, circle, rect):not(.recharts-line-curve)[fill="#13314a"],
+html[data-theme="dark"] .recharts-wrapper :is(path, circle, rect):not(.recharts-line-curve)[fill="#16202a"] { fill: #a8c5ee; }
+/* White gaps between areas, tiles and around points become the panel's colour. */
+html[data-theme="dark"] .recharts-wrapper :is(circle, rect)[stroke="#ffffff"],
+html[data-theme="dark"] .recharts-wrapper .recharts-area-curve[stroke="#ffffff"],
+html[data-theme="dark"] .recharts-wrapper rect[stroke="#fffdf8"] { stroke: #171e29; }
+html[data-theme="dark"] .recharts-wrapper circle[fill="#ffffff"] { fill: #171e29; }
+
+/* The few Tailwind colour utilities the components use. */
+html[data-theme="dark"] .bg-white { background-color: var(--surface); }
+html[data-theme="dark"] :is(.bg-zinc-50, .bg-zinc-100, .bg-zinc-50\/70) { background-color: var(--surface-soft); }
+html[data-theme="dark"] :is(.text-zinc-950, .text-zinc-800, .text-zinc-700) { color: var(--text); }
+html[data-theme="dark"] :is(.text-zinc-600, .text-zinc-500, .text-slate-500) { color: var(--muted); }
+html[data-theme="dark"] :is(.border-zinc-200, .border-zinc-400) { border-color: var(--line); }
+
+}

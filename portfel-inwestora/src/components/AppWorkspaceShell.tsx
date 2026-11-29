@@ -11,6 +11,7 @@ import { getPortfolioScopeIds, getWorkspaceReadHref, type PortfolioScopeSelectio
 import { findOperationsHeldTwice } from "@/lib/xtb-import-valuation";
 import PortfolioScopePicker from "@/components/PortfolioScopePicker";
 import { DEFAULT_UI_PREFERENCES, getShortcutActions, type ShortcutId, type UiPreferences } from "@/lib/ui-preferences";
+import { DARK_SCHEME_QUERY, applyTheme, resolveTheme } from "@/lib/theme";
 import type { AuthenticatedUser, CurrencyCode, InvestmentPortfolio } from "@/types/portfolio";
 import { canAccessFeature, type EntitlementFeature } from "@/lib/entitlements";
 
@@ -331,6 +332,15 @@ export default function AppWorkspaceShell({ account, portfolios, selectedPortfol
   // Saved only after reading, so the defaults of the first render never overwrite what was remembered.
   useEffect(() => { if (hasReadMenuPreferences) window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(isSidebarCollapsed)); }, [hasReadMenuPreferences, isSidebarCollapsed]);
   useEffect(() => { if (hasReadMenuPreferences) window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(expandedNavGroups)); }, [expandedNavGroups, hasReadMenuPreferences]);
+  // The chosen appearance, following the system's in the automatic one. Public pages stay light,
+  // so leaving the app takes it off again.
+  useEffect(() => {
+    const system = window.matchMedia(DARK_SCHEME_QUERY);
+    const apply = () => applyTheme(resolveTheme(preferences.theme, system.matches));
+    apply();
+    system.addEventListener("change", apply);
+    return () => { system.removeEventListener("change", apply); applyTheme("light"); };
+  }, [preferences.theme]);
   useEffect(() => {
     const activeGroup = navigationGroups.find((group) => isGroupActive(route, group));
     if (!activeGroup) return;

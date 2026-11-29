@@ -81,3 +81,71 @@
 .manualPicker { position: relative; margin-top: 14px; }
 .builderActions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
 @media(max-width:700px) { .saved { border-radius: 15px; } .savedCard { grid-template-columns: 1fr; } .savedActions { grid-column: 1; } .scopeGrid { grid-template-columns: 1fr; } .savedActions .danger { margin-left: 0; } }
+
+/* dark theme: written by scripts/build-dark-theme.mjs, do not edit below */
+@media screen {
+:global(html[data-theme="dark"]) .root { border-color: #363e4a; background-color: #1f2631; background-image: none; color: #c2e6ee; }
+:global(html[data-theme="dark"]) .head p:not(.eyebrow) { color: #8faab4; }
+:global(html[data-theme="dark"]) .eyebrow { color: #89ddcc; }
+:global(html[data-theme="dark"]) .choice { border-color: #39414d; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .choice input { accent-color: #86d8c9; }
+:global(html[data-theme="dark"]) .choice small { color: #8faab1; }
+:global(html[data-theme="dark"]) .dot { background-color: #63748a; background-image: none; }
+:global(html[data-theme="dark"]) .reports .dot,
+:global(html[data-theme="dark"]) .reportsDot { background-color: #4169e1; background-image: none; }
+:global(html[data-theme="dark"]) .dividends .dot,
+:global(html[data-theme="dark"]) .dividendsDot { background-color: #22a663; background-image: none; }
+:global(html[data-theme="dark"]) .meetings .dot,
+:global(html[data-theme="dark"]) .meetingsDot { background-color: #ed8a23; background-image: none; }
+:global(html[data-theme="dark"]) .issuerSection { border-color: #383f4c; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .fieldTitle span { color: #92a5ad; }
+:global(html[data-theme="dark"]) .chip { border-color: #346256; background-color: #143025; background-image: none; color: #86beb3; }
+:global(html[data-theme="dark"]) .clear { border-color: currentcolor; background-color: transparent; background-image: none; color: #93bcb6; }
+:global(html[data-theme="dark"]) .searchLabel { color: #96b5bb; }
+:global(html[data-theme="dark"]) .search { background-color: #171e29; background-image: none; color: #c2e6ee; border-color: #3c4450; }
+:global(html[data-theme="dark"]) .suggestions { background-color: #171e29; background-image: none; box-shadow: 0 12px 25px #142d3020; border-color: #336257; }
+:global(html[data-theme="dark"]) .suggestions button { border-color: currentcolor; background-color: transparent; background-image: none; color: #c2e6ee; }
+:global(html[data-theme="dark"]) .suggestions button:hover,
+:global(html[data-theme="dark"]) .suggestions button:focus-visible { background-color: #153128; background-image: none; }
+:global(html[data-theme="dark"]) .suggestions span { color: #91a6ad; }
+:global(html[data-theme="dark"]) .searchNote { color: #92a1aa; }
+:global(html[data-theme="dark"]) .searchError { color: #ff9189; }
+:global(html[data-theme="dark"]) .privacy { color: #8fa2a9; }
+:global(html[data-theme="dark"]) .primary,
+:global(html[data-theme="dark"]) .secondary { border-color: #0d796c; }
+:global(html[data-theme="dark"]) .primary { color: #fff; background-color: #0d796c; background-image: none; }
+:global(html[data-theme="dark"]) .secondary { color: #7dc2b8; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .url { border-color: #3a424e; color: #a9d0d7; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .message { color: #82cfc0; }
+:global(html[data-theme="dark"]) .separate { border-top-color: #373e4b; }
+:global(html[data-theme="dark"]) .separate p { color: #92aeb3; }
+:global(html[data-theme="dark"]) .separateRow { background-color: #171e29; background-image: none; border-color: #353d49; }
+:global(html[data-theme="dark"]) .separateRow button,
+:global(html[data-theme="dark"]) .separateRow a { background-color: transparent; background-image: none; color: #85d5c6; border-color: currentcolor; }
+:global(html[data-theme="dark"]) .help,
+:global(html[data-theme="dark"]) .footnote { color: #96b1ba; }
+:global(html[data-theme="dark"]) .help a { color: #85d5c6; }
+:global(html[data-theme="dark"]) .footnote { border-top-color: #373e4b; }
+:global(html[data-theme="dark"]) .saved { border-color: #38404d; background-color: #171e29; background-image: none; color: #c2e6ee; }
+:global(html[data-theme="dark"]) .savedHead > span,
+:global(html[data-theme="dark"]) .builderHead > span { color: #8faab4; }
+:global(html[data-theme="dark"]) .savedIntro { color: #8faab4; }
+:global(html[data-theme="dark"]) .savedCard { border-color: #373e4b; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .savedCard small { color: #91a4aa; }
+:global(html[data-theme="dark"]) .savedCard > input { border-color: #3a424e; color: #9ec3ca; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .savedActions button,
+:global(html[data-theme="dark"]) .savedActions a { border-color: currentcolor; background-color: transparent; background-image: none; color: #85d5c6; }
+:global(html[data-theme="dark"]) .savedActions .danger { color: #ff9d98; }
+:global(html[data-theme="dark"]) .builder { border-color: #373f4c; background-color: #1f2631; background-image: none; }
+:global(html[data-theme="dark"]) .formField { color: #9ec3ca; }
+:global(html[data-theme="dark"]) .formField input { border-color: #3c4450; color: #c2e6ee; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .scopeGrid,
+:global(html[data-theme="dark"]) .portfolioGrid,
+:global(html[data-theme="dark"]) .categoryGrid { border-color: currentcolor; }
+:global(html[data-theme="dark"]) .scopeGrid legend,
+:global(html[data-theme="dark"]) .portfolioGrid legend,
+:global(html[data-theme="dark"]) .categoryGrid legend { color: #9ec3ca; }
+:global(html[data-theme="dark"]) .scopeGrid label { border-color: #38404c; background-color: #171e29; background-image: none; }
+:global(html[data-theme="dark"]) .scopeGrid label.isSelected { border-color: #5da79b; box-shadow: 0 0 0 2px rgba(13, 121, 108, .08); }
+:global(html[data-theme="dark"]) .scopeGrid small { color: #8fa2a8; }
+}

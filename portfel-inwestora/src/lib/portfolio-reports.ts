@@ -3,9 +3,11 @@ import type { PortfolioAssetGroup } from "@/lib/portfolio-engine";
 import { getAssetMarketValuePln, getAssetProfitLossPln, getAssetPurchaseValuePln, hasAssetBaseCurrencyValuation } from "@/lib/portfolio-engine";
 import { buildCalendarReturns, deriveDailyCashFlowNeutralReturns } from "@/lib/portfolio-risk-analytics";
 import { instrumentKeyOf } from "@/lib/instrument-chart";
+import { getPortfolioInstrumentClass } from "@/lib/geographic-allocation";
+import { classifyInstrument } from "@/lib/instrument-classification";
 import { getPortfolioAssetGroupKey } from "@/lib/ticker";
 import { round } from "@/lib/utils";
-import type { AssetKind, FxRates, InstrumentType, InvestmentPortfolio, PortfolioAccount, PortfolioHistoryPoint } from "@/types/portfolio";
+import type { AssetKind, FxRates, InstrumentIdentity, InstrumentType, InvestmentPortfolio, PortfolioAccount, PortfolioHistoryPoint } from "@/types/portfolio";
 
 /**
  * Reports built from what Mexo already stores: the result split by kind of investment and by the
@@ -97,8 +99,30 @@ const TYPE_LABELS: Record<InvestmentTypeKey, string> = {
 };
 const TYPE_ORDER: InvestmentTypeKey[] = ["stock", "etf", "crypto", "bond", "cfd", "other"];
 
-const typeOf = (item: { kind?: AssetKind; instrumentType?: InstrumentType }): InvestmentTypeKey =>
-  item.instrumentType === "CFD" ? "cfd" : item.kind && item.kind in TYPE_LABELS ? item.kind : "stock";
+type TypedItem = { kind?: AssetKind; symbol?: string; instrumentType?: InstrumentType; name?: string; instrumentIdentity?: InstrumentIdentity };
+
+const typeOf = (item: TypedItem, heldFunds: ReadonlySet<string> = new Set()): InvestmentTypeKey => {
+  if (item.instrumentType === "CFD") return "cfd";
+  // A fund saved as a share (an XTB import) belongs with the ETFs, as on the Pozycje list. Its sales
+  // and dividends follow the lots still held.
+  if (item.kind === "stock") {
+    if (item.symbol && heldFunds.has(getPortfolioAssetGroupKey({ kind: item.kind, symbol: item.symbol }))) return "etf";
+    if (classifyInstrument(item as Parameters<typeof classifyInstrument>[0]) === "etf") return "etf";
+  }
+  return item.kind && item.kind in TYPE_LABELS ? item.kind : "stock";
+};
+
+/** The instruments whose held lots are funds, whatever kind they were saved with. */
+const listHeldFunds = (portfolio: InvestmentPortfolio) => {
+  const lots = new Map<string, InvestmentPortfolio["assets"]>();
+  for (const asset of portfolio.assets ?? []) {
+    const key = getPortfolioAssetGroupKey(asset);
+    lots.set(key, [...(lots.get(key) ?? []), asset]);
+  }
+  return new Set([...lots].filter(([, group]) =>
+    getPortfolioInstrumentClass({ kind: group[0]!.kind, instrumentType: group[0]!.instrumentType, name: group[0]!.name, lots: group }) === "etf"
+  ).map(([key]) => key));
+};
 
 /** The deposit behind a CFD lot; undefined when the lot is not a CFD or its leverage is unknown. */
 const cfdDepositPln = (asset: InvestmentPortfolio["assets"][number], fxRates: FxRates) =>
@@ -117,8 +141,9 @@ export const buildProfitByType = (portfolios: InvestmentPortfolio[], fxRates: Fx
   let isCfdDepositKnown = true;
 
   for (const portfolio of portfolios) {
+    const heldFunds = listHeldFunds(portfolio);
     for (const asset of portfolio.assets ?? []) {
-      const target = bucket(typeOf(asset));
+      const target = bucket(typeOf(asset, heldFunds));
       target.groups.add(`${portfolio.id}|${getPortfolioAssetGroupKey(asset)}`);
       target.openCostPln += lotCostPln(asset, fxRates);
       if (!hasAssetBaseCurrencyValuation(asset, fxRates)) continue;
@@ -131,7 +156,7 @@ export const buildProfitByType = (portfolios: InvestmentPortfolio[], fxRates: Fx
       }
     }
     for (const sale of portfolio.sales ?? []) {
-      const target = bucket(typeOf(sale));
+      const target = bucket(typeOf(sale, heldFunds));
       target.realizedProfitPln += sale.realizedProfitLossPln;
       target.realizedCostPln += sale.realizedInvestedPln;
     }
@@ -141,7 +166,7 @@ export const buildProfitByType = (portfolios: InvestmentPortfolio[], fxRates: Fx
     const instruments = new Map((portfolio.instruments ?? []).map((instrument) => [instrument.id, instrument]));
     for (const dividend of getPortfolioDividends(portfolio, fxRates)) {
       const instrument = instruments.get(dividend.instrumentId);
-      bucket(typeOf({ kind: instrument?.assetKind, instrumentType: instrument?.type })).dividendsPln += dividend.netAmountPln;
+      bucket(typeOf({ kind: instrument?.assetKind, symbol: instrument?.symbol, instrumentType: instrument?.type, name: instrument?.name }, heldFunds)).dividendsPln += dividend.netAmountPln;
     }
   }
 

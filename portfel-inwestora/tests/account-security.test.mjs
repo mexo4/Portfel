@@ -49,6 +49,10 @@ test("the sign-in route asks for the code before it makes a session; the changes
     assert.match(await read(file), /isSameOriginMutation\(request\)/, file);
   }
   assert.match(await read("app/api/auth/login/verify/route.ts"), /applyAuthRateLimit\(request, "signInCode"/);
+  const adminRoute = await read("app/api/admin/users/[userId]/two-factor/route.ts");
+  assert.match(adminRoute, /admin\.role !== "admin"/);
+  assert.match(adminRoute, /isSameOriginMutation\(request\)/);
+  assert.deepEqual([...adminRoute.matchAll(/export async function (\w+)/g)].map((match) => match[1]), ["DELETE"], "an admin can only turn it off");
   assert.ok(login.indexOf('"signInCodeSend", user.id') > 0 && login.indexOf('"signInCodeSend", user.id') < login.indexOf("sendNewSignInCode(user.id"));
   assert.deepEqual(AUTH_RATE_LIMIT_POLICIES.signInCodeSend, { limit: 20, identityLimit: 6, windowMs: 60 * 60_000 });
   const auth = await read("lib/server/auth.ts");
@@ -142,6 +146,16 @@ test("e-mail codes on a real PostgreSQL: once, for one purpose, a few tries, ten
     await assert.rejects(security.sendNewSignInCode("u2", "login", "http://127.0.0.1"), /Nie udało się wysłać kodu/);
     assert.equal((await query("SELECT user_id FROM sign_in_codes WHERE user_id = 'u2'")).length, 0);
     process.env.NODE_ENV = "test";
+
+    // An administrator lets a locked-out person back in, drops waiting codes, and cannot do it to themselves.
+    await execute("UPDATE users SET two_factor_email = TRUE WHERE id IN ('u1','u2')");
+    const waiting = await security.sendNewSignInCode("u2", "login", "http://127.0.0.1");
+    await assert.rejects(security.disableTwoFactorByAdmin("u1", "u1"), /w Ustawieniach/);
+    await assert.rejects(security.disableTwoFactorByAdmin("u1", "nobody"), /Nie znaleziono konta/);
+    await security.disableTwoFactorByAdmin("u1", "u2");
+    assert.equal((await security.getSecuritySettings("u2")).twoFactorEmail, false);
+    assert.equal((await security.getSecuritySettings("u1")).twoFactorEmail, true, "only the chosen account");
+    await assert.rejects(security.redeemSignInCode(waiting.challenge, "login", waiting.previewCode), /Kod wygasł/);
 
     await security.sendNewSignInCode("u2", "login", "http://127.0.0.1");
     await execute("DELETE FROM users WHERE id = 'u2'");

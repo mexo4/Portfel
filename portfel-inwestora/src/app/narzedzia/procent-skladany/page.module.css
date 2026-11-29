@@ -221,7 +221,7 @@
 :global(html[data-theme="dark"]) .scenarioTable thead th { color: var(--muted); }
 :global(html[data-theme="dark"]) .scenarioTable tbody th { color: var(--text); }
 :global(html[data-theme="dark"]) .scenarioTable td { color: var(--text); }
-:global(html[data-theme="dark"]) .scenarioTable tbody tr:nth-child(2) { background-color: rgba(220,245,239,.4); background-image: none; }
+:global(html[data-theme="dark"]) .scenarioTable tbody tr:nth-child(2) { background-color: rgba(0, 55, 47, 0.4); background-image: none; }
 :global(html[data-theme="dark"]) .tableNote { color: var(--muted); }
 :global(html[data-theme="dark"]) .driversSection { border-top-color: var(--line); }
 :global(html[data-theme="dark"]) .driverList li { border-top-color: var(--line); }

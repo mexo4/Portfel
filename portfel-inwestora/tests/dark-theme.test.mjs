@@ -30,6 +30,11 @@ test("a white panel turns dark, dark text light, and light text and solid button
   // A hover veil on white becomes a light veil; a faint light edge on the navy menu is left alone.
   assert.match(darkColor("rgba(16, 24, 40, 0.05)", "background"), /^rgba\(255, 255, 255, /);
   assert.equal(darkColor("rgba(255, 255, 255, 0.18)", "border"), "rgba(255, 255, 255, 0.18)");
+  // A see-through pale box (the meeting registration day) turns dark too, keeping its tint.
+  const veil = darkColor("rgba(212, 241, 234, 0.42)", "background");
+  assert.match(veil, /, 0\.42\)$/);
+  assert.ok(luminance(veil) < 0.08, veil);
+  assert.equal(darkColor("rgba(212, 241, 234, 0.12)", "background"), "rgba(212, 241, 234, 0.12)", "a faint tint stays");
   // A pale green badge stays green, and readable under its dark green text.
   const badge = darkColor("#e7f4ed", "background");
   const [r, g] = parseColor(badge).rgb;

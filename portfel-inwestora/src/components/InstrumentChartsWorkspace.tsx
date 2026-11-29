@@ -11,7 +11,6 @@ import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { useChartAnnouncements } from "@/components/useChartAnnouncements";
 import { setChartStyle, useChartStyle } from "@/components/useChartStyle";
 import { toggleChartEvents, useHiddenChartEvents } from "@/components/useHiddenChartEvents";
-import { usePageView } from "@/components/usePageView";
 import { fetchInstrumentHistories } from "@/lib/api";
 import { getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
 import { findEventSlot, getEspiChartTicker, listChartDividends, niceTicks, placeChartEvents, toEventMarks, type ChartEvent, type EventMark, type EventSlot } from "@/lib/chart-events";
@@ -55,7 +54,7 @@ const shiftIso = (date: string, { days = 0, months = 0 }: { days?: number; month
 };
 const toTime = (date: string) => Date.parse(`${date}T00:00:00.000Z`);
 /** First days of months, every `step` months, so the axis shows at most `limit` dates whatever the range. */
-const monthTicks = (from: number, to: number, limit = 7) => {
+export const monthTicks = (from: number, to: number, limit = 7) => {
   const months = Math.max(1, (to - from) / (30.44 * 86_400_000));
   const step = [1, 2, 3, 6, 12, 24].find((candidate) => months / candidate <= limit) ?? 36;
   const ticks: number[] = [];
@@ -677,11 +676,10 @@ function InstrumentPeriodReturns({ instruments }: { instruments: ChartInstrument
   );
 }
 
-export default function InstrumentChartsWorkspace() {
+export default function InstrumentChartsWorkspace({ view }: { view: "chart" | "quotes" | "compare" }) {
   const { selectedPortfolios } = usePortfolioWorkspace();
   const instruments = useMemo(() => listChartInstruments(selectedPortfolios), [selectedPortfolios]);
   const initialKey = useSearchParams().get("instrument") ?? undefined;
-  const { view } = usePageView("assetCharts");
 
   if (instruments.length === 0) {
     return <section className="panel"><p className="empty-row">Dodaj akcje, ETF lub kryptowaluty, aby zobaczyć ich wykresy. Obligacje skarbowe nie mają notowań rynkowych.</p></section>;
@@ -689,9 +687,9 @@ export default function InstrumentChartsWorkspace() {
 
   return (
     <div className="reports-workspace">
-      {view === "wykres" ? <InstrumentChart key={initialKey ?? "first"} instruments={instruments} initialKey={initialKey} /> : null}
-      {view === "okresy" ? <InstrumentPeriodReturns instruments={instruments} /> : null}
-      {view === "porownanie" ? <InstrumentComparison instruments={instruments} /> : null}
+      {view === "chart" ? <InstrumentChart key={initialKey ?? "first"} instruments={instruments} initialKey={initialKey} /> : null}
+      {view === "quotes" ? <InstrumentPeriodReturns instruments={instruments} /> : null}
+      {view === "compare" ? <InstrumentComparison instruments={instruments} /> : null}
     </div>
   );
 }

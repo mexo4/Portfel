@@ -309,7 +309,7 @@ export const getDomesticInvestmentIncomeTaxTreatment = ({
   return {
     rate: 0.19,
     treatment: "RULE_BASED_STANDARD",
-    note: "Standardowa krajowa stawka podatku od dywidendy.",
+    note: "Standardowa krajowa stawka 19% (dywidendy i odsetki).",
   };
 };
 

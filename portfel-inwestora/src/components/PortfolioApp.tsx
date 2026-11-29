@@ -201,6 +201,8 @@ const DividendCashWorkspace = dynamic<ComponentProps<typeof import("@/components
 const PortfolioAccountManagement = dynamic<ComponentProps<typeof import("@/components/PortfolioAccountManagement").default>>(
   () => import("@/components/PortfolioAccountManagement")
 );
+const AccountPreferencesPanel = dynamic<ComponentProps<typeof import("@/components/AccountPreferencesPanel").default>>(() => import("@/components/AccountPreferencesPanel"));
+const SettingsSectionNav = dynamic(() => import("@/components/SettingsSectionNav"));
 const RealizedAdjustmentsPanel = dynamic<ComponentProps<typeof import("@/components/RealizedAdjustmentsPanel").default>>(
   () => import("@/components/RealizedAdjustmentsPanel")
 );
@@ -3809,6 +3811,8 @@ export default function PortfolioApp({
         expectedScopeKey
       );
       resetAssetEntryForm();
+      // The bond form stays open for the next series, with the confirmation in it.
+      setEntryMode("bond");
       setBondSuccess(`Obligacja została dodana do portfela „${targetPortfolio.name}”.`);
       announceTrade({ action: "buy-bond", quantity: nextAsset.quantity, name: nextAsset.name, symbol: nextAsset.symbol, price: nextAsset.purchasePrice, currency: "PLN", portfolioName: targetPortfolio.name });
     } catch (error) {
@@ -6077,7 +6081,7 @@ export default function PortfolioApp({
   const importWorkspace = <BrokerImportPanel onImport={handleImportBrokerOperations} />;
   const wealthWorkspace = <WealthWorkspace profile={profile} fxRates={fxRates} onChange={setProfile} portfolioSummaries={portfolioSummaries} />;
   const effectivePlan = resolveEffectiveEntitlements(account);
-  const settingsWorkspace = <><UserProfilePanel account={account} profile={profile} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} isLoggingOut={isLoggingOut} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} onReset={() => setProfile((current) => ({ ...current, displayName: "", country: "", preferredBroker: "", investmentGoal: "", monthlyContributionPln: 0, updatedAt: new Date().toISOString() }))} onLogout={() => { void handleLogout(); }} /><ChangePasswordPanel hasPassword={account.hasPassword} /><PrivacyDataPanel account={account} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} /><section className="panel panel-compact workspace-plan-placeholder"><p className="eyebrow">Plan</p><h2 className="section-title">{account.testerAccess ? "Tester · " : ""}Mexo {effectivePlan.effectivePlan[0]?.toUpperCase()}{effectivePlan.effectivePlan.slice(1)}</h2><p className="section-copy">{effectivePlan.isExpired ? "Płatny okres wygasł. Twoje dane pozostają zapisane; obowiązują limity Free." : account.testerAccess ? "Dostęp testowy przypisany do tego konta. Rola administratora i plan abonamentowy są niezależnymi ustawieniami." : "Plan i rola konta są rozdzielone. Zakup płatnych planów będzie dostępny po uruchomieniu płatności."}</p>{account.subscriptionExpiresAt ? <p className="field-note">Dostęp do planu do: {new Date(account.subscriptionExpiresAt).toLocaleDateString("pl-PL")}</p> : null}</section></>;
+  const settingsWorkspace = <><SettingsSectionNav /><AccountPreferencesPanel profile={profile} email={account.email} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} /><div id="profil" className="settings-section"><UserProfilePanel account={account} profile={profile} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} isLoggingOut={isLoggingOut} onChange={(patch: Partial<UserProfile>) => setProfile((current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() }))} onReset={() => setProfile((current) => ({ ...current, displayName: "", country: "", preferredBroker: "", investmentGoal: "", monthlyContributionPln: 0, updatedAt: new Date().toISOString() }))} onLogout={() => { void handleLogout(); }} /></div><div id="haslo" className="settings-section"><ChangePasswordPanel hasPassword={account.hasPassword} /></div><div id="prywatnosc" className="settings-section"><PrivacyDataPanel account={account} positionsCount={groupedAssets.length} assetsCount={displayedAssets.length} /></div><section id="plan" className="panel panel-compact workspace-plan-placeholder settings-section"><p className="eyebrow">Plan</p><h2 className="section-title">{account.testerAccess ? "Tester · " : ""}Mexo {effectivePlan.effectivePlan[0]?.toUpperCase()}{effectivePlan.effectivePlan.slice(1)}</h2><p className="section-copy">{effectivePlan.isExpired ? "Płatny okres wygasł. Twoje dane pozostają zapisane; obowiązują limity Free." : account.testerAccess ? "Dostęp testowy przypisany do tego konta. Rola administratora i plan abonamentowy są niezależnymi ustawieniami." : "Plan i rola konta są rozdzielone. Zakup płatnych planów będzie dostępny po uruchomieniu płatności."}</p>{account.subscriptionExpiresAt ? <p className="field-note">Dostęp do planu do: {new Date(account.subscriptionExpiresAt).toLocaleDateString("pl-PL")}</p> : null}</section></>;
 
   const workspaceValue: PortfolioWorkspaceValue = {
     account, isAdmin, portfolios, selectedPortfolios, portfolioSummaries, selectedPortfolioSummaries,
@@ -6086,6 +6090,7 @@ export default function PortfolioApp({
     isAllRealPortfoliosSelected, isAllPortfoliosSelected, activeBaseCurrency, presentationCurrency,
     portfolioBaseCurrency: activePortfolioBaseCurrency, isPortfolioMutationPending, isLoggingOut,
     onPortfolioChange: (portfolioId) => { void handleSelectPortfolio(portfolioId); },
+    onSavePortfolio: async (nextPortfolio) => { await persistPortfolioWithinCurrentScope(nextPortfolio, operationScopeKey); },
     onPortfolioScopeChange: handlePortfolioScopeChange,
     onBenchmarksChange: async (benchmarks) => {
       if (!activePortfolio || isAllPortfoliosSelected) return;
@@ -6118,5 +6123,5 @@ export default function PortfolioApp({
     onUpdateEtfCurrencyProfiles: (etfCurrencyProfiles) => setProfile((current) => ({ ...current, etfCurrencyProfiles, updatedAt: new Date().toISOString() })),
   };
 
-  return <PortfolioWorkspaceProvider value={workspaceValue}><AppWorkspaceShell account={account} portfolios={portfolios} selectedPortfolioId={selectedPortfolioId} portfolioScope={portfolioScope} activeBaseCurrency={activeBaseCurrency} isPortfolioMutationPending={isPortfolioMutationPending} isLoggingOut={isLoggingOut} isAdmin={isAdmin} onPortfolioScopeChange={workspaceValue.onPortfolioScopeChange} onBaseCurrencyChange={workspaceValue.onBaseCurrencyChange} onQuickAdd={workspaceValue.onQuickAdd} onLogout={workspaceValue.onLogout}>{children}<TradeNoticeToast notice={tradeNotice} onClose={closeTradeNotice} /></AppWorkspaceShell></PortfolioWorkspaceProvider>;
+  return <PortfolioWorkspaceProvider value={workspaceValue}><AppWorkspaceShell account={account} portfolios={portfolios} selectedPortfolioId={selectedPortfolioId} portfolioScope={portfolioScope} activeBaseCurrency={activeBaseCurrency} isPortfolioMutationPending={isPortfolioMutationPending} isLoggingOut={isLoggingOut} isAdmin={isAdmin} preferences={profile.uiPreferences} onPortfolioScopeChange={workspaceValue.onPortfolioScopeChange} onBaseCurrencyChange={workspaceValue.onBaseCurrencyChange} onQuickAdd={workspaceValue.onQuickAdd} onLogout={workspaceValue.onLogout}>{children}<TradeNoticeToast notice={tradeNotice} onClose={closeTradeNotice} /></AppWorkspaceShell></PortfolioWorkspaceProvider>;
 }

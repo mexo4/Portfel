@@ -35,8 +35,11 @@ test("command search and quick actions only target existing workspace flows", as
   assert.match(shell, /event\.key\.toLocaleLowerCase\(\) === "k"/);
   assert.match(shell, /role="listbox"/);
   assert.match(shell, /onQuickAdd\(\)/);
-  assert.match(shell, /getWorkspaceHref\("\/portfolio\/cash"\)/);
-  assert.match(shell, /getWorkspaceHref\("\/portfolio\/import"\)/);
+  // The quick actions are the buttons chosen in the settings; each opens an existing page.
+  assert.match(shell, /getWorkspaceHref\(action\.href\)/);
+  const preferences = await readSource("src/lib/ui-preferences.ts");
+  assert.match(preferences, /href: "\/portfolio\/cash"/);
+  assert.match(preferences, /href: "\/portfolio\/import"/);
   assert.doesNotMatch(shell, /fetch\(/);
 });
 

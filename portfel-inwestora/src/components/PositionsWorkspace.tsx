@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
@@ -20,6 +21,9 @@ import { formatCurrency, formatDate, round } from "@/lib/utils";
  * holding on the right (price chart with the user's trades, key numbers, purchases). On a narrow
  * screen the preview opens under the selected row.
  */
+
+/** Loaded only when a bond is previewed. */
+const BondValueChart = dynamic(() => import("@/components/BondValueChart"), { loading: () => <p className="field-note">Wczytywanie wykresu…</p> });
 
 /** The newest company reports under the chart; the rest are on the instrument's own page. */
 const PREVIEW_REPORTS = 4;
@@ -202,7 +206,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
           <ChartEventNotes data={data} />
         </section>
       ) : group.kind === "bond" ? (
-        <p className="field-note">Obligacje skarbowe nie mają notowań rynkowych: ich wartość rośnie z naliczonymi odsetkami.</p>
+        <BondValueChart code={group.symbol} lots={group.lots} />
       ) : null}
 
       {instrument && data.announcements.length > 0 ? (

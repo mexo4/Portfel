@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { cloneElement, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
 import AssetTable from "@/components/AssetTable";
 import ClosedCalendar from "@/components/ClosedCalendar";
@@ -14,8 +15,10 @@ import StructureOverTime from "@/components/StructureOverTime";
 import WealthTimeline from "@/components/WealthTimeline";
 import CorporateEventsPanel from "@/components/CorporateEventsPanel";
 import DividendIncomeDashboard from "@/components/DividendIncomeDashboard";
-import GpwEventsWorkspace from "@/components/GpwEventsWorkspace";
 import InstrumentChartsWorkspace from "@/components/InstrumentChartsWorkspace";
+import DividendCalendarPanel from "@/components/DividendCalendarPanel";
+import PublicCalendarSubscription from "@/components/PublicCalendarSubscription";
+import RecurringOperationsPanel from "@/components/RecurringOperationsPanel";
 import IncomeCurrencyAmount from "@/components/IncomeCurrencyAmount";
 import UpcomingDividendsPanel from "@/components/UpcomingDividendsPanel";
 import WatchlistWorkspace from "@/components/WatchlistWorkspace";
@@ -24,13 +27,17 @@ import PortfolioLineCharts from "@/components/PortfolioLineCharts";
 import PortfolioPerformanceResults from "@/components/PortfolioPerformanceResults";
 import PortfolioPositionCards from "@/components/PortfolioPositionCards";
 import PositionsWorkspace from "@/components/PositionsWorkspace";
-import ReportsWorkspace from "@/components/ReportsWorkspace";
+import ReportsWorkspace, { PeriodReturnsChart, PortfolioHeatmap } from "@/components/ReportsWorkspace";
 import TaxReportWorkspace from "@/components/TaxReportWorkspace";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getPortfolioDividends } from "@/lib/dividend-engine";
 import { ensurePortfolioCoreModel } from "@/lib/operation-engine";
 import { convertFromPln } from "@/lib/pricing";
+
+// The calculators load only on their own pages.
+const FireCalculator = dynamic(() => import("@/app/narzedzia/kalkulator-fire/FireCalculator"), { loading: () => <p className="workspace-empty-state">Wczytywanie kalkulatora…</p> });
+const CompoundInterestCalculator = dynamic(() => import("@/app/narzedzia/procent-skladany/CompoundInterestCalculator"), { loading: () => <p className="workspace-empty-state">Wczytywanie kalkulatora…</p> });
 
 const getWorkspaceHistoryScopes = (workspace: ReturnType<typeof usePortfolioWorkspace>) =>
   workspace.isAllPortfoliosSelected
@@ -166,7 +173,48 @@ export function WorkspaceReportsPage() {
 }
 
 export function WorkspaceAssetChartsPage() {
-  return <div className="workspace-page workspace-analysis-page"><InstrumentChartsWorkspace /></div>;
+  return <div className="workspace-page workspace-analysis-page"><InstrumentChartsWorkspace view="chart" /></div>;
+}
+export function WorkspaceAssetQuotesPage() {
+  return <div className="workspace-page workspace-analysis-page"><InstrumentChartsWorkspace view="quotes" /></div>;
+}
+export function WorkspaceAssetComparePage() {
+  return <div className="workspace-page workspace-analysis-page"><InstrumentChartsWorkspace view="compare" /></div>;
+}
+export function WorkspaceHeatmapPage() {
+  return <div className="workspace-page workspace-analysis-page workspace-heatmap-page"><div className="reports-workspace"><PortfolioHeatmap /></div></div>;
+}
+export function WorkspacePeriodReturnsPage() {
+  return <div className="workspace-page workspace-analysis-page"><div className="reports-workspace"><PeriodReturnsChart /></div></div>;
+}
+export function WorkspaceProfitSourcesPage() { const workspace = usePortfolioWorkspace(); return <PortfolioPerformanceResults {...workspaceHistoryProps(workspace)} isAggregate={workspace.isAllPortfoliosSelected} breakdownPortfolios={workspace.selectedPortfolios} fixedView="zrodla" />; }
+export function WorkspaceRiskPage() { const workspace = usePortfolioWorkspace(); return <PortfolioPerformanceResults {...workspaceHistoryProps(workspace)} isAggregate={workspace.isAllPortfoliosSelected} breakdownPortfolios={workspace.selectedPortfolios} fixedView="ryzyko" />; }
+export function WorkspaceCurrenciesPage() { return <div className="workspace-page workspace-analysis-page"><CurrencyExposure /></div>; }
+export function WorkspaceFirePage() { return <div className="workspace-page workspace-calculator-page"><FireCalculator /></div>; }
+export function WorkspaceCompoundInterestPage() { return <div className="workspace-page workspace-calculator-page"><CompoundInterestCalculator /></div>; }
+export function WorkspaceDividendCalendarPage() { return <div className="workspace-page"><div className="gpw-events-workspace"><DividendCalendarPanel /></div></div>; }
+export function WorkspaceCalendarFeedsPage() { return <div className="workspace-page"><div className="gpw-events-workspace"><PublicCalendarSubscription embedded /></div></div>; }
+
+/** Planned deposits, withdrawals and fees. They belong to one portfolio, so a combined view asks which. */
+export function WorkspaceRecurringPage() {
+  const workspace = usePortfolioWorkspace();
+  // A combined view of a single portfolio is that portfolio: nothing to choose.
+  const portfolio = workspace.selectedPortfolios.length === 1 ? workspace.selectedPortfolios[0]
+    : workspace.isAllPortfoliosSelected ? undefined : workspace.activePortfolio;
+  if (!portfolio) {
+    return (
+      <div className="workspace-page">
+        <section className="panel">
+          <p className="eyebrow">Operacje cykliczne · {workspace.portfolioScopeLabel}</p>
+          <h2 className="section-title">Wybierz jeden portfel</h2>
+          <p className="section-copy">Operacje cykliczne należą do jednego portfela i jego kont.</p>
+          <div className="sprint-action-row mt-4">{workspace.portfolios.map((item) => <button key={item.id} type="button" className="ghost-button" onClick={() => workspace.onPortfolioChange(item.id)}>{item.name}</button>)}</div>
+        </section>
+      </div>
+    );
+  }
+  const model = ensurePortfolioCoreModel(portfolio);
+  return <div className="workspace-page"><RecurringOperationsPanel key={model.id} portfolio={model} isPending={workspace.isPortfolioMutationPending} onPortfolioChange={workspace.onSavePortfolio} /></div>;
 }
 
 export function WorkspaceTaxesPage() {
@@ -181,7 +229,6 @@ export function WorkspaceStructurePage() {
     <div className="workspace-page workspace-analysis-page">
       {view === "sklad" ? <PortfolioCharts view="structure" {...workspaceChartProps(workspace)} /> : null}
       {view === "w-czasie" ? <StructureOverTime key={workspace.selectedPortfolioIds.join(",")} /> : null}
-      {view === "waluty" ? <CurrencyExposure /> : null}
     </div>
   );
 }
@@ -200,7 +247,7 @@ export function WorkspaceInstrumentsPage() {
   return <div className="workspace-page workspace-instruments-page">{workspace.isAllPortfoliosSelected ? <section className="panel"><p className="eyebrow">Instrumenty · {workspace.portfolioScopeLabel}</p><h2 className="section-title">Dodaj instrument do portfela</h2><p className="section-copy">Wyszukiwanie i dodawanie działają w wybranym zakresie; zapis wymaga jawnego wskazania rzeczywistego portfela.</p></section> : null}{workspace.assetEntryWorkspace}</div>;
 }
 export function WorkspaceWatchlistPage() { return <WatchlistWorkspace />; }
-export function WorkspaceEventsPage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page"><GpwEventsWorkspace portfolioId={workspace.portfolioScope.mode === "CUSTOM" ? "custom" : workspace.isAllRealPortfoliosSelected ? "all" : workspace.activePortfolioId} portfolioIds={workspace.portfolioScope.mode === "CUSTOM" ? workspace.selectedPortfolioIds : undefined} /></div>; }
+export function WorkspaceEventsPage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page"><div className="gpw-events-workspace"><CorporateEventsPanel portfolioId={workspace.portfolioScope.mode === "CUSTOM" ? "custom" : workspace.isAllRealPortfoliosSelected ? "all" : workspace.activePortfolioId} portfolioIds={workspace.portfolioScope.mode === "CUSTOM" ? workspace.selectedPortfolioIds : undefined} variant="reports" /></div></div>; }
 export function WorkspaceGeneralMeetingsPage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page"><CorporateEventsPanel portfolioId={workspace.portfolioScope.mode === "CUSTOM" ? "custom" : workspace.isAllRealPortfoliosSelected ? "all" : workspace.activePortfolioId} portfolioIds={workspace.portfolioScope.mode === "CUSTOM" ? workspace.selectedPortfolioIds : undefined} variant="general-meetings" /></div>; }
 export function WorkspaceSettingsPage() { return <div className="workspace-page workspace-settings-page">{usePortfolioWorkspace().settingsWorkspace}</div>; }
 const getPositionsLabel = (count: number) =>

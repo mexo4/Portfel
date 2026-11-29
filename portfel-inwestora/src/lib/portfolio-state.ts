@@ -234,7 +234,7 @@ const normalizeTreasuryBondRateEntry = (
       ? round(entry.inflationRate, 6)
       : undefined,
     source:
-      entry.source === "official" || entry.source === "inflation"
+      entry.source === "official" || entry.source === "inflation" || entry.source === "official-table"
         ? entry.source
         : "fallback",
   };
@@ -311,6 +311,7 @@ const normalizeTreasuryBondSeries = (
           .map((entry) => normalizeTreasuryBondRateEntry(entry))
           .filter((entry): entry is TreasuryBondRateEntry => Boolean(entry))
       : fallback.rateSchedule,
+    ratesIncomplete: series.ratesIncomplete === true ? true : undefined,
     resolvedAt:
       typeof series.resolvedAt === "string" && series.resolvedAt
         ? series.resolvedAt
@@ -1208,12 +1209,14 @@ export const buildPortfolioBenchmarkInvestments = (
 
 const getBondAnnualRateForYear = (bondMeta: TreasuryBondSeries, yearIndex: number) =>
   bondMeta.rateSchedule?.find((entry) => entry.yearIndex === yearIndex)?.annualRate ??
-  (yearIndex === 1 ? bondMeta.firstYearRate : bondMeta.marginRate);
+  bondMeta.rateSchedule?.filter((entry) => entry.yearIndex < yearIndex).at(-1)?.annualRate ??
+  bondMeta.firstYearRate;
 
 export const buildAutomaticBondCouponAdjustments = (
   assets: PortfolioAsset[],
   sales: PortfolioSale[],
-  accountType: PortfolioAccountType = "STANDARD"
+  accountType: PortfolioAccountType = "STANDARD",
+  asOfDate: string = getTodayDateInputValue()
 ) => {
   const normalizedAccountType = normalizePortfolioAccountType(accountType);
   const bondCouponSegments = [
@@ -1251,7 +1254,7 @@ export const buildAutomaticBondCouponAdjustments = (
       );
 
       return couponDates
-        .filter((paymentDate) => !segment.endDate || paymentDate <= segment.endDate)
+        .filter((paymentDate) => paymentDate <= asOfDate && (!segment.endDate || paymentDate <= segment.endDate))
         .map((paymentDate, index) => {
           const grossCoupon = round(
             segment.quantity *

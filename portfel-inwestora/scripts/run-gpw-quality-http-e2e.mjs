@@ -390,7 +390,8 @@ try {
 
   const appPage = await request(base, "/market/events", { headers: { cookie } });
   assert.equal(appPage.status, 200);
-  assert.ok((await appPage.text()).includes("Wydarzenia"));
+  // The page's title; tests/workspace-menu.test.mjs keeps the two in step without a database.
+  assert.ok((await appPage.text()).includes("Kalendarz raportów"));
   checks.push({ name: "authenticated-app-read-surface", status: "PASS" });
 
   const feed = await request(base,

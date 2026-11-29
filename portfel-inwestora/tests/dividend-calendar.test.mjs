@@ -297,13 +297,15 @@ test("the dividend audit is read-only unless an operator passes an explicit writ
   assert.match(packageJson, /audit:gpw-dividends/);
 });
 
-test("Wydarzenia GPW exposes a searchable and sortable dividend category", async () => {
-  const [workspace, panel, styles] = await Promise.all([
-    readFile(new URL("../src/components/GpwEventsWorkspace.tsx", import.meta.url), "utf8"),
+test("the dividend calendar has a page of its own, searchable and sortable", async () => {
+  const [shell, views, panel, styles] = await Promise.all([
+    readFile(new URL("../src/components/AppWorkspaceShell.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/WorkspaceRouteViews.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/components/DividendCalendarPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/globals.css", import.meta.url), "utf8"),
   ]);
-  assert.match(workspace, /Kalendarz dywidend/);
+  assert.match(shell, /href: "\/market\/dividend-calendar", label: "Kalendarz dywidend"/);
+  assert.match(views, /WorkspaceDividendCalendarPage\(\) \{ return [^}]*<DividendCalendarPanel \/>/);
   assert.match(panel, /Spółka lub ticker/);
   assert.match(panel, /type="date"/);
   assert.match(panel, /Dzień dywidendy · najbliższe/);

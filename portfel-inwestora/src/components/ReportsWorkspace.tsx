@@ -137,7 +137,7 @@ function HeatmapTooltip({ active, payload }: { active?: boolean; payload?: Array
   );
 }
 
-function PortfolioHeatmap() {
+export function PortfolioHeatmap() {
   const { groupedAssets } = usePortfolioWorkspace();
   const [mode, setMode] = useState<HeatMode>("daily");
   const cells = useMemo(() => buildHeatmapCells(groupedAssets), [groupedAssets]);
@@ -198,7 +198,7 @@ function PeriodTooltip({ active, payload }: { active?: boolean; payload?: Array<
   );
 }
 
-function PeriodReturnsChart() {
+export function PeriodReturnsChart() {
   const { history, error, isLoading, hasInputs } = useWorkspaceHistory();
   const [granularity, setGranularity] = useState<PeriodGranularity>("month");
   const periods = useMemo(() => (history ? buildPeriodReturns(history.points, granularity).slice(-GRANULARITY_LIMITS[granularity]) : []), [granularity, history]);
@@ -321,8 +321,6 @@ export default function ReportsWorkspace() {
   const { view } = usePageView("reports");
 
   if (view === "konta") return <div className="reports-workspace"><AccountHoldings /></div>;
-  if (view === "mapa") return <div className="reports-workspace"><PortfolioHeatmap /></div>;
-  if (view === "okresy") return <div className="reports-workspace"><PeriodReturnsChart /></div>;
 
   return (
     <div className="reports-workspace">

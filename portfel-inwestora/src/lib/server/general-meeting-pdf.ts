@@ -2,7 +2,9 @@ import { fetchWithSystemTrust } from "@/lib/server/system-trust-fetch";
 
 const MAX_PDF_BYTES = 2_000_000;
 const MAX_PDF_PAGES = 16;
-const ALLOWED_HOSTS = new Set(["espiebi.pap.pl", "www.gpw.pl", "gpw.pl", "pap-mediaroom.pl"]);
+const ALLOWED_HOSTS = new Set(["espiebi.pap.pl", "www.gpw.pl", "gpw.pl", "pap-mediaroom.pl",
+  // The official interest tables of retail treasury bonds (src/lib/server/treasury-bonds.ts).
+  "www.obligacjeskarbowe.pl"]);
 
 /** Public ESPI attachments only. Never fetch arbitrary report-provided URLs. */
 export const isTrustedMeetingPdfUrl = (value: string) => {

@@ -1,3 +1,5 @@
+import type { UiPreferences } from "@/lib/ui-preferences";
+
 export type AssetKind = "stock" | "etf" | "crypto" | "bond";
 
 export type InstrumentType =
@@ -133,7 +135,8 @@ export type TreasuryBondRateEntry = {
   annualRate: number;
   referenceMonth?: string;
   inflationRate?: number;
-  source: "official" | "inflation" | "fallback";
+  /** "official-table": the period's own official interest table; "fallback": that table could not be read. */
+  source: "official-table" | "official" | "inflation" | "fallback";
 };
 
 export type TreasuryBondSeries = {
@@ -154,6 +157,8 @@ export type TreasuryBondSeries = {
   interestPaymentDescription: string;
   isFamilyOnly: boolean;
   rateSchedule?: TreasuryBondRateEntry[];
+  /** Some period that has started has no rate read from its table yet. */
+  ratesIncomplete?: boolean;
   sourceLinks?: TreasuryBondSourceLinks;
   resolvedAt: string;
 };
@@ -1031,6 +1036,8 @@ export type UserProfile = {
   wealthItems: WealthItem[];
   /** The currency split of ETFs the user entered from the funds' factsheets. */
   etfCurrencyProfiles?: EtfCurrencyProfile[];
+  /** Text size, menu icons, quick action buttons and the avatar. */
+  uiPreferences?: UiPreferences;
   createdAt: string;
   updatedAt: string;
 };

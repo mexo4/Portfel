@@ -314,10 +314,10 @@ test("automatic paid-out bond coupons use the real portfolio account tax treatme
     },
   };
 
-  const standard = buildAutomaticBondCouponAdjustments([asset], [], "STANDARD");
-  const ike = buildAutomaticBondCouponAdjustments([asset], [], "IKE");
-  const ikze = buildAutomaticBondCouponAdjustments([asset], [], "IKZE");
-  const oki = buildAutomaticBondCouponAdjustments([asset], [], "OKI");
+  const standard = buildAutomaticBondCouponAdjustments([asset], [], "STANDARD", "2027-01-15");
+  const ike = buildAutomaticBondCouponAdjustments([asset], [], "IKE", "2027-01-15");
+  const ikze = buildAutomaticBondCouponAdjustments([asset], [], "IKZE", "2027-01-15");
+  const oki = buildAutomaticBondCouponAdjustments([asset], [], "OKI", "2027-01-15");
 
   assert.equal(standard.find((coupon) => coupon.date === "2027-01-15").amount, 40.5);
   assert.equal(ike.find((coupon) => coupon.date === "2027-01-15").amount, 50);

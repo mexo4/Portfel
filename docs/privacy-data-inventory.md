@@ -6,7 +6,7 @@ This inventory describes tables defined by `src/lib/server/db.ts`. Recheck the l
 
 | Relation | Ownership / deletion | Export |
 | --- | --- | --- |
-| `users` | root row; deletion cascades | Safe account fields and decoded profile/legacy portfolio JSON; excludes password hash |
+| `users` | root row; deletion cascades | Safe account fields and decoded profile/legacy portfolio JSON (the profile includes the interface preferences and, if the user adds one, a small avatar picture); excludes password hash |
 | `auth_accounts` | `user_id -> users ON DELETE CASCADE` | Provider name, provider subject identifier and linked date are exported; OAuth credentials are not stored in this table |
 | `sessions` | `user_id -> users ON DELETE CASCADE` | Excluded (session token hashes) |
 | `email_verification_tokens`, `password_reset_tokens` | `user_id -> users ON DELETE CASCADE` | Excluded (credential tokens/hashes) |

@@ -1,4 +1,5 @@
 import { getTodayDateInputValue, round, toCurrencyCode, toDateInputValue } from "@/lib/utils";
+import { normalizeUiPreferences } from "@/lib/ui-preferences";
 import type {
   EtfCurrencyProfile,
   UserProfile,
@@ -269,6 +270,7 @@ export const normalizeUserProfile = (
         : (fallback?.investmentGoal ?? "Długoterminowe budowanie kapitału"),
     wealthItems: normalizeWealthItems(value?.wealthItems ?? fallback?.wealthItems, freshProfile.updatedAt),
     etfCurrencyProfiles: normalizeEtfCurrencyProfiles(value?.etfCurrencyProfiles ?? fallback?.etfCurrencyProfiles, freshProfile.updatedAt),
+    uiPreferences: normalizeUiPreferences(value?.uiPreferences ?? fallback?.uiPreferences),
     createdAt:
       typeof value?.createdAt === "string" && value.createdAt
         ? value.createdAt

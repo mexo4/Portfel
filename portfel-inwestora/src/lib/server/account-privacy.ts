@@ -100,11 +100,13 @@ export const createAccountDataExport = async (userId: string) => {
     subscription_expires_at: string | null; subscription_updated_at: string | null;
     subscription_grant_source: string | null; user_role: string; tester_access: boolean;
     espi_access: boolean; profile_json: string; portfolio_json: string; created_at: string; updated_at: string;
+    idle_logout_minutes: number | null; login_notice: boolean; two_factor_email: boolean;
   }>(
     `SELECT id, email, display_name, email_verified_at, subscription_plan, subscription_status,
       subscription_activated_at, subscription_expires_at, subscription_updated_at,
       subscription_grant_source, user_role, tester_access, espi_access,
-      profile_json, portfolio_json, created_at, updated_at
+      profile_json, portfolio_json, created_at, updated_at,
+      idle_logout_minutes, login_notice, two_factor_email
      FROM users WHERE id = $1`,
     [userId]
   );
@@ -195,6 +197,7 @@ export const createAccountDataExport = async (userId: string) => {
     role: user.user_role,
     testerAccess: user.tester_access,
     espiAccess: user.espi_access,
+    security: { idleLogoutMinutes: user.idle_logout_minutes, loginNotice: user.login_notice, twoFactorEmail: user.two_factor_email },
     createdAt: user.created_at,
     updatedAt: user.updated_at,
     profile: parseStoredJson(user.profile_json, "profile_json"),

@@ -1,4 +1,5 @@
 import type { UiPreferences } from "@/lib/ui-preferences";
+import type { AccountSecuritySettings } from "@/lib/security-settings";
 
 export type AssetKind = "stock" | "etf" | "crypto" | "bond";
 
@@ -963,6 +964,7 @@ export type AuthenticatedUser = {
   testerAccess: boolean;
   espiAccess: boolean;
   hasPassword: boolean;
+  security?: AccountSecuritySettings;
 };
 
 export type WealthItemKind = "asset" | "liability";

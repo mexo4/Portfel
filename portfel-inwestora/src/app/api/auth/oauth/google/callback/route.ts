@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import {
   appendSessionCookie,
   createSessionForUser,
@@ -8,6 +8,7 @@ import {
   resolveGoogleOAuthAccount,
 } from "@/lib/server/auth";
 import { issueAccountDeletionChallenge } from "@/lib/server/account-privacy";
+import { notifySignIn } from "@/lib/server/account-security";
 import { ACCOUNT_DELETION_CHALLENGE_COOKIE, getAccountDeletionCookieOptions } from "@/lib/server/account-deletion-http";
 import {
   exchangeGoogleOAuthCode,
@@ -87,6 +88,8 @@ export async function GET(request: Request) {
     const response = NextResponse.redirect(getOAuthApplicationUrl("/dashboard"));
 
     appendSessionCookie(response, session.token, session.expiresAt);
+    const details = { userAgent: request.headers.get("user-agent"), method: "google" as const, origin: getOAuthApplicationUrl("/login").origin };
+    after(() => notifySignIn(user.id, details));
     response.cookies.set(
       GOOGLE_OAUTH_STATE_COOKIE_NAME,
       "",

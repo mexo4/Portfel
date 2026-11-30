@@ -168,6 +168,44 @@ export const getPortfolioInstrumentId = (
   return `${portfolioId}:instrument:${key}`;
 };
 
+/**
+ * Marks listed holdings as an ETF or an ETC everywhere the book keeps their kind. The saved lots
+ * are rebuilt from the operations, so changing the lots alone would be undone by the next save.
+ */
+export const setExchangeProductType = (
+  portfolio: InvestmentPortfolio,
+  lotIds: Iterable<string>,
+  type: "ETF" | "ETC",
+  now = new Date().toISOString()
+): InvestmentPortfolio => {
+  const ids = new Set(lotIds);
+  // A short holding has the kind in its identifier, so the identifier changes with it.
+  const renamed = new Map<string, string>();
+  for (const asset of portfolio.assets) {
+    if (ids.has(asset.id) && asset.kind === "etf" && asset.instrumentType !== "CFD") {
+      renamed.set(getPortfolioInstrumentId(portfolio.id, asset), getPortfolioInstrumentId(portfolio.id, { ...asset, instrumentType: type }));
+    }
+  }
+  if (renamed.size === 0) return portfolio;
+
+  const retype = <T extends { kind?: AssetKind; symbol?: string; instrumentIdentity?: InstrumentIdentity; instrumentType?: InstrumentType; positionDirection?: PortfolioAsset["positionDirection"] }>(record: T): T =>
+    record.kind === "etf" && record.symbol && renamed.has(getPortfolioInstrumentId(portfolio.id, record)) ? { ...record, instrumentType: type } : record;
+
+  return {
+    ...portfolio,
+    assets: portfolio.assets.map(retype),
+    sales: portfolio.sales.map((sale) => ({ ...retype(sale), allocations: sale.allocations.map(retype) })),
+    instruments: portfolio.instruments?.map((instrument) => {
+      const id = renamed.get(instrument.id);
+      return id ? { ...instrument, id, type, updatedAt: now } : instrument;
+    }),
+    operations: portfolio.operations?.map((operation) => {
+      const assetId = operation.assetId ? renamed.get(operation.assetId) : undefined;
+      return assetId ? { ...operation, assetId, metadata: { ...operation.metadata, instrumentType: type }, updatedAt: now } : operation;
+    }),
+  };
+};
+
 export const getInstrumentTypeForAssetKind = (kind: AssetKind): InstrumentType => {
   if (kind === "etf") return "ETF";
   if (kind === "crypto") return "CRYPTO";

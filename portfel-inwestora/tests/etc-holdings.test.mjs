@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { classifyInstrument, keepChosenInstrumentType, suggestExchangeProductType } from "../src/lib/instrument-classification.ts";
-import { ensurePortfolioCoreModel } from "../src/lib/operation-engine.ts";
+import { ensurePortfolioCoreModel, setExchangeProductType } from "../src/lib/operation-engine.ts";
 import { createInvestmentPortfolio, normalizePortfolioBook } from "../src/lib/portfolio-state.ts";
 import { groupEtfListings } from "../src/lib/server/openfigi.ts";
 
@@ -35,6 +35,29 @@ test("a verified exchange listing chosen as ETC is reported as ETC, and survives
   const saved = normalizePortfolioBook({ schemaVersion: 2, portfolios: [ensurePortfolioCoreModel(portfolio)], activePortfolioId: portfolio.id }).portfolios[0];
   assert.equal(saved.assets[0].instrumentType, "ETC");
   assert.equal(saved.instruments.find((item) => item.symbol === "TGLD").type, "ETC");
+});
+
+test("switching the kind changes the lot, its instrument and its operations, so a rebuild keeps it", () => {
+  const lot = { id: "l1", name: "Test Physical Gold", symbol: "TGLD", kind: "etf", instrumentType: "ETC", instrumentIdentity: identity, purchaseDate: "2026-03-02", quantity: 2, purchasePrice: 100, purchaseCurrency: "USD", purchasePriceCurrency: "USD", marketCurrency: "USD", provider: "yahoo", providerId: "TGLD.L", feePln: 0, createdAt: "2026-03-02T10:00:00.000Z" };
+  const portfolio = ensurePortfolioCoreModel(createInvestmentPortfolio("Test", { assets: [lot], sales: [], realizedAdjustments: [] }));
+  assert.equal(portfolio.operations[0].metadata.instrumentType, "ETC");
+
+  for (const type of ["ETF", "ETC"]) {
+    const switched = ensurePortfolioCoreModel(setExchangeProductType(portfolio, ["l1"], type));
+    assert.equal(switched.assets[0].instrumentType, type);
+    assert.deepEqual(switched.instruments.map((item) => item.type), [type]);
+    assert.deepEqual(switched.operations.map((item) => [item.metadata.instrumentType, item.assetId]), [[type, switched.instruments[0].id]]);
+  }
+  assert.equal(setExchangeProductType(portfolio, ["other"], "ETF"), portfolio, "nothing to change");
+});
+
+test("a short holding keeps its operations when its kind, and so its identifier, changes", () => {
+  const lot = { id: "s1", name: "Test Physical Gold", symbol: "TGLD", kind: "etf", instrumentType: "ETF", positionDirection: "SHORT", instrumentIdentity: identity, purchaseDate: "2026-03-02", quantity: 2, purchasePrice: 100, purchaseCurrency: "USD", purchasePriceCurrency: "USD", marketCurrency: "USD", provider: "yahoo", providerId: "TGLD.L", feePln: 0, createdAt: "2026-03-02T10:00:00.000Z" };
+  const portfolio = ensurePortfolioCoreModel(createInvestmentPortfolio("Test", { assets: [lot], sales: [], realizedAdjustments: [] }));
+  const switched = ensurePortfolioCoreModel(setExchangeProductType(portfolio, ["s1"], "ETC"));
+  assert.equal(switched.instruments.length, 1);
+  assert.equal(switched.operations[0].assetId, switched.instruments[0].id);
+  assert.notEqual(switched.operations[0].assetId, portfolio.operations[0].assetId);
 });
 
 test("the search keeps listings the source calls ETC, and still leaves out notes and certificates", () => {

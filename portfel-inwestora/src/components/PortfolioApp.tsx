@@ -91,6 +91,7 @@ import {
   ensurePortfolioCoreModel,
   getInstrumentTypeForAssetKind,
   getPortfolioInstrumentId,
+  setExchangeProductType,
 } from "@/lib/operation-engine";
 import {
   buildDividendForecast,
@@ -6157,12 +6158,7 @@ export default function PortfolioApp({
   const handleSetFundType = async (portfolioId: string, lotIds: string[], fundType: "ETF" | "ETC") => {
     const scopeKey = operationScopeKeyRef.current;
     const target = getCurrentOperationTarget(portfolioId, scopeKey);
-    const ids = new Set(lotIds);
-    await commitOperationPortfolioSnapshot(
-      { ...target, assets: target.assets.map((asset) => (ids.has(asset.id) && asset.kind === "etf" ? { ...asset, instrumentType: fundType } : asset)) },
-      portfolioId,
-      scopeKey
-    );
+    await commitOperationPortfolioSnapshot(setExchangeProductType(target, lotIds, fundType), portfolioId, scopeKey);
   };
   const handleAddMissingDeposits = async (portfolioId: string) => {
     const target = portfoliosRef.current.find((portfolio) => portfolio.id === portfolioId);

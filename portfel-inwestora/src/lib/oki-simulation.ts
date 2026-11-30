@@ -51,6 +51,7 @@ export type OkiHoldingBasis =
   | "treasury-bond"
   | "polish-company"
   | "foreign-company"
+  | "foreign-listing"
   | "unknown-company"
   | "fund"
   | "etc"
@@ -72,6 +73,8 @@ export const classifyOkiHolding = (holding: {
   instrumentType?: InstrumentType;
   positionDirection?: PositionDirection;
   isin?: string;
+  /** Listed in Warsaw (or priced in złoty); false for a listing known to be elsewhere. */
+  isWarsawListing?: boolean;
 }): OkiHoldingClass => {
   if (holding.instrumentType === "CFD" || holding.positionDirection === "SHORT") {
     return { group: "NOT_ALLOWED", basis: "derivative", adjustable: false };
@@ -88,7 +91,7 @@ export const classifyOkiHolding = (holding: {
   // A company with a Polish ISIN is registered in Poland, where share capital is set in złoty.
   if (/^PL[A-Z0-9]{9}[0-9]$/.test(isin)) return { group: "INVESTMENT", basis: "polish-company", adjustable: false };
   if (/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(isin)) return { group: "NON_EXEMPT", basis: "foreign-company", adjustable: false };
-  return { group: "NON_EXEMPT", basis: "unknown-company", adjustable: true };
+  return { group: "NON_EXEMPT", basis: holding.isWarsawListing === false ? "foreign-listing" : "unknown-company", adjustable: true };
 };
 
 /** One portfolio in one year, taken as one OKI. */

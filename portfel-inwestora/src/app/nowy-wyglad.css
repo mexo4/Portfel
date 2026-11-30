@@ -651,7 +651,8 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .oki-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .workspace-shell .oki-legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .workspace-shell .oki-holdings-table select { min-width: 170px; }
-@media (min-width: 768px) { .workspace-shell .oki-table, .workspace-shell .oki-holdings-table { table-layout: auto; width: 100%; } .workspace-shell .oki-table .num { white-space: nowrap; } .workspace-shell .oki-holdings-table td:last-child { width: 55%; } }
+.workspace-shell .tax-table.oki-holdings-table th:last-child, .workspace-shell .tax-table.oki-holdings-table tr > td:last-child { text-align: left; white-space: normal; font-weight: 400; }
+@media (min-width: 768px) { .workspace-shell .oki-table, .workspace-shell .oki-holdings-table { table-layout: auto; width: 100%; } .workspace-shell .oki-table .num { white-space: nowrap; } .workspace-shell .tax-table.oki-holdings-table tr > td:last-child { width: 55%; } }
 
 /* A dividend in the history: net, gross and tax side by side, so a row stays two lines high. */
 .workspace-shell .income-aggregate-dividend-values { display: grid; grid-template-columns: repeat(3, minmax(118px, auto)); column-gap: 28px; align-items: start; max-width: none; }

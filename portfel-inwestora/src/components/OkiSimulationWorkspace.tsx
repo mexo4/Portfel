@@ -34,6 +34,7 @@ const BASIS_LABELS: Record<OkiHoldingBasis, string> = {
   "treasury-bond": "Detaliczne obligacje skarbowe",
   "polish-company": "Spółka z polskim ISIN, więc z kapitałem w złotych",
   "foreign-company": "Spółka zagraniczna (zagraniczny ISIN)",
+  "foreign-listing": "Notowanie spoza GPW i bez ISIN, więc zakładamy spółkę zagraniczną",
   "unknown-company": "Nie znamy ISIN. Zwolnienie przysługuje spółkom z kapitałem w złotych",
   fund: "Fundusz liczy się do limitu, gdy co najmniej 70% jego aktywów to polskie aktywa w złotych. Tego nie możemy sprawdzić",
   etc: "ETC to papier dłużny spoza listy zwolnień",
@@ -132,7 +133,7 @@ function YearDetails({ row }: { row: OkiSimulationRow }) {
         {row.belka.lossDeductedPln > 0 ? ` (po odliczeniu straty ${pln(row.belka.lossDeductedPln)})` : ""}, dywidendy {pln(row.belka.dividendsPln)}, odsetki {pln(row.belka.interestPln)}, obligacje {pln(row.belka.bondsPln)}.
       </p>
       <p>
-        <strong>OKI:</strong> średnie wartości: limit 100 000 zł {pln(row.oki.averageInvestmentPln)}, limit 25 000 zł {pln(row.oki.averageSavingsPln)}, bez zwolnienia {pln(row.oki.averageNonExemptPln)}.
+        <strong>OKI:</strong> średnia wartość do limitu 100 000 zł to {pln(row.oki.averageInvestmentPln)}, do limitu 25 000 zł to {pln(row.oki.averageSavingsPln)}, a bez zwolnienia {pln(row.oki.averageNonExemptPln)}.
         Zwolnione {pln(row.oki.exemptPln)}, opodatkowane {pln(row.oki.taxableBasePln)}, stawka {percent(row.ratePercent)}
         {row.rateBasis === "statute" ? " (z ustawy)" : ` (19% stopy ${percent(row.referenceRatePercent ?? 0)} z 31 października ${row.year - 1})`}.
       </p>
@@ -278,7 +279,7 @@ export default function OkiSimulationWorkspace({ portfolios, scopeLabel }: { por
             <p className="field-note mt-3">Różnica powyżej zera oznacza, że w tym roku OKI byłoby tańsze.</p>
             {simulation.unrealized.gainPln !== 0 || simulation.unrealized.skippedPositions > 0 ? (
               <p className="risk-inline-notice mt-3">
-                Gdyby dziś sprzedać wszystkie akcje i fundusze (zysk według PIT: {pln(simulation.unrealized.gainPln)}), podatek Belki za ten rok {simulation.unrealized.belkaPln >= 0 ? `byłby wyższy o ${pln(simulation.unrealized.belkaPln)}` : `byłby niższy o ${pln(-simulation.unrealized.belkaPln)}`}. Na OKI sprzedaż nie zmienia podatku. W tabeli liczy się tylko to, co już sprzedano.
+                Gdyby dziś sprzedać wszystkie akcje i fundusze po ostatnich pobranych kursach (zysk według PIT: {pln(simulation.unrealized.gainPln)}), podatek Belki za ten rok {simulation.unrealized.belkaPln >= 0 ? `byłby wyższy o ${pln(simulation.unrealized.belkaPln)}` : `byłby niższy o ${pln(-simulation.unrealized.belkaPln)}`}. Na OKI sprzedaż nie zmienia podatku. W tabeli liczy się tylko to, co już sprzedano.
                 {simulation.unrealized.skippedPositions > 0 ? ` Pozycje bez aktualnego kursu: ${simulation.unrealized.skippedPositions}.` : ""}
               </p>
             ) : null}

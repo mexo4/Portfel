@@ -29,6 +29,7 @@ test("each walor goes to the group the act gives, and only unprovable ones may b
   assert.deepEqual(group({ kind: "stock", isin: "PLTEST000015" }), ["INVESTMENT", "polish-company", false]);
   assert.deepEqual(group({ kind: "stock", isin: "US0000000002" }), ["NON_EXEMPT", "foreign-company", false]);
   assert.deepEqual(group({ kind: "stock" }), ["NON_EXEMPT", "unknown-company", true]);
+  assert.deepEqual(group({ kind: "stock", isWarsawListing: false }), ["NON_EXEMPT", "foreign-listing", true]);
   assert.deepEqual(group({ kind: "etf", isin: "PLTEST000023" }), ["NON_EXEMPT", "fund", true], "a Polish fund still needs the 70% check");
   assert.deepEqual(group({ kind: "etf", instrumentType: "ETC" }), ["NON_EXEMPT", "etc", false]);
   assert.deepEqual(group({ kind: "bond" }), ["SAVINGS", "treasury-bond", false]);

@@ -77,13 +77,16 @@ const getHoldingRecords = (portfolio: InvestmentPortfolio): HoldingRecord[] => {
   return [...open, ...sold];
 };
 
+const isWarsawRecord = (record: Pick<HoldingRecord, "symbol" | "marketCurrency">) =>
+  isGpwSymbol(record.symbol) || record.marketCurrency === "PLN";
+
 /** Warsaw shares saved without an ISIN get the one GPW's own quotation table lists. */
 const resolveIsins = async (records: HoldingRecord[]) => {
   const lookups = new Map<string, Promise<string | undefined>>();
   return Promise.all(records.map(async (record) => {
     const own = record.isin?.trim().toUpperCase();
     if (own && ISIN.test(own)) return { ...record, isin: own };
-    const isWarsawShare = record.kind === "stock" && (isGpwSymbol(record.symbol) || record.marketCurrency === "PLN");
+    const isWarsawShare = record.kind === "stock" && isWarsawRecord(record);
     if (!isWarsawShare) return { ...record, isin: undefined };
     const lookup = lookups.get(record.symbol) ?? findGpwCatalogEntry(record.symbol).then((entry) => entry?.isin).catch(() => undefined);
     lookups.set(record.symbol, lookup);
@@ -158,7 +161,7 @@ export const buildOkiSimulation = async ({
     const groupBySegment = new Map<string, OkiHoldingGroup>();
     for (const record of records) {
       const key = getOkiHoldingKey(record);
-      const found = classifyOkiHolding(record);
+      const found = classifyOkiHolding({ ...record, isWarsawListing: isWarsawRecord(record) });
       const chosen = overrides[key];
       const group = found.adjustable && isOkiChosenGroup(chosen) ? chosen : found.group;
       groupBySegment.set(record.segmentId, group);

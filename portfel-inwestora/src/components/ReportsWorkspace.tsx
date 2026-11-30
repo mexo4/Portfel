@@ -140,7 +140,7 @@ export function PortfolioHeatmap() {
         <>
           <div className="report-heatmap mt-4" role="img" aria-label={`Mapa cieplna ${cells.length} walorów: wielkość pola to wartość pozycji, kolor to ${mode === "daily" ? "dzisiejsza zmiana ceny" : "wynik od zakupu"}.`}>
             <ResponsiveContainer width="100%" height="100%">
-              <Treemap data={data} dataKey="size" nameKey="symbol" isAnimationActive={false} content={<HeatmapNode />}>
+              <Treemap data={data} dataKey="size" nameKey="name" isAnimationActive={false} content={<HeatmapNode />}>
                 <Tooltip content={<HeatmapTooltip />} wrapperStyle={{ outline: "none", zIndex: 20 }} />
               </Treemap>
             </ResponsiveContainer>

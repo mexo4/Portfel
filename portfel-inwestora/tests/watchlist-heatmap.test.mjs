@@ -35,3 +35,9 @@ test("the map opens on the portfolio, and the watched companies are the only oth
   assert.match(watched, /const AT_ONCE = 4;/);
   assert.match(watched, /getReadHref\("\/market\/watchlist"\)/);
 });
+
+test("the tiles keep the company's name: the chart library writes its name key over the name", async () => {
+  for (const file of ["src/components/ReportsWorkspace.tsx", "src/components/WatchlistHeatmap.tsx"]) {
+    assert.match(await readFile(file, "utf8"), /<Treemap data=\{data\} dataKey="size" nameKey="name"/, file);
+  }
+});

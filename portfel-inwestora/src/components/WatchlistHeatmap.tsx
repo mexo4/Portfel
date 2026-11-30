@@ -75,7 +75,7 @@ export default function WatchlistHeatmap() {
     <>
       <div className="report-heatmap mt-4" role="img" aria-label={`Mapa cieplna ${cells.length} obserwowanych spółek: kolor to dzisiejsza zmiana ceny.`}>
         <ResponsiveContainer width="100%" height="100%">
-          <Treemap data={data} dataKey="size" nameKey="symbol" isAnimationActive={false} content={<HeatmapNode />}>
+          <Treemap data={data} dataKey="size" nameKey="name" isAnimationActive={false} content={<HeatmapNode />}>
             <Tooltip content={<WatchlistTooltip />} wrapperStyle={{ outline: "none", zIndex: 20 }} />
           </Treemap>
         </ResponsiveContainer>

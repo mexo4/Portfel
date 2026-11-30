@@ -31,6 +31,7 @@ import {
   getTickerLookupCandidates,
   resolveTickerAlias,
   resolveTickerIdentity,
+  withoutBareTickers,
 } from "@/lib/ticker-aliases";
 import { normalizeText, round, toCurrencyCode, uniqueBy } from "@/lib/utils";
 import { classifyFxRateQuality, type FxRateQuality } from "@/lib/fx-quality";
@@ -1779,14 +1780,17 @@ export const fetchAssetQuoteServer = async ({
   const resolvedProvider = alias?.provider ?? provider;
   const resolvedProviderId = identity.providerId ?? alias?.providerId ?? providerId;
   const resolvedPriceScale = identity.priceScale ?? alias?.priceScale ?? priceScale;
-  const lookupSymbols = getTickerLookupCandidates({
-    symbol: requestedSymbol,
-    kind,
-    marketCurrency,
-    providerId,
-    isin: identity.isin,
-    name: identity.name,
-  }).map((candidate) => normalizeSymbol(candidate.value));
+  const lookupSymbols = withoutBareTickers(
+    getTickerLookupCandidates({
+      symbol: requestedSymbol,
+      kind,
+      marketCurrency,
+      providerId,
+      isin: identity.isin,
+      name: identity.name,
+    }).map((candidate) => normalizeSymbol(candidate.value)),
+    resolvedProviderId
+  );
   const providerIdCandidates = uniqueBy(
     [
       identity.providerId,

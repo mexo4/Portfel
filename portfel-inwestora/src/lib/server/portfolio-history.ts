@@ -51,6 +51,7 @@ import {
   getTickerLookupCandidates,
   resolveTickerAlias,
   resolveTickerIdentity,
+  withoutBareTickers,
 } from "@/lib/ticker-aliases";
 import { round, toCurrencyCode, toDateInputValue } from "@/lib/utils";
 import { CASH_SHORTFALL_NOTICE_PLN, MIN_DAILY_RETURN_BASE, calculateDailyReturn, getDailyReturnBase } from "@/lib/daily-return";
@@ -958,12 +959,15 @@ const getHistoryLookupSymbols = ({
   marketCurrency: CurrencyCode;
   providerId?: string;
 }) =>
-  getTickerLookupCandidates({
-    symbol,
-    kind,
-    marketCurrency,
-    providerId,
-  }).map((candidate) => normalizeSymbol(candidate.value));
+  withoutBareTickers(
+    getTickerLookupCandidates({
+      symbol,
+      kind,
+      marketCurrency,
+      providerId,
+    }).map((candidate) => normalizeSymbol(candidate.value)),
+    providerId
+  );
 
 const getGpwScopedHistorySymbols = (symbols: string[], fallbackSymbol: string) =>
   Array.from(

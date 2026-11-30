@@ -188,6 +188,28 @@ export const normalizeBrokerTicker = (
   return normalized;
 };
 
+/**
+ * `SGLD.AS` and `SGLD` are different listings: asked for the letters alone, a price source answers
+ * with whatever trades under them elsewhere (for SGLD, another company). So a quote or a history of
+ * a listing with a venue suffix must never fall back to the bare letters. The exceptions are the
+ * suffixes whose market the bare ticker itself means to the source asked.
+ */
+export const withoutBareTickers = (
+  candidates: string[],
+  listingSymbol: string | undefined,
+  bareMeansSuffixes: readonly string[] = ["US", "WA", "PL"]
+) => {
+  const listing = normalizeSymbol(listingSymbol ?? "");
+  const dot = listing.lastIndexOf(".");
+
+  if (dot <= 0 || bareMeansSuffixes.includes(listing.slice(dot + 1))) {
+    return candidates;
+  }
+
+  const bare = listing.slice(0, dot);
+  return candidates.filter((candidate) => normalizeSymbol(candidate) !== bare);
+};
+
 export const resolveTickerAlias = (
   symbol: string,
   kind?: AssetKind

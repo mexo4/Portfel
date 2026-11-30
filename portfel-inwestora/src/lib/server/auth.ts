@@ -10,6 +10,7 @@ import type { NextResponse } from "next/server";
 import { createFreshUserProfile, normalizeUserProfile } from "@/lib/profile";
 import { execute, queryOne, withTransaction } from "@/lib/server/db";
 import { isSessionIdle } from "@/lib/security-settings";
+import { replacePassword } from "@/lib/server/account-security";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/server/email";
 import { syncPortfolioCoreTablesInTransaction } from "@/lib/server/portfolio-core-sync";
 import { enrichPortfolioBookIssuerCountries } from "@/lib/issuer-country";
@@ -1450,18 +1451,7 @@ export const changeCurrentUserPassword = async ({
     throw new Error("Nowe hasło musi różnić się od aktualnego.");
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, 12);
-  const now = new Date().toISOString();
-
-  await withTransaction(async (transaction) => {
-    await transaction.execute(
-      "UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3",
-      [passwordHash, now, user.id]
-    );
-    await transaction.execute("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
-    await transaction.execute("DELETE FROM sessions WHERE user_id = $1", [user.id]);
-    await transaction.execute("DELETE FROM sign_in_codes WHERE user_id = $1", [user.id]);
-  });
+  await replacePassword(user.id, await bcrypt.hash(newPassword, 12));
 };
 
 /** The browser saw the user do something. Only an existing, not yet idle session is kept alive. */

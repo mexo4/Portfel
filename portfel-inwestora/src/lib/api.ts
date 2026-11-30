@@ -1091,10 +1091,17 @@ export const resetPassword = async (payload: { token: string; password: string }
   });
 };
 
-export const changePassword = async (payload: {
-  currentPassword: string;
-  newPassword: string;
-}) => {
+/** Sends the code that confirms a password change; the token goes back with the code. */
+export const requestPasswordChangeCode = async () =>
+  requestJson<{ challenge: string; previewCode?: string }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ action: "send-code" }),
+  });
+
+/** Confirmed either by the current password or by the code from the e-mail. */
+export const changePassword = async (
+  payload: { newPassword: string } & ({ currentPassword: string } | { challenge: string; code: string })
+) => {
   return requestJson<{ success: boolean }>("/api/auth/change-password", {
     method: "POST",
     body: JSON.stringify(payload),

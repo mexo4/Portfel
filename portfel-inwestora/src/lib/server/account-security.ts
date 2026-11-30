@@ -11,7 +11,7 @@ import {
 import { execute, queryOne, withTransaction } from "@/lib/server/db";
 import { sendLoginNoticeEmail, sendSignInCodeEmail } from "@/lib/server/email";
 
-export type SignInCodePurpose = "login" | "enable-two-factor";
+export type SignInCodePurpose = "login" | "enable-two-factor" | "change-password";
 
 /** A refusal whose message may be shown to the user. */
 export class AccountSecurityError extends Error {
@@ -134,6 +134,38 @@ export const redeemSignInCode = async (challenge: unknown, purpose: SignInCodePu
   });
   if (!outcome.userId) throw new AccountSecurityError(outcome.error ?? "Niepoprawny kod.");
   return outcome.userId;
+};
+
+/**
+ * Saves a new password: waiting reset links and e-mail codes die with the old one, and every
+ * session ends, so a device someone else is signed in on is signed out too.
+ */
+export const replacePassword = async (userId: string, passwordHash: string) => {
+  await withTransaction(async (transaction) => {
+    await transaction.execute(
+      "UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3",
+      [passwordHash, new Date().toISOString(), userId]
+    );
+    await transaction.execute("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]);
+    await transaction.execute("DELETE FROM sessions WHERE user_id = $1", [userId]);
+    await transaction.execute("DELETE FROM sign_in_codes WHERE user_id = $1", [userId]);
+  });
+};
+
+/**
+ * A new password confirmed by a code from the mailbox instead of the old password. The mailbox
+ * already resets a password, so this opens no new way in. It also gives a Google account its first
+ * password.
+ */
+export const changePasswordWithEmailCode = async (userId: string, challenge: unknown, code: unknown, newPassword: unknown) => {
+  // Checked first, so a refused password does not use up the code.
+  if (typeof newPassword !== "string" || newPassword.length < 8) {
+    throw new AccountSecurityError("Nowe hasło musi mieć co najmniej 8 znaków.");
+  }
+  if ((await redeemSignInCode(challenge, "change-password", code)) !== userId) {
+    throw new AccountSecurityError("Niepoprawny kod.");
+  }
+  await replacePassword(userId, await bcrypt.hash(newPassword, 12));
 };
 
 export const startTwoFactorEnrolment = async (userId: string, origin: string) => {

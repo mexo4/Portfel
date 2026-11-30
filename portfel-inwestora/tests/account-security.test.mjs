@@ -57,7 +57,16 @@ test("the sign-in route asks for the code before it makes a session; the changes
   assert.deepEqual(AUTH_RATE_LIMIT_POLICIES.signInCodeSend, { limit: 20, identityLimit: 6, windowMs: 60 * 60_000 });
   const auth = await read("lib/server/auth.ts");
   assert.match(auth, /isSessionIdle\(sessionUser\.last_seen_at, sessionUser\.idle_logout_minutes\)/);
-  assert.equal(auth.match(/DELETE FROM sign_in_codes WHERE user_id = \$1/g).length, 2, "both password changes drop waiting codes");
+  // A reset link and every other password change drop the waiting codes and the sessions.
+  assert.equal(auth.match(/DELETE FROM sign_in_codes WHERE user_id = \$1/g).length, 1);
+  assert.match(auth, /await replacePassword\(user\.id, /);
+  const replace = (await read("lib/server/account-security.ts")).match(/export const replacePassword[\s\S]*?\r?\n\};/)[0];
+  for (const table of ["password_reset_tokens", "sessions", "sign_in_codes"]) assert.ok(replace.includes(`DELETE FROM ${table} WHERE user_id = $1`), table);
+  const change = await read("app/api/auth/change-password/route.ts");
+  assert.match(change, /isSameOriginMutation\(request\)/);
+  assert.match(change, /sendsCode \? "signInCodeSend" : byCode \? "signInCode" : "login"/);
+  assert.ok(change.indexOf("applyAuthRateLimit(request") < change.indexOf("sendNewSignInCode(user.id"), "the limit comes first");
+  assert.ok(change.indexOf("createSessionForUser(user.id)") > change.indexOf("changePasswordWithEmailCode(user.id"), "this browser stays signed in");
   // Moving the pointer after a long sleep must not restart the clock before it is checked.
   // Every signed-in screen reports activity, or the server would end the session of someone at work.
   for (const file of ["components/PortfolioApp.tsx", "app/admin/page.tsx"]) assert.match(await read(file), /<IdleLogout minutes=/, file);
@@ -156,6 +165,27 @@ test("e-mail codes on a real PostgreSQL: once, for one purpose, a few tries, ten
     assert.equal((await security.getSecuritySettings("u2")).twoFactorEmail, false);
     assert.equal((await security.getSecuritySettings("u1")).twoFactorEmail, true, "only the chosen account");
     await assert.rejects(security.redeemSignInCode(waiting.challenge, "login", waiting.previewCode), /Kod wygasł/);
+
+    // A password change confirmed by a code: its own purpose, its own account, then everything old ends.
+    const signInCode = await security.sendNewSignInCode("u1", "login", "http://127.0.0.1");
+    await assert.rejects(security.changePasswordWithEmailCode("u1", signInCode.challenge, signInCode.previewCode, "new-password-1"), /Kod wygasł/, "a sign-in code does not change a password");
+    const change = await security.sendNewSignInCode("u1", "change-password", "http://127.0.0.1");
+    await assert.rejects(security.changePasswordWithEmailCode("u1", change.challenge, change.previewCode, "short"), /co najmniej 8/);
+    await assert.rejects(security.changePasswordWithEmailCode("u1", change.challenge, wrong(change.previewCode), "new-password-1"), /Niepoprawny kod/);
+    await execute(`INSERT INTO sessions (id,user_id,token_hash,created_at,expires_at) VALUES ('s2','u1','h2',$1,'2099-01-01T00:00:00.000Z')`, [now]);
+    await security.changePasswordWithEmailCode("u1", change.challenge, change.previewCode, "new-password-1");
+    const passwordOf = async (id) => (await query("SELECT password_hash FROM users WHERE id = $1", [id]))[0].password_hash;
+    assert.ok(await bcrypt.compare("new-password-1", await passwordOf("u1")), "the refused tries did not use up the code");
+    assert.equal((await query("SELECT id FROM sessions WHERE user_id = 'u1'")).length, 0);
+    assert.equal((await query("SELECT user_id FROM sign_in_codes WHERE user_id = 'u1'")).length, 0);
+    await assert.rejects(security.changePasswordWithEmailCode("u1", change.challenge, change.previewCode, "new-password-2"), /Kod wygasł/, "once only");
+    const foreign = await security.sendNewSignInCode("u2", "change-password", "http://127.0.0.1");
+    const before = await passwordOf("u1");
+    await assert.rejects(security.changePasswordWithEmailCode("u1", foreign.challenge, foreign.previewCode, "new-password-3"), /Niepoprawny kod/, "another account's code");
+    assert.equal(await passwordOf("u1"), before);
+    const google = await security.sendNewSignInCode("g1", "change-password", "http://127.0.0.1");
+    await security.changePasswordWithEmailCode("g1", google.challenge, google.previewCode, "google-first-password");
+    assert.ok(await bcrypt.compare("google-first-password", await passwordOf("g1")), "a Google account gets its first password");
 
     await security.sendNewSignInCode("u2", "login", "http://127.0.0.1");
     await execute("DELETE FROM users WHERE id = 'u2'");

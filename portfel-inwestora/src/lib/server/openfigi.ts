@@ -122,7 +122,8 @@ const isExchangeTradedProduct = (record: JsonRecord) =>
 
 /**
  * OpenFIGI's ETP class is broader than ETF.  We only reject products that the
- * provider itself explicitly identifies as an ETN, ETC or certificate.  An
+ * provider itself explicitly identifies as an ETN or a certificate.  ETCs stay:
+ * they can be held, and the form asks whether a listing is an ETF or an ETC.  An
  * ambiguous ETP remains selectable instead of being filtered by its name.
  */
 const isExplicitlyNonEtfEtp = (record: JsonRecord) => {
@@ -136,8 +137,6 @@ const isExplicitlyNonEtfEtp = (record: JsonRecord) => {
     [
       "etn",
       "exchange traded note",
-      "etc",
-      "exchange traded commodity",
       "certificate",
       "certificates",
       "structured product",

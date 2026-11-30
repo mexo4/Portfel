@@ -530,7 +530,7 @@ export const normalizePortfolioInstruments = (
             (getString(rawIdentity.ticker) &&
               (getString(rawIdentity.exchangeCode) || getString(rawIdentity.exchange) || getString(rawIdentity.mic)))
         );
-      const type = hasVerifiedEtfIdentity && declaredType !== "CFD" ? "ETF" : declaredType;
+      const type = hasVerifiedEtfIdentity && declaredType !== "CFD" && declaredType !== "ETC" ? "ETF" : declaredType;
 
       return {
         id,

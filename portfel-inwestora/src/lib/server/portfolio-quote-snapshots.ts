@@ -1,3 +1,4 @@
+import { keepChosenInstrumentType } from "@/lib/instrument-classification";
 import { execute, query, withTransaction } from "@/lib/server/db";
 import { normalizeProviderInstrumentType } from "@/lib/instrument-classification";
 import type { PortfolioAsset, PortfolioBook } from "@/types/portfolio";
@@ -196,7 +197,7 @@ const applySnapshot = (
     provider: snapshot.provider ?? asset.provider,
     providerId: snapshot.providerId ?? asset.providerId,
     priceScale: snapshot.priceScale ?? asset.priceScale,
-    instrumentType: snapshot.instrumentType ?? asset.instrumentType,
+    instrumentType: keepChosenInstrumentType(asset.instrumentType, snapshot.instrumentType),
   };
 };
 

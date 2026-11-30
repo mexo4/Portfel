@@ -39,7 +39,7 @@ export const getSearchPlaceholder = (mode: AssetSearchMode) => {
   if (mode === "stock-global") return "Np. Apple, NVIDIA, Microsoft";
   if (mode === "stock-gpw") return "Np. XTB, Orlen, PZU";
   if (mode === "stock-international") return "Np. Siemens, Toyota, Nestle, AAPL";
-  if (mode === "etf") return "Np. VWCE, SXR8, SPY";
+  if (mode === "etf") return "Np. VWCE, SXR8, SPY, SGLD (złoto)";
   return "Np. bitcoin, solana, BTC";
 };
 

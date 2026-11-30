@@ -72,6 +72,7 @@ export const getHeldInstrumentDraftFields = (asset: PortfolioAsset): Partial<Ass
   instrumentIdentity: asset.instrumentIdentity,
   marketCurrencyConfirmed: asset.instrumentIdentity?.currency ? true : undefined,
   instrumentType: asset.instrumentType === "CFD" ? "CFD" : undefined,
+  fundType: asset.kind === "etf" ? (asset.instrumentType === "ETC" ? "ETC" : "ETF") : undefined,
   positionDirection: asset.positionDirection === "SHORT" ? "SHORT" : "LONG",
   contractMultiplier: asset.instrumentType === "CFD" ? asset.contractMultiplier : undefined,
   contractMultiplierInput: asset.instrumentType === "CFD" && asset.contractMultiplier ? String(asset.contractMultiplier) : "",

@@ -225,7 +225,7 @@ test("ranks exact tickers and ticker prefixes before a name-only match without u
   assert.equal(groups[1].listings.length, 2);
 });
 
-test("keeps ambiguous ETPs but excludes only explicitly classified ETN, ETC and certificates", () => {
+test("keeps ambiguous ETPs but excludes only explicitly classified ETN and certificates", () => {
   const groups = groupEtfListings("PRODUCT", [
     listing({
       ticker: "AMB",

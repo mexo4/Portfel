@@ -1,5 +1,6 @@
 "use client";
 
+import { keepChosenInstrumentType, suggestExchangeProductType } from "@/lib/instrument-classification";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type ComponentProps } from "react";
@@ -1873,7 +1874,7 @@ export default function PortfolioApp({
             provider: fallback?.provider ?? asset.provider,
             providerId: fallback?.providerId ?? asset.providerId,
             priceScale: fallback?.priceScale ?? asset.priceScale,
-            instrumentType: fallback?.instrumentType ?? asset.instrumentType,
+            instrumentType: keepChosenInstrumentType(asset.instrumentType, fallback?.instrumentType),
             priceSource: "AUTOMATIC",
           };
         });
@@ -3660,6 +3661,7 @@ export default function PortfolioApp({
       issuerCountrySource: result.issuerCountrySource,
       isin: result.isin,
       instrumentIdentity: selectedEtf?.instrumentIdentity,
+      fundType: selectedEtf ? suggestExchangeProductType(result.name, selectedEtf.instrumentIdentity.securityType, selectedEtf.instrumentIdentity.securityType2) : undefined,
       marketCurrencyConfirmed: Boolean(selectedEtf?.instrumentIdentity.currency),
       latestPrice: undefined,
       latestPriceDate: undefined,
@@ -4450,6 +4452,8 @@ export default function PortfolioApp({
         kind: draft.kind,
         instrumentType: isCfdPosition
           ? "CFD"
+          : draft.kind === "etf" && draft.fundType === "ETC"
+          ? "ETC"
           : quote?.instrumentType ??
             (draft.kind === "etf" && draft.instrumentIdentity?.instrumentType === "ETF"
               ? "ETF"
@@ -6150,6 +6154,16 @@ export default function PortfolioApp({
     // The history of the same operations differs between the modes.
     clearPortfolioHistoryRequestCache();
   };
+  const handleSetFundType = async (portfolioId: string, lotIds: string[], fundType: "ETF" | "ETC") => {
+    const scopeKey = operationScopeKeyRef.current;
+    const target = getCurrentOperationTarget(portfolioId, scopeKey);
+    const ids = new Set(lotIds);
+    await commitOperationPortfolioSnapshot(
+      { ...target, assets: target.assets.map((asset) => (ids.has(asset.id) && asset.kind === "etf" ? { ...asset, instrumentType: fundType } : asset)) },
+      portfolioId,
+      scopeKey
+    );
+  };
   const handleAddMissingDeposits = async (portfolioId: string) => {
     const target = portfoliosRef.current.find((portfolio) => portfolio.id === portfolioId);
     if (!target) throw new Error("Nie znaleziono portfela.");
@@ -6264,6 +6278,7 @@ export default function PortfolioApp({
     entryTargetPortfolio: entryTargetPortfolio ?? null,
     onSetCashMode: handleSetCashMode,
     onAddMissingDeposits: handleAddMissingDeposits,
+    onSetFundType: handleSetFundType,
     prefillAssetEntry,
     onLogout: () => { void handleLogout(); },
     displayedSyncError, assets: displayedAssets, sales: displayedSales, realizedAdjustments: displayedRealizedAdjustments, effectiveRealizedAdjustments, fxRates, verifiedFxCurrencies, groupedAssets,

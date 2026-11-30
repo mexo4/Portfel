@@ -13,6 +13,7 @@ export const PAGE_HELP: Record<WorkspaceRouteKey, readonly string[]> = {
     "Lista tego, co masz teraz. Kliknij pozycję, aby zobaczyć wykres z Twoimi zakupami i sprzedażami.",
     "„Dziś” to zmiana od poprzedniego zamknięcia. „Zysk bez dywidend” to wynik kursów i sprzedaży, bez dywidend, odsetek i opłat.",
     "„Dodaj transakcję” zapisuje kupno lub sprzedaż. Mexo nie składa zleceń giełdowych. CFD i krótka sprzedaż mają osobne zakładki.",
+    "ETF i ETC dodasz w tym samym rynku. Rodzaj notowanego funduszu zmienisz w jego podglądzie.",
   ],
   operations: [
     "Wszystkie zapisane transakcje i operacje, od najnowszych. Możesz je filtrować i szukać po walorze.",

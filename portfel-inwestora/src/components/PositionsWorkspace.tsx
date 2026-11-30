@@ -131,6 +131,38 @@ function useNarrow(query = "(max-width: 1100px)") {
   return isNarrow;
 }
 
+/** Whether a listed holding is an ETF or an ETC; the search cannot tell them apart. */
+function FundTypeChoice({ group }: { group: PortfolioAssetGroup }) {
+  const workspace = usePortfolioWorkspace();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const portfolioId = group.portfolioId ?? workspace.activePortfolioId;
+  const current = group.lots.some((lot) => lot.instrumentType === "ETC") ? "ETC" : "ETF";
+  const change = async (next: "ETF" | "ETC") => {
+    if (next === current) return;
+    setPending(true);
+    setError(null);
+    try {
+      await workspace.onSetFundType(portfolioId, group.lots.map((lot) => lot.id), next);
+    } catch {
+      setError("Nie udało się zapisać rodzaju. Spróbuj ponownie.");
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <div className="positions-fund-type">
+      <label>Rodzaj
+        <select value={current} disabled={pending} onChange={(event) => { void change(event.target.value === "ETC" ? "ETC" : "ETF"); }}>
+          <option value="ETF">ETF (fundusz)</option>
+          <option value="ETC">ETC (surowce, np. złoto)</option>
+        </select>
+      </label>
+      {error ? <span className="field-note field-note-error" role="alert">{error}</span> : <span className="field-note">Od rodzaju zależy podział w Strukturze i Raportach.</span>}
+    </div>
+  );
+}
+
 function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPortfolio: boolean }) {
   const workspace = usePortfolioWorkspace();
   const [range, setRange] = useState<RangeKey>("ALL");
@@ -195,6 +227,8 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
             <div><dt>{showPortfolio ? "Portfel" : "Zakupy"}</dt><dd>{showPortfolio ? group.portfolioName ?? "—" : group.lotsCount}</dd></div>
         </dl>
       )}
+
+      {group.kind === "etf" && !cfd ? <FundTypeChoice group={group} /> : null}
 
       {instrument ? (
         <section className="positions-card">

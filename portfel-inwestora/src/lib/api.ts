@@ -1,3 +1,4 @@
+import { keepChosenInstrumentType } from "@/lib/instrument-classification";
 import type {
   AuthenticatedUser,
   AssetKind,
@@ -601,7 +602,7 @@ export const mergeQuoteIntoPortfolioAsset = (
       latestPriceFetchedAt: quote.fetchedAt,
       previousClose: quote.previousClose ?? asset.previousClose,
       lastUpdatedAt: quote.fetchedAt,
-      instrumentType: quote.instrumentType ?? asset.instrumentType,
+      instrumentType: keepChosenInstrumentType(asset.instrumentType, quote.instrumentType),
     });
   }
 
@@ -622,7 +623,7 @@ export const mergeQuoteIntoPortfolioAsset = (
     bondMeta: quote.bondMeta ?? asset.bondMeta,
     lastUpdatedAt: quote.fetchedAt,
     name: quote.name ?? asset.name,
-    instrumentType: quote.instrumentType ?? asset.instrumentType,
+    instrumentType: keepChosenInstrumentType(asset.instrumentType, quote.instrumentType),
   });
 };
 

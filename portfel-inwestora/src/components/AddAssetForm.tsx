@@ -231,6 +231,19 @@ export default function AddAssetForm({
         </div>
       ) : null}
 
+      {variant === "asset" && draft.kind === "etf" ? (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="field">
+            <span>Rodzaj</span>
+            <select value={draft.fundType ?? "ETF"} onChange={(event) => onDraftChange({ ...draft, fundType: event.target.value === "ETC" ? "ETC" : "ETF" })}>
+              <option value="ETF">ETF (fundusz)</option>
+              <option value="ETC">ETC (surowce, np. złoto)</option>
+            </select>
+          </label>
+          <p className="field-note self-end">Wyszukiwarka nie odróżnia ETF od ETC. Podpowiadamy z nazwy, więc sprawdź na karcie produktu.</p>
+        </div>
+      ) : null}
+
       {variant === "cfd" ? (
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {onPickForexPair ? (

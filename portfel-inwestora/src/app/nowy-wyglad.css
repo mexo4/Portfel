@@ -671,6 +671,12 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .cash-question ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.6; }
 .cash-question-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* The kind of a listed holding, under its figures in the preview. */
+.workspace-shell .positions-fund-type { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.workspace-shell .positions-fund-type label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.workspace-shell .positions-fund-type select { width: auto; min-height: 32px; padding: 4px 8px; font-size: 13px; }
+.workspace-shell .positions-fund-type .field-note { margin: 0; }
+
 /* The pages of CFD and short sales. */
 .workspace-shell .derivative-intro { margin: 0 0 10px; }
 /* Columns as wide as their content: equal columns cut the buttons off. */

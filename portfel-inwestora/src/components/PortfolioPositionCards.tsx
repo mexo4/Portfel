@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUnitPrice } from "@/lib/cfd";
 import { useMemo, useState } from "react";
 import ManualAssetPriceDialog, {
   getManualAssetPriceUpdatedAt,
@@ -138,7 +139,7 @@ export default function PortfolioPositionCards({
             </header>
             <dl>
               <div><dt>Ilość</dt><dd className="portfolio-number">{formatNumber(group.quantity, group.kind === "crypto" ? 12 : 6)}</dd></div>
-              <div><dt>Kurs jednostkowy</dt><dd className="portfolio-number">{group.currentUnitPrice !== undefined ? formatCurrency(group.currentUnitPrice, group.marketCurrency) : "Brak kursu"}{isManualPrice ? <small className="block text-xs font-normal text-slate-500">Ręczna{manualPriceUpdatedAt ? ` · ${formatDateTime(manualPriceUpdatedAt)}` : ""}</small> : null}</dd></div>
+              <div><dt>Kurs jednostkowy</dt><dd className="portfolio-number">{group.currentUnitPrice !== undefined ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "Brak kursu"}{isManualPrice ? <small className="block text-xs font-normal text-slate-500">Ręczna{manualPriceUpdatedAt ? ` · ${formatDateTime(manualPriceUpdatedAt)}` : ""}</small> : null}</dd></div>
               <div><dt>Zysk %</dt><dd className={`portfolio-number ${getValueTone(group.hasBaseValuation ? group.profitLossPercent : undefined) ?? ""}`}>{group.hasBaseValuation ? formatSignedPercent(group.profitLossPercent) : group.hasCompleteQuote ? "Brak przeliczenia FX" : "Brak kursu"}</dd></div>
               <div><dt>{isCashSettledPosition ? "Wynik netto" : "Wartość"}</dt><dd className="portfolio-number">{group.hasBaseValuation ? formatCurrency(isCashSettledPosition ? group.profitLossBase : group.marketValueBase, baseCurrency) : group.hasCompleteQuote ? "Brak przeliczenia FX" : "Brak kursu"}</dd></div>
               <div><dt>Wynik dzienny</dt><dd className={`portfolio-number ${getValueTone(group.dailyChangeBase) ?? ""}`}>{group.dailyChangeBase === undefined ? "—" : formatSignedCurrency(group.dailyChangeBase, baseCurrency)}</dd></div>
@@ -157,7 +158,7 @@ export default function PortfolioPositionCards({
             ) : null}
             <details>
               <summary>Więcej informacji</summary>
-              <p>Średni zakup: <strong>{formatCurrency(group.averagePurchasePrice, group.averagePurchasePriceCurrency)}</strong></p>
+              <p>Średni zakup: <strong>{formatUnitPrice(group.averagePurchasePrice, group.averagePurchasePriceCurrency, group)}</strong></p>
               <p>Wartość w walucie notowania: <strong>{group.marketValueQuote !== undefined ? formatCurrency(group.marketValueQuote, group.marketCurrency) : "Brak kursu"}</strong></p>
               <div className="workspace-position-lots">
                 {group.lots.map((lot) => (

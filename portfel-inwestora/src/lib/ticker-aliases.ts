@@ -6,6 +6,7 @@ export {
   normalizeBrokerTicker,
   resolveTickerAlias,
   resolveTickerIdentity,
+  withoutBareTickers,
 } from "@/lib/ticker-normalizer";
 export type {
   TickerAliasResolution,

@@ -19,6 +19,23 @@ export type InstrumentClassificationInput = {
   name?: string | null;
 };
 
+/**
+ * Whether an exchange-traded listing is a fund (ETF) or a commodity certificate (ETC). The search
+ * source marks both as the same kind of product, so a name that says "ETC" is only a suggestion
+ * shown to the user, who decides.
+ */
+export type ExchangeProductType = "ETF" | "ETC";
+
+export const suggestExchangeProductType = (name: string, ...providerTypes: Array<string | undefined>): ExchangeProductType =>
+  [name, ...providerTypes].some((value) => /\b(ETC|exchange traded commodit(y|ies))\b/i.test(value ?? "")) ? "ETC" : "ETF";
+
+/**
+ * ETF or ETC is the holder's own choice: price sources do not tell the two apart (some call a gold
+ * ETC a share), and a remembered quote may carry the earlier choice. Neither may change it.
+ */
+export const keepChosenInstrumentType = <T extends string | undefined>(current: T, incoming: T): T =>
+  current === "ETF" || current === "ETC" ? current : incoming ?? current;
+
 export const normalizeProviderInstrumentType = (value: unknown): InstrumentType | undefined => {
   const normalized = typeof value === "string"
     ? value.trim().toLocaleUpperCase("en-US").replace(/[ _-]+/g, " ")
@@ -98,6 +115,8 @@ export const classifyInstrument = (input: InstrumentClassificationInput): Instru
   const identityIsVerified = hasStableIdentity(input.instrumentIdentity, input.isin);
 
   if (declared === "cfd") return "cfd";
+  // The listing is verified as exchange traded; that it is an ETC is the user's own choice.
+  if (declared === "etc" && (identityType === "etf" || !identityType)) return "etc";
 
   if (identityType && identityIsVerified) {
     // A trusted, venue-aware listing identity outranks a generic legacy type.

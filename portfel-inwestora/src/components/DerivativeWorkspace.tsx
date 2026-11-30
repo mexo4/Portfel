@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import CashModePanel from "@/components/CashModePanel";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { ENTRY_VARIANT_PATHS, getAssetEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide, type EntryVariant } from "@/lib/asset-entry-prefill";
-import { getCfdFigures, getQuantityUnit } from "@/lib/cfd";
+import { formatUnitPrice, getCfdFigures, getQuantityUnit } from "@/lib/cfd";
 import { createNumberFormat } from "@/lib/regional-format";
 import { formatCurrency } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ const TEXTS: Record<DerivativeVariant, { intro: string; empty: string; open: str
     open: "Otwarte pozycje CFD",
     close: "Zamknij",
     add: "Dołóż",
-    priceNote: "Kurs z rynku pobieramy dla instrumentów ze sprawdzonym źródłem (np. US100). Dla pozostałych, w tym par walutowych, kurs pochodzi z zaimportowanego pliku albo z ceny wpisanej ręcznie w Pozycjach.",
+    priceNote: "Kursy z rynku pobieramy dla par walutowych i US100; mogą różnić się od cen brokera o spread. Dla pozostałych CFD kurs pochodzi z zaimportowanego pliku albo z ceny wpisanej ręcznie w Pozycjach.",
   },
   short: {
     intro: "Krótka sprzedaż to sprzedaż pożyczonych walorów z zamiarem ich odkupu. Zarabiasz, gdy kurs spada. Do portfela liczy się tylko wynik.",
@@ -93,8 +93,8 @@ function OpenPositions({ variant }: { variant: DerivativeVariant }) {
                     {showPortfolio ? <td data-label="Portfel">{workspace.portfolios.find((item) => item.id === group.portfolioId)?.name ?? "—"}</td> : null}
                     {variant === "cfd" ? <td data-label="Kierunek">{group.positionDirection === "SHORT" ? "Short" : "Long"}</td> : null}
                     <td className="num" data-label={variant === "cfd" ? "Wolumen" : "Ilość"}>{quantityFormatter.format(group.quantity)} {getQuantityUnit(group.quantity, variant === "cfd")}</td>
-                    <td className="num" data-label="Cena otwarcia">{formatCurrency(group.averagePurchasePrice, group.averagePurchasePriceCurrency)}</td>
-                    <td className="num" data-label="Kurs">{price ? formatCurrency(price, group.marketCurrency) : "brak kursu"}</td>
+                    <td className="num" data-label="Cena otwarcia">{formatUnitPrice(group.averagePurchasePrice, group.averagePurchasePriceCurrency, group)}</td>
+                    <td className="num" data-label="Kurs">{price ? formatUnitPrice(price, group.marketCurrency, group) : "brak kursu"}</td>
                     <td className={`num ${group.hasCompleteQuote ? toneOf(group.profitLossBase) : ""}`} data-label="Wynik">{group.hasCompleteQuote ? <>{group.profitLossBase > 0 ? "+" : ""}{formatCurrency(group.profitLossBase, group.baseCurrency)}<small className="block">{percent > 0 ? "+" : ""}{percentFormatter.format(percent)}%{variant === "cfd" && getCfdFigures(group.lots).returnOnMarginPercent !== null ? " od depozytu" : ""}</small></> : "—"}</td>
                     <td className="derivative-actions">{lot ? <><Link href={hrefFor(lot.id, "sell", targetId)} prefetch={false} className="ghost-button">{texts.close}</Link><Link href={hrefFor(lot.id, "buy", targetId)} prefetch={false} className="ghost-button">{texts.add}</Link></> : null}</td>
                   </tr>

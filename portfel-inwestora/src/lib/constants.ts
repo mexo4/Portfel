@@ -92,7 +92,7 @@ export const SEARCH_MODE_OPTIONS: Array<{
   },
   {
     value: "etf",
-    label: "ETF",
+    label: "ETF i ETC",
     kind: "etf",
     provider: "eodhd",
     purchaseCurrency: "USD",

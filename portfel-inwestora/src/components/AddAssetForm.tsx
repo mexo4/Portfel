@@ -11,6 +11,7 @@ import TruncatedText from "@/components/TruncatedText";
 import { getMinimumSearchLength, getSearchPlaceholder } from "@/lib/search";
 import { getGpwWatchlistCanonicalKey, isWatchlistEligibleGpwResult } from "@/lib/watchlist";
 import type { EntryVariant } from "@/lib/asset-entry-prefill";
+import { COMMON_FOREX_PAIRS, getForexPair } from "@/lib/cfd";
 import type {
   AssetDraft,
   AssetSearchMode,
@@ -38,6 +39,8 @@ type AddAssetFormProps = {
   onQueryChange: (query: string) => void;
   onSymbolChange: (symbol: string) => void;
   onPickResult: (result: AssetSearchResult) => void;
+  /** On the CFD page: a currency pair chosen from the list. */
+  onPickForexPair?: (symbol: string) => void;
   watchlistKeys?: Set<string>;
   isWatchlistTogglePending?: boolean;
   watchlistError?: string | null;
@@ -106,6 +109,7 @@ export default function AddAssetForm({
   onQueryChange,
   onSymbolChange,
   onPickResult,
+  onPickForexPair,
   watchlistKeys,
   isWatchlistTogglePending = false,
   watchlistError,
@@ -165,6 +169,7 @@ export default function AddAssetForm({
   const isCfd = draft.instrumentType === "CFD";
   const isShort = draft.positionDirection === "SHORT";
   const isCashSettledPosition = isCfd || isShort;
+  const forexPair = isCfd ? getForexPair(draft.symbol) : null;
 
   const getListingLabel = (listing: EtfListing) =>
     [
@@ -226,8 +231,36 @@ export default function AddAssetForm({
         </div>
       ) : null}
 
+      {variant === "asset" && draft.kind === "etf" ? (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="field">
+            <span>Rodzaj</span>
+            <select value={draft.fundType ?? "ETF"} onChange={(event) => onDraftChange({ ...draft, fundType: event.target.value === "ETC" ? "ETC" : "ETF" })}>
+              <option value="ETF">ETF (fundusz)</option>
+              <option value="ETC">ETC (surowce, np. złoto)</option>
+            </select>
+          </label>
+          <p className="field-note self-end">Wyszukiwarka nie odróżnia ETF od ETC. Podpowiadamy z nazwy, więc sprawdź na karcie produktu.</p>
+        </div>
+      ) : null}
+
       {variant === "cfd" ? (
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {onPickForexPair ? (
+          <label className="field">
+            <span>Para walutowa (forex)</span>
+            <select
+              value={forexPair && COMMON_FOREX_PAIRS.includes(forexPair.symbol) ? forexPair.symbol : ""}
+              onChange={(event) => { if (event.target.value) onPickForexPair(event.target.value); }}
+            >
+              <option value="">Wybierz parę lub wyszukaj inny instrument</option>
+              {COMMON_FOREX_PAIRS.map((pair) => (
+                <option key={pair} value={pair}>{`${pair.slice(0, 3)}/${pair.slice(3)}`}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
         <label className="field">
           <span>Kierunek</span>
           <select
@@ -267,7 +300,11 @@ export default function AddAssetForm({
       </div>
       ) : null}
 
-      {variant === "cfd" ? (
+      {forexPair ? (
+        <p className="field-note mt-2">
+          Para {forexPair.base}/{forexPair.quote}: 1 lot to zwykle 100 000 {forexPair.base}, a kurs i wynik są w {forexPair.quote}. Sprawdź wielkość lota u swojego brokera.
+        </p>
+      ) : variant === "cfd" ? (
         <p className="field-note mt-2">
           Podaj mnożnik z umowy/specyfikacji brokera — Mexo nie zgaduje wielkości kontraktu ani depozytu zabezpieczającego.
           P/L uwzględnia kierunek, mnożnik i prowizje; finansowanie overnight nie jest tu automatycznie naliczane.
@@ -299,7 +336,7 @@ export default function AddAssetForm({
                 Wybrany listing: {getListingLabel(selectedEtfListing)}
               </small>
             ) : !isSearching && draft.symbol ? (
-              <small className="field-note">Wybrany ticker: {draft.symbol}{isPrefilled ? " (z Twojej pozycji). Aby wybrać inny walor, wpisz go w wyszukiwarce." : ""}</small>
+              <small className="field-note">{forexPair ? `Wybrana para: ${forexPair.base}/${forexPair.quote}` : `Wybrany ticker: ${draft.symbol}${isPrefilled ? " (z Twojej pozycji). Aby wybrać inny walor, wpisz go w wyszukiwarce." : ""}`}</small>
             ) : null}
             {!hasActiveSearchText && searchError ? (
               <small className="field-note field-note-error">{searchError}</small>
@@ -341,7 +378,7 @@ export default function AddAssetForm({
         </label>
 
         <label className="field">
-          <span>Cena transakcji (1 szt, {priceCurrency})</span>
+          <span>{forexPair ? `Kurs transakcji (${forexPair.quote} za 1 ${forexPair.base})` : `Cena transakcji (1 szt, ${priceCurrency})`}</span>
           <input
             type="number"
             min="0"

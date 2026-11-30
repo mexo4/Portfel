@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode
 import { CfdSourceNote, ChartEventNotes, ChartReportList, ChartStyleSwitch, InstrumentChartLegend, InstrumentPriceChartBody, RangePicker, useInstrumentChartData, type RangeKey } from "@/components/InstrumentChartsWorkspace";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { getAssetEntryHref, getDividendEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide } from "@/lib/asset-entry-prefill";
-import { getCfdFigures, getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
+import { formatUnitPrice, getCfdFigures, getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
 import { getCfdDailyPercent, getCfdHeldValue } from "@/lib/cfd-holding";
 import { getAssetClassGroup } from "@/lib/geographic-allocation";
 import { instrumentKeyOf, listChartInstruments } from "@/lib/instrument-chart";
@@ -47,6 +47,10 @@ const formatPercent = (value: number | null | undefined) => (typeof value === "n
 const tone = (value: number | null | undefined) => (typeof value === "number" ? (value > 0.004 ? "tone-positive" : value < -0.004 ? "tone-negative" : undefined) : undefined);
 const signed = (value: number, currency: string) => `${value > 0 ? "+" : ""}${formatCurrency(value, currency)}`;
 const DAY_MS = 86_400_000;
+
+/** A row's "Dziś": the price move, turned round for a short, which loses when the price rises. */
+const getRowDailyPercent = (group: PortfolioAssetGroup) =>
+  typeof group.dailyChangePercent === "number" && group.positionDirection === "SHORT" ? -group.dailyChangePercent : group.dailyChangePercent;
 
 const rowId = (group: PortfolioAssetGroup) => `${group.portfolioId ?? "p"}|${group.key}`;
 const isCfdGroup = (group: PortfolioAssetGroup) => group.instrumentType === "CFD";
@@ -127,6 +131,38 @@ function useNarrow(query = "(max-width: 1100px)") {
   return isNarrow;
 }
 
+/** Whether a listed holding is an ETF or an ETC; the search cannot tell them apart. */
+function FundTypeChoice({ group }: { group: PortfolioAssetGroup }) {
+  const workspace = usePortfolioWorkspace();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const portfolioId = group.portfolioId ?? workspace.activePortfolioId;
+  const current = group.lots.some((lot) => lot.instrumentType === "ETC") ? "ETC" : "ETF";
+  const change = async (next: "ETF" | "ETC") => {
+    if (next === current) return;
+    setPending(true);
+    setError(null);
+    try {
+      await workspace.onSetFundType(portfolioId, group.lots.map((lot) => lot.id), next);
+    } catch {
+      setError("Nie udało się zapisać rodzaju. Spróbuj ponownie.");
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <div className="positions-fund-type">
+      <label>Rodzaj
+        <select value={current} disabled={pending} onChange={(event) => { void change(event.target.value === "ETC" ? "ETC" : "ETF"); }}>
+          <option value="ETF">ETF (fundusz)</option>
+          <option value="ETC">ETC (surowce, np. złoto)</option>
+        </select>
+      </label>
+      {error ? <span className="field-note field-note-error" role="alert">{error}</span> : <span className="field-note">Od rodzaju zależy podział w Strukturze i Raportach.</span>}
+    </div>
+  );
+}
+
 function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPortfolio: boolean }) {
   const workspace = usePortfolioWorkspace();
   const [range, setRange] = useState<RangeKey>("ALL");
@@ -152,7 +188,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
         <div>
           <h2>{group.name} <span>{group.symbol}</span></h2>
           <p>
-            {typeof group.currentUnitPrice === "number" ? formatCurrency(group.currentUnitPrice, group.marketCurrency) : "brak kursu"}
+            {typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}
             {group.hasDailyChange ? <> <span className={tone(group.dailyChangePercent)}>{formatPercent(group.dailyChangePercent)}</span></> : null}
             {group.latestPriceDate ? <> · kurs z {formatDate(group.latestPriceDate)}{cfd ? (quoteSource ? ` (z ${quoteSource.label})` : " (z pliku brokera lub ręczny)") : ""}</> : null}
           </p>
@@ -175,7 +211,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
             <div><dt>Depozyt</dt><dd>{cfd.margin === null ? "—" : formatCurrency(round(cfd.margin), group.marketCurrency)}</dd></div>
             <div><dt>Wielkość pozycji</dt><dd>{cfd.exposure === null ? "—" : formatCurrency(cfd.exposure, group.marketCurrency)}</dd></div>
             <div><dt>Ilość</dt><dd>{qty.format(group.quantity)}</dd></div>
-            <div><dt>Cena otwarcia</dt><dd>{formatCurrency(group.averagePurchasePrice, group.averagePurchasePriceCurrency)}</dd></div>
+            <div><dt>Cena otwarcia</dt><dd>{formatUnitPrice(group.averagePurchasePrice, group.averagePurchasePriceCurrency, group)}</dd></div>
           </dl>
           {cfd.margin === null ? <p className="field-note">Dźwignia i depozyt pojawią się po imporcie eksportu XTB z tą otwartą pozycją.</p> : null}
         </>
@@ -191,6 +227,8 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
             <div><dt>{showPortfolio ? "Portfel" : "Zakupy"}</dt><dd>{showPortfolio ? group.portfolioName ?? "—" : group.lotsCount}</dd></div>
         </dl>
       )}
+
+      {group.kind === "etf" && !cfd ? <FundTypeChoice group={group} /> : null}
 
       {instrument ? (
         <section className="positions-card">
@@ -236,7 +274,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
                   <tr key={lot.id}>
                     <td>{formatDate(lot.purchaseDate)}</td>
                     <td className="num">{qty.format(lot.quantity)}</td>
-                    <td className="num">{formatCurrency(lot.purchasePrice, lot.purchasePriceCurrency ?? lot.purchaseCurrency)}</td>
+                    <td className="num">{formatUnitPrice(lot.purchasePrice, lot.purchasePriceCurrency ?? lot.purchaseCurrency, lot)}</td>
                     {cfd ? null : <>
                       <td className="num lot-fee">{formatCurrency(lot.feePln ?? 0, "PLN")}</td>
                       <td className="num">{result ? formatCurrency(result.value, base) : "—"}</td>
@@ -352,7 +390,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
                             {isNarrow ? null : <td className="positions-actions-cell"><RowActions group={group} showPortfolio={showPortfolio} hasAnalysis={chartInstrumentKeys.has(instrumentKeyOf(group))} /></td>}
                             {/* No share for a CFD: its deposit is already counted in the cash. */}
                             <td className="num">{!isCfdGroup(group) ? <>{formatCurrency(group.marketValueBase, base)}<small>{pct.format(share)}%</small></> : cfdValue === null ? <>—<small>CFD</small></> : <>{formatCurrency(cfdValue, base)}<small>depozyt + wynik</small></>}</td>
-                            <td className={`num ${tone(group.dailyChangePercent) ?? ""}`}>{group.hasDailyChange ? formatPercent(group.dailyChangePercent) : "—"}</td>
+                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}</td>
                             <td className={`num ${tone(group.profitLossBase) ?? ""}`}>{signed(group.profitLossBase, base)}<small>{formatPercent(rowReturnPercent(group))}</small></td>
                           </tr>
                           {isNarrow && isSelected ? (

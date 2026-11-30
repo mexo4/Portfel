@@ -346,6 +346,8 @@ export type PortfolioAsset = {
 };
 
 export type AssetDraft = {
+  /** For an exchange-traded listing: a fund (ETF) or a commodity certificate (ETC). */
+  fundType?: "ETF" | "ETC";
   kind: AssetKind;
   /** Optional explicit derivative classification for a manually entered underlying. */
   instrumentType?: InstrumentType;

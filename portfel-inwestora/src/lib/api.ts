@@ -1,3 +1,4 @@
+import { keepChosenInstrumentType } from "@/lib/instrument-classification";
 import type {
   AuthenticatedUser,
   AssetKind,
@@ -601,7 +602,7 @@ export const mergeQuoteIntoPortfolioAsset = (
       latestPriceFetchedAt: quote.fetchedAt,
       previousClose: quote.previousClose ?? asset.previousClose,
       lastUpdatedAt: quote.fetchedAt,
-      instrumentType: quote.instrumentType ?? asset.instrumentType,
+      instrumentType: keepChosenInstrumentType(asset.instrumentType, quote.instrumentType),
     });
   }
 
@@ -622,7 +623,7 @@ export const mergeQuoteIntoPortfolioAsset = (
     bondMeta: quote.bondMeta ?? asset.bondMeta,
     lastUpdatedAt: quote.fetchedAt,
     name: quote.name ?? asset.name,
-    instrumentType: quote.instrumentType ?? asset.instrumentType,
+    instrumentType: keepChosenInstrumentType(asset.instrumentType, quote.instrumentType),
   });
 };
 
@@ -1090,10 +1091,17 @@ export const resetPassword = async (payload: { token: string; password: string }
   });
 };
 
-export const changePassword = async (payload: {
-  currentPassword: string;
-  newPassword: string;
-}) => {
+/** Sends the code that confirms a password change; the token goes back with the code. */
+export const requestPasswordChangeCode = async () =>
+  requestJson<{ challenge: string; previewCode?: string }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ action: "send-code" }),
+  });
+
+/** Confirmed either by the current password or by the code from the e-mail. */
+export const changePassword = async (
+  payload: { newPassword: string } & ({ currentPassword: string } | { challenge: string; code: string })
+) => {
   return requestJson<{ success: boolean }>("/api/auth/change-password", {
     method: "POST",
     body: JSON.stringify(payload),

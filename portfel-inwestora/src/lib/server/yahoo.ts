@@ -1,4 +1,5 @@
 import { inferCurrencyFromSymbol, normalizeSymbol } from "@/lib/ticker";
+import { withoutBareTickers } from "@/lib/ticker-normalizer";
 import { normalizeProviderInstrumentType } from "@/lib/instrument-classification";
 import { logProviderHttpFailure } from "@/lib/server/provider-diagnostics";
 import { normalizeText, round, toCurrencyCode, uniqueBy } from "@/lib/utils";
@@ -406,12 +407,20 @@ const fetchYahooQuoteUncached = async ({
   requestedSymbol: string;
   fallbackCurrency: CurrencyCode;
 }) => {
-  const quote = await firstNonNull([
-    fetchYahooQuoteSummary(candidates, requestedSymbol, fallbackCurrency),
-    ...candidates.map((candidate) =>
-      fetchYahooChartQuote(candidate, requestedSymbol, fallbackCurrency)
-    ),
-  ]);
+  // The listing asked for comes first; the other spellings are asked only when it has no quote,
+  // so the fastest answer cannot put another instrument in its place.
+  const [preferred, ...others] = candidates;
+  let quote = preferred
+    ? await firstNonNull([
+        fetchYahooQuoteSummary([preferred], requestedSymbol, fallbackCurrency),
+        fetchYahooChartQuote(preferred, requestedSymbol, fallbackCurrency),
+      ])
+    : null;
+
+  for (const other of others) {
+    if (quote) break;
+    quote = await firstNonNull([fetchYahooChartQuote(other, requestedSymbol, fallbackCurrency)]);
+  }
 
   if (!quote) {
     return null;
@@ -571,9 +580,14 @@ export const fetchYahooQuote = async ({
   providerId?: string;
   fallbackCurrency: CurrencyCode;
 }): Promise<AssetQuote | null> => {
-  const candidates = uniqueBy(
-    [providerId, symbol].filter((item): item is string => Boolean(item?.trim())).map(normalizeSymbol),
-    (item) => item
+  // To Yahoo the letters alone mean a US listing.
+  const candidates = withoutBareTickers(
+    uniqueBy(
+      [providerId, symbol].filter((item): item is string => Boolean(item?.trim())).map(normalizeSymbol),
+      (item) => item
+    ),
+    providerId,
+    ["US"]
   );
 
   for (const candidate of candidates) {

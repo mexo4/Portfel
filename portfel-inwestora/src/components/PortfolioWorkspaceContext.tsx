@@ -62,6 +62,8 @@ export type PortfolioWorkspaceValue = {
   /** The portfolio a transaction entered now would go to. */
   entryTargetPortfolio: InvestmentPortfolio | null;
   onSetCashMode: (portfolioId: string, mode: "tracked" | "off") => Promise<void>;
+  /** Marks listed holdings as an ETF or an ETC. */
+  onSetFundType: (portfolioId: string, lotIds: string[], fundType: "ETF" | "ETC") => Promise<void>;
   /** Adds the deposits that cover the days on which the cash runs below zero. */
   onAddMissingDeposits: (portfolioId: string) => Promise<void>;
   prefillAssetEntry: (input: { lotId: string | null; targetPortfolioId: string | null; side: "buy" | "sell"; again?: boolean }) => void;

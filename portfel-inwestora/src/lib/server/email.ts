@@ -195,18 +195,32 @@ export const sendVerificationEmail = (email: string, verificationUrl: string) =>
       "Jeśli nie zakładałeś konta w Mexo, możesz bezpiecznie zignorować tę wiadomość.",
   });
 
-export const sendSignInCodeEmail = (email: string, code: string, purpose: "login" | "enable-two-factor", origin: string) =>
+const CODE_EMAILS = {
+  login: {
+    subject: "Kod logowania – Mexo",
+    title: "Twój kod logowania",
+    securityNote: "Jeśli to nie Ty się logujesz, ktoś zna Twoje hasło. Ustaw nowe przez „Nie pamiętasz hasła?”. Nikomu nie podawaj tego kodu.",
+  },
+  "enable-two-factor": {
+    subject: "Włączanie kodu przy logowaniu – Mexo",
+    title: "Potwierdź włączenie kodu przy logowaniu",
+    securityNote: "Jeśli to nie Ty zmieniasz ustawienia, ustaw nowe hasło. Nikomu nie podawaj tego kodu.",
+  },
+  "change-password": {
+    subject: "Kod do zmiany hasła – Mexo",
+    title: "Potwierdź zmianę hasła",
+    securityNote: "Jeśli to nie Ty zmieniasz hasło, ktoś korzysta z Twojego zalogowanego konta. Ustaw nowe przez „Nie pamiętasz hasła?”: wyloguje to wszystkie urządzenia. Nikomu nie podawaj tego kodu.",
+  },
+} as const;
+
+export const sendSignInCodeEmail = (email: string, code: string, purpose: keyof typeof CODE_EMAILS, origin: string) =>
   sendActionEmail({
     to: email,
-    subject: purpose === "login" ? "Kod logowania – Mexo" : "Włączanie kodu przy logowaniu – Mexo",
-    title: purpose === "login" ? "Twój kod logowania" : "Potwierdź włączenie kodu przy logowaniu",
+    ...CODE_EMAILS[purpose],
     intro: "Wpisz ten kod w Mexo. Działa przez 10 minut i tylko raz.",
     code,
     buttonLabel: "Otwórz Mexo",
     buttonUrl: `${origin}/login`,
-    securityNote: purpose === "login"
-      ? "Jeśli to nie Ty się logujesz, ktoś zna Twoje hasło. Ustaw nowe przez „Nie pamiętasz hasła?”. Nikomu nie podawaj tego kodu."
-      : "Jeśli to nie Ty zmieniasz ustawienia, ustaw nowe hasło. Nikomu nie podawaj tego kodu.",
   });
 
 export const sendLoginNoticeEmail = (email: string, details: { when: string; device: string; method: string; resetUrl: string }) =>

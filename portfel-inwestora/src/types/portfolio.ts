@@ -950,6 +950,8 @@ export type PortfolioHistoryResponse = {
   salesWithoutCashRecord?: number;
   /** External cash movements needed for money-weighted return (XIRR). */
   externalCashFlows?: PortfolioExternalCashFlow[];
+  /** Each day's value in named parts; only built when asked for (the OKI simulation). */
+  dailyBuckets?: Array<{ date: string; values: Record<string, number> }>;
   assetSeries: PortfolioAssetHistorySeries[];
   benchmarkSeries: PortfolioBenchmarkHistorySeries[];
 };

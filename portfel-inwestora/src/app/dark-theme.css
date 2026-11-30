@@ -1318,6 +1318,8 @@ html[data-theme="dark"] .workspace-shell[data-icon-set="pastel"] .workspace-side
 html[data-theme="dark"] .workspace-shell[data-icon-set="pastel"] .workspace-sidebar-nav [data-group="tools"] .workspace-nav-glyph { color: #d8cff2; }
 html[data-theme="dark"] .workspace-shell .dividends-by-instrument { --dbi-1: #82ceff; --dbi-2: #ffa66f; --dbi-3: #6ae4c2; --dbi-4: #7f3a00; --dbi-5: #ffa6ce; --dbi-6: #85e583; --dbi-7: #c1b3ff; --dbi-8: #ff958d; --dbi-other: #959fad; }
 html[data-theme="dark"] .workspace-shell .dividends-by-instrument-legend { color: var(--muted); }
+html[data-theme="dark"] .workspace-shell .oki-report { --oki-belka: #ff958d; --oki-oki: #82ceff; }
+html[data-theme="dark"] .workspace-shell .oki-legend { color: var(--muted); }
 html[data-theme="dark"] .workspace-shell .cash-mode-choice label,
 html[data-theme="dark"] .portfolio-create-modal .cash-mode-choice label { border-color: var(--line); background-color: var(--surface); background-image: none; }
 html[data-theme="dark"] .workspace-shell .cash-mode-choice label.is-active,

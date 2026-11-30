@@ -174,7 +174,7 @@ const securityTransaction = (
   return { ...base, treatment: "shares", revenue, revenuePln, costPln, incomePln: round(revenuePln - costPln, 2), missingRates };
 };
 
-const isForeignDividend = (dividend: PortfolioDividend) => {
+export const isForeignDividend = (dividend: PortfolioDividend) => {
   const country = (dividend.country ?? "").trim().toUpperCase();
   if (country && country !== "PL" && country !== "POLSKA" && country !== "POLAND") return true;
   return !country && (dividend.currency ?? "PLN") !== "PLN";

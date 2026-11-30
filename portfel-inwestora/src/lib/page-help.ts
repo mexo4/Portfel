@@ -125,6 +125,12 @@ export const PAGE_HELP: Record<WorkspaceRouteKey, readonly string[]> = {
     "Zestawienie pomocne przy PIT-38: sprzedaże i dywidendy zagraniczne po kursach NBP, koszt według FIFO.",
     "To nie jest porada podatkowa. Na dole strony jest opisane, co zostało policzone, a co pominięte.",
   ],
+  oki: [
+    "Porównuje dwa podatki od tych samych portfeli rok po roku: podatek Belki na zwykłym koncie i coroczny podatek od wartości aktywów na koncie OKI.",
+    "OKI działa od 2027 roku, więc wcześniejsze lata są hipotetyczne. Podatek OKI płaci się od wartości ponad zwolnienie, także gdy rok kończy się stratą.",
+    "Zwolnienie mają tylko niektóre aktywa, np. polskie akcje i złoty na koncie, a akcje zagraniczne nie. Na dole strony widać, do której grupy trafił każdy walor.",
+    "To symulacja, a nie rozliczenie ani porada podatkowa.",
+  ],
   fire: [
     "Pokazuje, jaki kapitał pozwoliłby żyć z oszczędności i za ile lat możesz go mieć.",
     "To symulacja przy założonych przez Ciebie stopach zwrotu i inflacji, a nie prognoza.",

@@ -13,6 +13,7 @@ export type WorkspaceRouteKey =
   | "reports"
   | "assetCharts"
   | "taxes"
+  | "oki"
   | "instruments"
   | "watchlist"
   | "espi"
@@ -70,6 +71,7 @@ export const getWorkspaceRoute = (pathname: string | null): WorkspaceRouteKey =>
   if (pathname.startsWith("/market/dividend-calendar")) return "dividendCalendar";
   if (pathname.startsWith("/market/calendar-subscriptions")) return "calendarFeeds";
   if (pathname.startsWith("/tools/taxes")) return "taxes";
+  if (pathname.startsWith("/tools/oki")) return "oki";
   if (pathname.startsWith("/analytics/benchmarks")) return "charts";
   if (pathname.startsWith("/market/instruments")) return "instruments";
   if (pathname.startsWith("/market/watchlist")) return "watchlist";

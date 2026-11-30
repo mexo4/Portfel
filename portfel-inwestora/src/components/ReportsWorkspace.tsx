@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from "recharts";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { usePageView } from "@/components/usePageView";
+import WatchlistHeatmap from "@/components/WatchlistHeatmap";
+import { HeatmapNode, HEAT_NEUTRAL, heatColor } from "@/components/heatmap-tiles";
 import { useWorkspaceHistory } from "@/components/useWorkspaceHistory";
 import {
   buildHeatmapCells,
@@ -22,7 +24,6 @@ import { createNumberFormat } from "@/lib/regional-format";
 
 const POSITIVE = "#087657";
 const NEGATIVE = "#b42318";
-const NEUTRAL = "#e7e1d7";
 const AXIS = { fill: "#7b8895", fontSize: 11, fontWeight: 700 };
 
 const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -87,42 +88,8 @@ function ProfitTable({ report, firstColumn, caption }: { report: ProfitGroupRepo
 // Heat map
 
 type HeatMode = "daily" | "total";
-
-/** Gray at zero, deeper green or red with the size of the move, full at `cap` percent. */
-const heatColor = (value: number | null, cap: number) => {
-  if (value === null) return { fill: NEUTRAL, text: "#142330" };
-  const intensity = Math.min(1, Math.abs(value) / cap);
-  const [r, g, b] = value >= 0 ? [8, 118, 87] : [180, 35, 24];
-  const [nr, ng, nb] = [231, 225, 215];
-  const mix = (from: number, to: number) => Math.round(from + (to - from) * (0.18 + 0.82 * intensity));
-  return { fill: `rgb(${mix(nr, r)}, ${mix(ng, g)}, ${mix(nb, b)})`, text: intensity > 0.45 ? "#ffffff" : "#142330" };
-};
-
-// Treemap passes the cell size as `value`, so the colour value travels as `change`.
-type TreemapNodeProps = { x?: number; y?: number; width?: number; height?: number; symbol?: string; name?: string; change?: number | null; cap?: number; depth?: number };
-
-function HeatmapNode(props: TreemapNodeProps) {
-  const { x = 0, y = 0, width = 0, height = 0, symbol, change = null, cap = 3, depth } = props;
-  if (depth === 0 || width <= 0 || height <= 0) return null;
-  const color = heatColor(change, cap);
-  const showSymbol = width > 46 && height > 26;
-  const showValue = width > 56 && height > 42;
-  return (
-    <g>
-      <rect x={x} y={y} width={width} height={height} rx={6} fill={color.fill} stroke="#fffdf8" strokeWidth={2} />
-      {showSymbol ? (
-        <text x={x + width / 2} y={y + height / 2 - (showValue ? 7 : 0)} textAnchor="middle" dominantBaseline="middle" fill={color.text} fontSize={Math.min(16, Math.max(11, width / 7))} fontWeight={800}>
-          {(symbol ?? "").replace(/\.(PL|WA|US|DE|UK|L)$/i, "")}
-        </text>
-      ) : null}
-      {showValue ? (
-        <text x={x + width / 2} y={y + height / 2 + 11} textAnchor="middle" dominantBaseline="middle" fill={color.text} fontSize={11} fontWeight={700}>
-          {formatPercent(change)}
-        </text>
-      ) : null}
-    </g>
-  );
-}
+/** Whose companies the map shows. The portfolio is what it opens with. */
+type HeatGroup = "portfolio" | "watchlist";
 
 function HeatmapTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: HeatmapCell }> }) {
   const cell = active ? payload?.[0]?.payload : undefined;
@@ -140,6 +107,7 @@ function HeatmapTooltip({ active, payload }: { active?: boolean; payload?: Array
 
 export function PortfolioHeatmap() {
   const { groupedAssets } = usePortfolioWorkspace();
+  const [group, setGroup] = useState<HeatGroup>("portfolio");
   const [mode, setMode] = useState<HeatMode>("daily");
   const cells = useMemo(() => buildHeatmapCells(groupedAssets), [groupedAssets]);
   const cap = mode === "daily" ? 3 : 40;
@@ -150,14 +118,23 @@ export function PortfolioHeatmap() {
       <div className="risk-section-heading">
         <div>
           <p className="eyebrow">Mapa cieplna</p>
-          <h2 className="section-title">Portfel na jednym obrazku</h2>
+          <h2 className="section-title">{group === "portfolio" ? "Portfel na jednym obrazku" : "Obserwowane na jednym obrazku"}</h2>
         </div>
-        <div className="risk-period-selector" role="group" aria-label="Kolor pola">
-          <button type="button" className={mode === "daily" ? "is-active" : ""} aria-pressed={mode === "daily"} onClick={() => setMode("daily")}>Dzisiejsza zmiana</button>
-          <button type="button" className={mode === "total" ? "is-active" : ""} aria-pressed={mode === "total"} onClick={() => setMode("total")}>Wynik od zakupu</button>
-        </div>
+        <label className="field heatmap-group-field">
+          <span>Spółki na mapie</span>
+          <select value={group} onChange={(event) => setGroup(event.target.value === "watchlist" ? "watchlist" : "portfolio")}>
+            <option value="portfolio">Portfel</option>
+            <option value="watchlist">Obserwowane</option>
+          </select>
+        </label>
+        {group === "portfolio" ? (
+          <div className="risk-period-selector" role="group" aria-label="Kolor pola">
+            <button type="button" className={mode === "daily" ? "is-active" : ""} aria-pressed={mode === "daily"} onClick={() => setMode("daily")}>Dzisiejsza zmiana</button>
+            <button type="button" className={mode === "total" ? "is-active" : ""} aria-pressed={mode === "total"} onClick={() => setMode("total")}>Wynik od zakupu</button>
+          </div>
+        ) : null}
       </div>
-      {cells.length === 0 ? (
+      {group === "watchlist" ? <WatchlistHeatmap /> : cells.length === 0 ? (
         <p className="empty-row mt-4">Mapa pojawi się, gdy portfel będzie miał wycenione pozycje.</p>
       ) : (
         <>
@@ -170,7 +147,7 @@ export function PortfolioHeatmap() {
           </div>
           <div className="report-heat-legend" aria-hidden="true">
             <span>{formatPercent(-cap)} lub mniej</span>
-            <i style={{ background: `linear-gradient(90deg, ${heatColor(-cap, cap).fill}, ${NEUTRAL}, ${heatColor(cap, cap).fill})` }} />
+            <i style={{ background: `linear-gradient(90deg, ${heatColor(-cap, cap).fill}, ${HEAT_NEUTRAL}, ${heatColor(cap, cap).fill})` }} />
             <span>{formatPercent(cap)} lub więcej</span>
           </div>
           <p className="field-note">Wielkość pola to wartość pozycji. Ten sam walor w kilku portfelach jest jednym polem. Szare pole: brak dzisiejszego notowania.</p>

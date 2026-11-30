@@ -85,6 +85,7 @@ export const PAGE_HELP: Record<WorkspaceRouteKey, readonly string[]> = {
   ],
   heatmap: [
     "Każde pole to walor: wielkość pola odpowiada jego wartości, a kolor zmianie kursu.",
+    "W „Spółki na mapie” możesz przełączyć na Obserwowane: tam pola są równe, a kolor pokazuje dzisiejszą zmianę. Mapa zawsze otwiera się na portfelu.",
   ],
   assetQuotes: [
     "Zmiany kursów Twoich walorów w różnych okresach, w walucie notowania, bez dywidend.",

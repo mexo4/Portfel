@@ -343,6 +343,41 @@ export const buildHeatmapCells = (groups: PortfolioAssetGroup[]): HeatmapCell[] 
     .sort((left, right) => right.valuePln - left.valuePln);
 };
 
+export type WatchlistHeatmapCell = {
+  key: string;
+  name: string;
+  symbol: string;
+  price: number | null;
+  currency: string;
+  priceDate?: string;
+  dailyChangePercent: number | null;
+};
+
+/**
+ * The watched companies as tiles, with the day's move counted as for a holding: the last price
+ * against the previous close. Nothing is held, so every tile is the same size.
+ */
+export const buildWatchlistHeatmapCells = (
+  items: Array<{ canonicalKey: string; name: string; symbol: string; marketCurrency: string }>,
+  quotes: ReadonlyMap<string, { price: number; previousClose?: number; priceDate?: string; marketCurrency: string } | null>
+): WatchlistHeatmapCell[] =>
+  items
+    .map((item) => {
+      const quote = quotes.get(item.canonicalKey);
+      const price = quote && quote.price > 0 ? quote.price : null;
+      const previous = quote?.previousClose;
+      return {
+        key: item.canonicalKey,
+        name: item.name,
+        symbol: item.symbol,
+        price,
+        currency: quote?.marketCurrency ?? item.marketCurrency,
+        priceDate: quote?.priceDate,
+        dailyChangePercent: price !== null && previous !== undefined && previous > 0 ? round(((price - previous) / previous) * 100, 2) : null,
+      };
+    })
+    .sort((left, right) => (right.dailyChangePercent ?? -Infinity) - (left.dailyChangePercent ?? -Infinity) || left.name.localeCompare(right.name, "pl"));
+
 // ---------------------------------------------------------------------------------------------
 // Return of each period (the "volatility" bars)
 

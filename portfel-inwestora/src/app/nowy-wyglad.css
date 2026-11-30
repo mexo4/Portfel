@@ -643,6 +643,9 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .workspace-shell .dividends-by-instrument-legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 @media (min-width: 768px) { .workspace-shell .dividends-by-instrument-table { table-layout: auto; width: 100%; } .workspace-shell .dividends-by-instrument-table td:first-child { width: 100%; } .workspace-shell .dividends-by-instrument-table .num { white-space: nowrap; } }
 
+/* The heat map's choice of companies, beside the title. */
+.workspace-shell .heatmap-group-field { min-width: 180px; margin-left: auto; }
+
 /* The OKI simulation: two fixed series, the capital gains tax and the OKI tax. */
 .workspace-shell .oki-report { --oki-belka: #ec4647; --oki-oki: #257de0; }
 .workspace-shell .oki-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 12px; }

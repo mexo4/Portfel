@@ -19,8 +19,10 @@ test("a name or a provider's type that says ETC suggests ETC, anything else ETF"
   assert.equal(suggestExchangeProductType("Betcoin Fund"), "ETF", "only the whole word");
 });
 
-test("the chosen ETC is not turned back into an ETF by quotes", () => {
+test("quotes and remembered quotes never change the chosen ETF or ETC", () => {
   assert.equal(keepChosenInstrumentType("ETC", "ETF"), "ETC");
+  assert.equal(keepChosenInstrumentType("ETC", "STOCK"), "ETC");
+  assert.equal(keepChosenInstrumentType("ETF", "ETC"), "ETF");
   assert.equal(keepChosenInstrumentType("ETC", undefined), "ETC");
   assert.equal(keepChosenInstrumentType("ETF", undefined), "ETF");
   assert.equal(keepChosenInstrumentType("STOCK", "ETF"), "ETF");

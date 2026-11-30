@@ -29,9 +29,12 @@ export type ExchangeProductType = "ETF" | "ETC";
 export const suggestExchangeProductType = (name: string, ...providerTypes: Array<string | undefined>): ExchangeProductType =>
   [name, ...providerTypes].some((value) => /\b(ETC|exchange traded commodit(y|ies))\b/i.test(value ?? "")) ? "ETC" : "ETF";
 
-/** A quote or a stored copy calls every listing an ETF; that must not undo the user's "ETC". */
+/**
+ * ETF or ETC is the holder's own choice: price sources do not tell the two apart (some call a gold
+ * ETC a share), and a remembered quote may carry the earlier choice. Neither may change it.
+ */
 export const keepChosenInstrumentType = <T extends string | undefined>(current: T, incoming: T): T =>
-  current === "ETC" && (incoming === undefined || incoming === "ETF") ? current : incoming ?? current;
+  current === "ETF" || current === "ETC" ? current : incoming ?? current;
 
 export const normalizeProviderInstrumentType = (value: unknown): InstrumentType | undefined => {
   const normalized = typeof value === "string"

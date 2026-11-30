@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
-import { getQuantityUnit } from "@/lib/cfd";
+import { formatUnitPrice, getQuantityUnit } from "@/lib/cfd";
 import { buildClosedInvestments, listImportedCfdCloses, type ClosedInvestmentTrade } from "@/lib/closed-investments";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { InvestmentPortfolio } from "@/types/portfolio";
@@ -29,7 +29,7 @@ function TradeDetails({ trades, showPortfolio }: { trades: ClosedInvestmentTrade
           <header>
             <strong>{trade.cfd ? "Zamknięcie CFD" : TRANSACTION_LABELS[trade.transactionKind]} {formatDate(trade.saleDate)}</strong>
             <span>
-              {quantityFormatter.format(trade.quantity)} {getQuantityUnit(trade.quantity, Boolean(trade.cfd))} po{formatCurrency(trade.salePrice, trade.saleCurrency)}
+              {quantityFormatter.format(trade.quantity)} {getQuantityUnit(trade.quantity, Boolean(trade.cfd))} po {formatUnitPrice(trade.salePrice, trade.saleCurrency, { instrumentType: trade.cfd ? "CFD" : trade.instrumentType, symbol: trade.symbol })}
               {trade.direction === "SHORT" ? " · short" : trade.cfd ? " · long" : ""}
               {trade.cfd?.leverage ? ` · dźwignia 1:${quantityFormatter.format(trade.cfd.leverage)}` : ""}
               {showPortfolio ? ` · ${trade.portfolioName}` : ""}
@@ -45,7 +45,7 @@ function TradeDetails({ trades, showPortfolio }: { trades: ClosedInvestmentTrade
             <ul aria-label={trade.cfd ? "Otwarcie pozycji" : "Zamknięte zakupy (FIFO)"}>
               {trade.lots.map((lot) => (
                 <li key={`${trade.id}-${lot.lotId}-${lot.purchaseDate}`}>
-                  {quantityFormatter.format(lot.quantity)} {trade.cfd ? `${getQuantityUnit(lot.quantity, true)}, otwarcie` : "szt. kupione"} {formatDate(lot.purchaseDate)} po {formatCurrency(lot.purchasePrice, lot.priceCurrency)}
+                  {quantityFormatter.format(lot.quantity)} {trade.cfd ? `${getQuantityUnit(lot.quantity, true)}, otwarcie` : "szt. kupione"} {formatDate(lot.purchaseDate)} po {formatUnitPrice(lot.purchasePrice, lot.priceCurrency, { instrumentType: trade.cfd ? "CFD" : trade.instrumentType, symbol: trade.symbol })}
                   <span>{trade.cfd ? "" : <> · koszt {formatCurrency(lot.investedPln, "PLN")}{lot.buyFeePln > 0 ? ` (w tym prowizja ${formatCurrency(lot.buyFeePln, "PLN")})` : ""}</>} · {formatDays(lot.holdingDays)}</span>
                 </li>
               ))}

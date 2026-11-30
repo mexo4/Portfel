@@ -88,7 +88,7 @@ export async function POST(request: Request) {
         // Searching by the CFD's ticker could draw another instrument that shares its letters.
         const source = getCfdQuoteSource({ instrumentType: "CFD", symbol: definition.symbol });
         const history = source ? await fetchYahooDailyHistory({ symbol: source.yahooSymbol, startDate, endDate: today }).catch(() => null) : null;
-        const candles = history?.currency?.toUpperCase() === "USD" ? (history.candles ?? []).filter(inRange) : [];
+        const candles = source && history?.currency?.toUpperCase() === source.quoteCurrency ? (history.candles ?? []).filter(inRange) : [];
         return { key, points: candles.map(({ date, close }) => ({ date, close })), candles };
       }
       const candles = (await fetchInstrumentCandles(definition, startDate, today)).filter(inRange);

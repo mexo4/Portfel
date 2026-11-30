@@ -36,7 +36,8 @@ test("a position's actions lead to the form of its kind", () => {
 test("the form has no position type, and the direction only on the CFD page", async () => {
   const form = await source("src/components/AddAssetForm.tsx");
   assert.doesNotMatch(form, /Typ pozycji/);
-  assert.match(form, /\{variant === "cfd" \? \(\s*<div[^>]*>\s*<label className="field">\s*<span>Kierunek<\/span>/);
+  // Inside the block that only the CFD page shows (the pair chooser comes before it there).
+  assert.match(form, /\{variant === "cfd" \? \(\s*<div[\s\S]{0,1200}<span>Kierunek<\/span>/);
   assert.equal(form.match(/<span>Kierunek<\/span>/g).length, 1);
   for (const route of ["cfd", "shortSelling"]) assert.deepEqual(getPageViews(route).map((view) => view.id), ["dodaj", "otwarte"]);
 });

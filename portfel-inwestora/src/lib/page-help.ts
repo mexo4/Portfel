@@ -32,7 +32,7 @@ export const PAGE_HELP: Record<WorkspaceRouteKey, readonly string[]> = {
   ],
   cfd: [
     "CFD to kontrakt na różnicę kursu, także na pary walutowe. Do portfela liczy się tylko jego wynik, a nie cała wartość kontraktu.",
-    "Mnożnik kontraktu weź ze specyfikacji brokera. Opłat za utrzymanie pozycji przez noc nie naliczamy automatycznie.",
+    "Parę walutową wybierzesz z listy; kurs i wykres pochodzą wtedy z rynku. Mnożnik innych kontraktów weź ze specyfikacji brokera. Opłat za noc nie naliczamy automatycznie.",
   ],
   shortSelling: [
     "Krótka sprzedaż: sprzedajesz pożyczone walory i później je odkupujesz. Zysk powstaje, gdy kurs spada.",

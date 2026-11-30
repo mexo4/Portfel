@@ -1041,7 +1041,9 @@ const fetchInstrumentHistory = async ({
     if (isCfd) {
       const source = getCfdQuoteSource({ instrumentType: "CFD", symbol });
       const history = source ? await fetchYahooDailyHistory({ symbol: source.yahooSymbol, startDate, endDate }) : null;
-      const points = history?.currency?.toUpperCase() === toCurrencyCode(marketCurrency) ? history.points : [];
+      // The prices are in the source's currency; the position's own currency is what its size is
+      // counted in, which for a CFD from a broker's file is the account's.
+      const points = source && history?.currency?.toUpperCase() === source.quoteCurrency ? history.points : [];
       return {
         points: dedupeAndSortPricePoints(points.map((point) => ({ date: point.date, close: point.close }))),
         ...(points.length ? {} : { warning: `CFD ${symbol} nie ma historii notowań; przed dzisiejszym dniem jego wynik liczymy jako zero.` }),

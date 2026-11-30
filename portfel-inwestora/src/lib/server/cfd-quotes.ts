@@ -7,7 +7,8 @@ const shiftDays = (date: string, days: number) =>
 
 /**
  * The current quote of a CFD from its public source. The position keeps its own identity; only the
- * price and its times come from the source. A contract quoted in anything but dollars is refused.
+ * price and its times come from the source. An answer in another currency than the source's is
+ * refused.
  */
 export const fetchCfdQuoteServer = async (
   source: CfdQuoteSource,
@@ -15,7 +16,7 @@ export const fetchCfdQuoteServer = async (
   fetchers: { quote: typeof fetchYahooQuote; history: typeof fetchYahooDailyHistory } = { quote: fetchYahooQuote, history: fetchYahooDailyHistory }
 ): Promise<AssetQuote | null> => {
   const quote = await fetchers.quote({ symbol: source.yahooSymbol, fallbackCurrency: YAHOO_UNKNOWN_CURRENCY });
-  if (!quote || quote.marketCurrency !== "USD" || !(quote.price > 0)) return null;
+  if (!quote || quote.marketCurrency !== source.quoteCurrency || !(quote.price > 0)) return null;
   const day = quote.priceDate ?? quote.fetchedAt.slice(0, 10);
   // The close of the session before, for today's change. Without it the change is left empty.
   const history = await fetchers.history({ symbol: source.yahooSymbol, startDate: shiftDays(day, -10), endDate: day }).catch(() => null);

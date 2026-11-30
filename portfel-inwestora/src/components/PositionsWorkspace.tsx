@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode
 import { CfdSourceNote, ChartEventNotes, ChartReportList, ChartStyleSwitch, InstrumentChartLegend, InstrumentPriceChartBody, RangePicker, useInstrumentChartData, type RangeKey } from "@/components/InstrumentChartsWorkspace";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { getAssetEntryHref, getDividendEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide } from "@/lib/asset-entry-prefill";
-import { getCfdFigures, getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
+import { formatUnitPrice, getCfdFigures, getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
 import { getCfdDailyPercent, getCfdHeldValue } from "@/lib/cfd-holding";
 import { getAssetClassGroup } from "@/lib/geographic-allocation";
 import { instrumentKeyOf, listChartInstruments } from "@/lib/instrument-chart";
@@ -152,7 +152,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
         <div>
           <h2>{group.name} <span>{group.symbol}</span></h2>
           <p>
-            {typeof group.currentUnitPrice === "number" ? formatCurrency(group.currentUnitPrice, group.marketCurrency) : "brak kursu"}
+            {typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}
             {group.hasDailyChange ? <> <span className={tone(group.dailyChangePercent)}>{formatPercent(group.dailyChangePercent)}</span></> : null}
             {group.latestPriceDate ? <> · kurs z {formatDate(group.latestPriceDate)}{cfd ? (quoteSource ? ` (z ${quoteSource.label})` : " (z pliku brokera lub ręczny)") : ""}</> : null}
           </p>
@@ -175,7 +175,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
             <div><dt>Depozyt</dt><dd>{cfd.margin === null ? "—" : formatCurrency(round(cfd.margin), group.marketCurrency)}</dd></div>
             <div><dt>Wielkość pozycji</dt><dd>{cfd.exposure === null ? "—" : formatCurrency(cfd.exposure, group.marketCurrency)}</dd></div>
             <div><dt>Ilość</dt><dd>{qty.format(group.quantity)}</dd></div>
-            <div><dt>Cena otwarcia</dt><dd>{formatCurrency(group.averagePurchasePrice, group.averagePurchasePriceCurrency)}</dd></div>
+            <div><dt>Cena otwarcia</dt><dd>{formatUnitPrice(group.averagePurchasePrice, group.averagePurchasePriceCurrency, group)}</dd></div>
           </dl>
           {cfd.margin === null ? <p className="field-note">Dźwignia i depozyt pojawią się po imporcie eksportu XTB z tą otwartą pozycją.</p> : null}
         </>
@@ -236,7 +236,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
                   <tr key={lot.id}>
                     <td>{formatDate(lot.purchaseDate)}</td>
                     <td className="num">{qty.format(lot.quantity)}</td>
-                    <td className="num">{formatCurrency(lot.purchasePrice, lot.purchasePriceCurrency ?? lot.purchaseCurrency)}</td>
+                    <td className="num">{formatUnitPrice(lot.purchasePrice, lot.purchasePriceCurrency ?? lot.purchaseCurrency, lot)}</td>
                     {cfd ? null : <>
                       <td className="num lot-fee">{formatCurrency(lot.feePln ?? 0, "PLN")}</td>
                       <td className="num">{result ? formatCurrency(result.value, base) : "—"}</td>

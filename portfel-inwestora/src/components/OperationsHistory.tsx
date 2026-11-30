@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUnitPrice } from "@/lib/cfd";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import TruncatedText from "@/components/TruncatedText";
@@ -321,7 +322,7 @@ export default function OperationsHistory({
                     </summary>
                     <div className="aggregate-operation-detail-grid">
                       {operation.quantity !== null ? <div><span>Ilość</span><strong>{formatNumber(operation.quantity)}</strong></div> : null}
-                      {operation.price !== null ? <div><span>Cena jednostkowa</span><strong>{formatCurrency(operation.price, marketCurrency as CurrencyCode)}</strong></div> : null}
+                      {operation.price !== null ? <div><span>Cena jednostkowa</span><strong>{formatUnitPrice(operation.price, marketCurrency as CurrencyCode, { instrumentType: typeof operation.metadata.instrumentType === "string" ? operation.metadata.instrumentType : undefined, symbol: row.instrumentSymbol ?? "" })}</strong></div> : null}
                       {operation.fee !== 0 ? <div><span>Prowizja</span><strong>{formatCurrency(operation.fee, feeCurrency as CurrencyCode)}</strong></div> : null}
                       {operation.tax !== 0 ? <div><span>Podatek</span><strong>{formatCurrency(operation.tax, taxCurrency as CurrencyCode)}</strong></div> : null}
                       {targetAmount !== null && targetCurrency ? <div><span>Kwota docelowa</span><strong>{formatCurrency(targetAmount, targetCurrency as CurrencyCode)}</strong></div> : null}

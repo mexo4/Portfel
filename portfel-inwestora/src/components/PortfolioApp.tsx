@@ -8,6 +8,7 @@ import AssetModeSelector from "@/components/AssetModeSelector";
 import CashModePanel from "@/components/CashModePanel";
 import CashShortfallDialog, { type CashQuestion } from "@/components/CashShortfallDialog";
 import { addDeposits, CashDeclinedError, findCashShortfalls, findHistoricalShortfalls, getCashMode, getLedgerOperations, getOtherCashBalances, isOnlyRemoval, withCashMode } from "@/lib/cash-mode";
+import { FOREX_LOT_SIZE, getCfdQuoteSource, getForexPair } from "@/lib/cfd";
 import { useListingVenues } from "@/components/useListingVenues";
 import TradeNoticeToast from "@/components/TradeNoticeToast";
 import { describeTrade, getUnsavedTradeNotice, type TradeNotice } from "@/lib/trade-notice";
@@ -397,6 +398,12 @@ const getDraftQuotePreviewRequest = (draft: AssetDraft, mode: AssetSearchMode) =
     return null;
   }
 
+  // A CFD is quoted only from its own source, never as a share with the same letters.
+  const instrumentType = draft.instrumentType === "CFD" ? ("CFD" as const) : undefined;
+  if (instrumentType && !getCfdQuoteSource({ instrumentType, symbol: normalizedSymbol })) {
+    return null;
+  }
+
   if (doesQuoteProviderRequireProviderId(draft.kind) && !draft.providerId) {
     return null;
   }
@@ -408,7 +415,9 @@ const getDraftQuotePreviewRequest = (draft: AssetDraft, mode: AssetSearchMode) =
     provider: draft.provider,
     providerId: draft.providerId,
     priceScale: draft.priceScale,
+    instrumentType,
     requestKey: [
+      instrumentType ?? "",
       normalizedSymbol,
       draft.kind,
       draft.marketCurrency,
@@ -3482,6 +3491,7 @@ export default function PortfolioApp({
       provider: AssetDraft["provider"];
       providerId?: string;
       priceScale?: number;
+      instrumentType?: "CFD";
     },
     options?: {
       allowRetry?: boolean;
@@ -3521,6 +3531,7 @@ export default function PortfolioApp({
             provider: draftQuotePreviewRequest.provider,
             providerId: draftQuotePreviewRequest.providerId,
             priceScale: draftQuotePreviewRequest.priceScale,
+            instrumentType: draftQuotePreviewRequest.instrumentType,
           },
           { allowRetry: shouldRetryQuoteRequest(searchMode) }
         );
@@ -3585,6 +3596,43 @@ export default function PortfolioApp({
     draftQuotePreviewRequest,
     searchMode,
   ]);
+
+  /** A pair chosen from the list on the CFD page: its price currency and lot size are known. */
+  const handlePickForexPair = (symbol: string) => {
+    const pair = getForexPair(symbol);
+    if (!pair) return;
+    const name = `${pair.base}/${pair.quote}`;
+    quoteRequestSeqRef.current += 1;
+    lastPreviewRequestKeyRef.current = "";
+    isManualSymbolRef.current = false;
+    setIsSearching(false);
+    setSearchError(null);
+    setQuoteError(null);
+    setResults([]);
+    setEtfResultGroups([]);
+    setAssetSuccess(null);
+    // The search must not replace the pair with a share of a similar name.
+    setPrefilledInstrument({ query: name, symbol: pair.symbol });
+    setDraft((currentDraft) => ({
+      ...currentDraft,
+      kind: "stock",
+      query: name,
+      name,
+      symbol: pair.symbol,
+      marketCurrency: pair.quote,
+      provider: "catalog",
+      providerId: undefined,
+      priceScale: undefined,
+      isin: undefined,
+      issuerCountry: undefined,
+      instrumentIdentity: undefined,
+      contractMultiplier: FOREX_LOT_SIZE,
+      contractMultiplierInput: String(FOREX_LOT_SIZE),
+      latestPrice: undefined,
+      latestPriceDate: undefined,
+      previousClose: undefined,
+    }));
+  };
 
   const handlePickResult = async (result: AssetSearchResult) => {
     const selectedEtf = result.kind === "etf" && "instrumentIdentity" in result
@@ -3680,6 +3728,10 @@ export default function PortfolioApp({
       };
     }
 
+    if (draft.instrumentType === "CFD" && !getCfdQuoteSource({ instrumentType: "CFD", symbol: normalizedSymbol })) {
+      return null;
+    }
+
     if (draft.kind === "etf" && !draft.providerId) {
       setQuoteError(
         "Brak aktualnego kursu dla wybranego listingu. Możesz dodać ETF z ceną transakcji."
@@ -3699,6 +3751,7 @@ export default function PortfolioApp({
         provider: draft.provider,
         providerId: draft.providerId,
         priceScale: draft.priceScale,
+        instrumentType: draft.instrumentType === "CFD" ? "CFD" : undefined,
       }, options);
 
       if (requestSeq !== quoteRequestSeqRef.current) {
@@ -4259,6 +4312,14 @@ export default function PortfolioApp({
       (!Number.isFinite(contractMultiplier) || (contractMultiplier ?? 0) <= 0)
     ) {
       setSearchError("Podaj dodatni mnożnik kontraktu zgodny ze specyfikacją brokera.");
+      return;
+    }
+
+    // A standard lot is 100 000 units of the first currency, so its price is in the second one.
+    // A position from a broker's file states its size differently and is not touched.
+    const forexPair = isCfdPosition ? getForexPair(symbol) : null;
+    if (forexPair && contractMultiplier === FOREX_LOT_SIZE && toCurrencyCode(draft.marketCurrency, "PLN") !== forexPair.quote) {
+      setSearchError(`Kurs ${forexPair.base}/${forexPair.quote} jest podany w ${forexPair.quote}. Ustaw walutę instrumentu na ${forexPair.quote}.`);
       return;
     }
 
@@ -6100,7 +6161,7 @@ export default function PortfolioApp({
     ? selectedPortfolios.find((portfolio) => portfolio.id === operationTargetPortfolioId)
     : activePortfolioForEngine;
 
-  const assetEntryForm = <AddAssetForm variant={entryVariant} showModeSelector={entryVariant !== "asset"} searchMode={searchMode} draft={draft} results={results} etfResultGroups={etfResultGroups} lastAddedResult={lastAddedResult} isSearching={isSearching} isQuoteLoading={isQuoteLoading} isBuyPending={isAssetAddPending} searchError={searchError} quoteError={quoteError} successMessage={assetSuccess} isPrefilled={isPrefilledDraft} searchFocusKey={assetSearchFocusKey} onSearchFocused={() => setAssetSearchFocusKey(0)} targetPortfolios={isAllPortfoliosSelected ? selectedPortfolios : undefined} targetPortfolioId={operationTargetPortfolioId} onTargetPortfolioChange={isAllPortfoliosSelected ? handleOperationTargetChange : undefined} isTargetPortfolioPending={isPortfolioMutationPending} watchlistKeys={watchlistKeys} isWatchlistTogglePending={isWatchlistTogglePending} watchlistError={watchlistError} onToggleWatchlist={(result: AssetSearchResult) => { void handleToggleWatchlist(result); }} onDraftChange={setDraft} onSearchModeChange={handleSearchModeChange} onQueryChange={(query: string) => { const trimmedQuery = query.trim(); const minimumSearchLength = getMinimumSearchLength(searchMode); quoteRequestSeqRef.current += 1; lastPreviewRequestKeyRef.current = ""; isManualSymbolRef.current = false; setIsSearching(trimmedQuery.length >= minimumSearchLength); setIsQuoteLoading(false); setResults([]); setEtfResultGroups([]); setSearchError(null); setAssetSuccess(null); setQuoteError(null); setWatchlistError(null); setDraft((currentDraft) => ({ ...currentDraft, query, name: query, symbol: "", providerId: undefined, priceScale: undefined, issuerCountry: undefined, instrumentIdentity: undefined, marketCurrencyConfirmed: undefined, latestPrice: undefined, latestPriceDate: undefined, previousClose: undefined })); }} onSymbolChange={(symbol: string) => { quoteRequestSeqRef.current += 1; lastPreviewRequestKeyRef.current = ""; isManualSymbolRef.current = true; setIsSearching(false); setIsQuoteLoading(false); setResults([]); setEtfResultGroups([]); setSearchError(null); setAssetSuccess(null); setQuoteError(null); setWatchlistError(null); setDraft((currentDraft) => ({ ...currentDraft, symbol: symbol.toUpperCase(), query: "", name: "", providerId: undefined, priceScale: undefined, issuerCountry: undefined, instrumentIdentity: undefined, marketCurrencyConfirmed: undefined, latestPrice: undefined, latestPriceDate: undefined, previousClose: undefined })); }} onPickResult={(result: AssetSearchResult) => { void handlePickResult(result); }} onReuseLastAddedResult={(result: AssetSearchResult) => { void handlePickResult(result); }} onBuySubmit={() => { void handleAddAsset(); }} onSellSubmit={() => { void handleSellAsset(); }} />;
+  const assetEntryForm = <AddAssetForm variant={entryVariant} showModeSelector={entryVariant !== "asset"} searchMode={searchMode} draft={draft} results={results} etfResultGroups={etfResultGroups} lastAddedResult={lastAddedResult} isSearching={isSearching} isQuoteLoading={isQuoteLoading} isBuyPending={isAssetAddPending} searchError={searchError} quoteError={quoteError} successMessage={assetSuccess} isPrefilled={isPrefilledDraft} searchFocusKey={assetSearchFocusKey} onSearchFocused={() => setAssetSearchFocusKey(0)} targetPortfolios={isAllPortfoliosSelected ? selectedPortfolios : undefined} targetPortfolioId={operationTargetPortfolioId} onTargetPortfolioChange={isAllPortfoliosSelected ? handleOperationTargetChange : undefined} isTargetPortfolioPending={isPortfolioMutationPending} watchlistKeys={watchlistKeys} isWatchlistTogglePending={isWatchlistTogglePending} watchlistError={watchlistError} onToggleWatchlist={(result: AssetSearchResult) => { void handleToggleWatchlist(result); }} onDraftChange={setDraft} onSearchModeChange={handleSearchModeChange} onQueryChange={(query: string) => { const trimmedQuery = query.trim(); const minimumSearchLength = getMinimumSearchLength(searchMode); quoteRequestSeqRef.current += 1; lastPreviewRequestKeyRef.current = ""; isManualSymbolRef.current = false; setIsSearching(trimmedQuery.length >= minimumSearchLength); setIsQuoteLoading(false); setResults([]); setEtfResultGroups([]); setSearchError(null); setAssetSuccess(null); setQuoteError(null); setWatchlistError(null); setDraft((currentDraft) => ({ ...currentDraft, query, name: query, symbol: "", providerId: undefined, priceScale: undefined, issuerCountry: undefined, instrumentIdentity: undefined, marketCurrencyConfirmed: undefined, latestPrice: undefined, latestPriceDate: undefined, previousClose: undefined })); }} onSymbolChange={(symbol: string) => { quoteRequestSeqRef.current += 1; lastPreviewRequestKeyRef.current = ""; isManualSymbolRef.current = true; setIsSearching(false); setIsQuoteLoading(false); setResults([]); setEtfResultGroups([]); setSearchError(null); setAssetSuccess(null); setQuoteError(null); setWatchlistError(null); setDraft((currentDraft) => ({ ...currentDraft, symbol: symbol.toUpperCase(), query: "", name: "", providerId: undefined, priceScale: undefined, issuerCountry: undefined, instrumentIdentity: undefined, marketCurrencyConfirmed: undefined, latestPrice: undefined, latestPriceDate: undefined, previousClose: undefined })); }} onPickResult={(result: AssetSearchResult) => { void handlePickResult(result); }} onPickForexPair={handlePickForexPair} onReuseLastAddedResult={(result: AssetSearchResult) => { void handlePickResult(result); }} onBuySubmit={() => { void handleAddAsset(); }} onSellSubmit={() => { void handleSellAsset(); }} />;
   const assetEntryWorkspace = <>
     <section className="panel panel-compact workspace-entry-head"><div><p className="eyebrow">Nowa operacja</p><h2 className="section-title">Dodaj instrument</h2><p className="section-copy">Wybierz klasę aktywa i dodaj zakup lub sprzedaż {isAllPortfoliosSelected ? "do wybranego portfela docelowego z bieżącego zakresu" : "do aktywnego portfela"}.</p></div><AssetModeSelector value={entryMode} onChange={handleEntryModeChange} /></section>
     <CashModePanel portfolio={entryTargetPortfolio} context="entry" />

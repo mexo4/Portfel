@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUnitPrice } from "@/lib/cfd";
 import {
   DndContext,
   DragOverlay,
@@ -174,7 +175,7 @@ const SortableGroupSection = ({
 
   const currentUnitPriceLabel =
     group.currentUnitPrice !== undefined
-      ? formatCurrency(group.currentUnitPrice, group.marketCurrency)
+      ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group)
       : "brak kursu";
   const isCashSettledPosition = group.instrumentType === "CFD" || group.positionDirection === "SHORT";
   const marketValueBaseLabel = group.hasBaseValuation
@@ -270,7 +271,7 @@ const SortableGroupSection = ({
           ) : (
             <>
               <span className="financial-value portfolio-financial-primary portfolio-number">
-                {formatCurrency(group.averagePurchasePrice, group.averagePurchasePriceCurrency)}
+                {formatUnitPrice(group.averagePurchasePrice, group.averagePurchasePriceCurrency, group)}
               </span>
               <div className="table-note">
                 koszt: <span className="financial-value portfolio-number">{group.hasBaseValuation ? formatCurrency(group.costBasisBase, baseCurrency) : "brak przeliczenia FX"}</span>
@@ -427,7 +428,7 @@ const SortableGroupSection = ({
                         <p className="table-note">Aktualna cena</p>
                         <strong>
                           {latestLotPrice !== undefined
-                            ? formatCurrency(latestLotPrice, lot.marketCurrency)
+                            ? formatUnitPrice(latestLotPrice, lot.marketCurrency, lot)
                             : "brak kursu"}
                         </strong>
                       </div>

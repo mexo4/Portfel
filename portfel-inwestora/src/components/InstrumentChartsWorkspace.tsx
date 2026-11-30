@@ -13,7 +13,7 @@ import { useChartAnnouncements } from "@/components/useChartAnnouncements";
 import { setChartStyle, useChartStyle } from "@/components/useChartStyle";
 import { toggleChartEvents, useHiddenChartEvents } from "@/components/useHiddenChartEvents";
 import { fetchInstrumentHistories } from "@/lib/api";
-import { getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
+import { formatUnitPrice, getCfdQuoteSource, getForexPair, getQuantityUnit, getRateDigits } from "@/lib/cfd";
 import { findEventSlot, getEspiChartTicker, listChartDividends, niceTicks, placeChartEvents, toEventMarks, type ChartEvent, type EventMark, type EventSlot } from "@/lib/chart-events";
 import { canAccessFeature } from "@/lib/entitlements";
 import { calculatePeriodReturns, RETURN_PERIODS, type ReturnPeriodId } from "@/lib/period-returns";
@@ -152,7 +152,7 @@ type PriceRow = { t: number; date: string; close: number; average: number | null
 
 type LineEventMark = EventMark & { t: number; date: string };
 
-function PriceTooltip({ active, payload, currency, isCfd, tradesByDate, eventSlots, eventInterval }: { active?: boolean; payload?: Array<{ payload?: PriceRow | TradeMarker | LineEventMark }>; currency: string; isCfd?: boolean; tradesByDate: Map<string, InstrumentTrade[]>;eventSlots: Array<EventSlot<ChartEvent>>; eventInterval: CandleInterval }) {
+function PriceTooltip({ active, payload, formatPrice, isCfd, tradesByDate, eventSlots, eventInterval }: { active?: boolean; payload?: Array<{ payload?: PriceRow | TradeMarker | LineEventMark }>; formatPrice: (value: number) => string; isCfd?: boolean; tradesByDate: Map<string, InstrumentTrade[]>;eventSlots: Array<EventSlot<ChartEvent>>; eventInterval: CandleInterval }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row || !("date" in row)) return null;
   const date = row.date;
@@ -162,11 +162,11 @@ function PriceTooltip({ active, payload, currency, isCfd, tradesByDate, eventSlo
   return (
     <div className="report-tooltip">
       <strong>{formatDate(date)}</strong>
-      {price !== null ? <span>Kurs: {formatCurrency(price, currency)}</span> : null}
-      {average !== null ? <span>Średnia cena kupna: {formatCurrency(average, currency)}</span> : null}
+      {price !== null ? <span>Kurs: {formatPrice(price)}</span> : null}
+      {average !== null ? <span>Średnia cena kupna: {formatPrice(average)}</span> : null}
       {trades.map((trade) => (
         <span key={trade.id} className={trade.side === "buy" ? "tone-positive" : "tone-negative"}>
-          {trade.side === "buy" ? "Kupno" : "Sprzedaż"} {quantityFormatter.format(trade.quantity)} {getQuantityUnit(trade.quantity, isCfd)} po{formatCurrency(trade.price, currency)}
+          {trade.side === "buy" ? "Kupno" : "Sprzedaż"} {quantityFormatter.format(trade.quantity)} {getQuantityUnit(trade.quantity, isCfd)} po {formatPrice(trade.price)}
         </span>
       ))}
       <EventTooltipLines slot={findEventSlot(eventSlots, date)} interval={eventInterval} />
@@ -229,6 +229,17 @@ export function ChartStyleSwitch() {
   );
 }
 
+/** How an instrument's prices are written: rates of a currency pair with four decimals. */
+const getPriceFormats = (instrument: Pick<ChartInstrument, "symbol" | "isCfd" | "marketCurrency">) => {
+  const position = { instrumentType: instrument.isCfd ? "CFD" : undefined, symbol: instrument.symbol };
+  const digits = getRateDigits(position);
+  const axis = digits === null ? percentFormatter : createNumberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return {
+    formatPrice: (value: number) => formatUnitPrice(value, instrument.marketCurrency, position),
+    formatAxis: (value: number) => axis.format(value),
+  };
+};
+
 /** The price line or candles with purchases (+), sales (−), the average purchase price, max/min and events. */
 export function InstrumentPriceChartBody({ instrument, data, height }: { instrument: ChartInstrument; data: ChartData; height?: number }) {
   const isNarrow = useNarrowScreen();
@@ -250,7 +261,7 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
     }
     return map;
   }, [points, tradesByDate]);
-  const currency = instrument.marketCurrency;
+  const { formatPrice, formatAxis } = getPriceFormats(instrument);
   const lastPrice = extremes?.last.close ?? null;
   const buys = timeline?.trades.filter((trade) => trade.side === "buy").length ?? 0;
   const sells = (timeline?.trades.length ?? 0) - buys;
@@ -265,7 +276,7 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
   const shownReports = events.length - shownDividends;
   const description = `Kurs ${instrument.name} od ${formatDate(points[0]!.date)} do ${formatDate(lastDate)}: ${buys} zakupów i ${sells} sprzedaży zaznaczonych na wykresie.${events.length > 0 ? ` Pod kursem: dywidendy (${shownDividends}) i komunikaty ESPI (${shownReports}).` : ""}`;
   if (style === "candle" && candles.length > 1) {
-    return <InstrumentCandleChart candles={candles} trades={markers} averagePriceSteps={timeline?.averagePriceSteps ?? []} events={events} currency={currency} isCfd={instrument.isCfd} height={height} isNarrow={isNarrow} ariaLabel={description} />;
+    return <InstrumentCandleChart candles={candles} trades={markers} averagePriceSteps={timeline?.averagePriceSteps ?? []} events={events} formatPrice={formatPrice} formatAxis={formatAxis} isCfd={instrument.isCfd} height={height} isNarrow={isNarrow} ariaLabel={description} />;
   }
   // With marks under the price, the scale leaves them room below the lowest value drawn.
   const hasEventMarks = placement.slots.length > 0;
@@ -284,12 +295,12 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
         <ComposedChart data={rows} margin={{ top: 16, right: 8, bottom: 0, left: 4 }}>
           <CartesianGrid stroke="rgba(20, 35, 48, 0.08)" strokeDasharray="3 10" vertical={false} />
           <XAxis dataKey="t" type="number" scale="time" domain={[toTime(points[0]!.date), toTime(lastDate)]} ticks={monthTicks(toTime(points[0]!.date), toTime(lastDate), isNarrow ? 4 : 7)} axisLine={false} tickLine={false} tick={AXIS} tickFormatter={monthTick} allowDuplicatedCategory={false} />
-          <YAxis type="number" {...priceScale} axisLine={false} tickLine={false} tick={AXIS} orientation="right" width={64} tickFormatter={(value: number) => percentFormatter.format(value)} />
-          <Tooltip content={<PriceTooltip currency={currency} isCfd={instrument.isCfd} tradesByDate={tradesByPoint} eventSlots={placement.slots} eventInterval={placement.interval} />} cursor={{ stroke: "rgba(20, 35, 48, 0.16)", strokeDasharray: "6 8" }} wrapperStyle={{ outline: "none", zIndex: 20 }} />
+          <YAxis type="number" {...priceScale} axisLine={false} tickLine={false} tick={AXIS} orientation="right" width={64} tickFormatter={formatAxis} />
+          <Tooltip content={<PriceTooltip formatPrice={formatPrice} isCfd={instrument.isCfd} tradesByDate={tradesByPoint} eventSlots={placement.slots} eventInterval={placement.interval} />} cursor={{ stroke: "rgba(20, 35, 48, 0.16)", strokeDasharray: "6 8" }} wrapperStyle={{ outline: "none", zIndex: 20 }} />
           {extremes ? (
             <>
-              <ReferenceLine y={extremes.max.close} stroke={MAX} strokeWidth={1.5} label={{ value: `max ${percentFormatter.format(extremes.max.close)}`, position: "insideTopLeft", fill: MAX, fontSize: 11, fontWeight: 700 }} />
-              <ReferenceLine y={extremes.min.close} stroke={MIN} strokeWidth={1.5} label={{ value: `min ${percentFormatter.format(extremes.min.close)}`, position: "insideBottomLeft", fill: MIN, fontSize: 11, fontWeight: 700 }} />
+              <ReferenceLine y={extremes.max.close} stroke={MAX} strokeWidth={1.5} label={{ value: `max ${formatAxis(extremes.max.close)}`, position: "insideTopLeft", fill: MAX, fontSize: 11, fontWeight: 700 }} />
+              <ReferenceLine y={extremes.min.close} stroke={MIN} strokeWidth={1.5} label={{ value: `min ${formatAxis(extremes.min.close)}`, position: "insideBottomLeft", fill: MIN, fontSize: 11, fontWeight: 700 }} />
             </>
           ) : null}
           <Line dataKey="close" type="linear" stroke={PRICE} strokeWidth={2} dot={false} isAnimationActive={false} name="Kurs" />
@@ -297,7 +308,7 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
           {tradeDots(markers, (marker) => marker.t, [60, 520])}
           {eventDots(eventMarks.espi, (mark) => mark.t, priceScale.domain)}
           {eventDots(eventMarks.dividend, (mark) => mark.t, priceScale.domain)}
-          {lastPrice !== null ? <ReferenceLine y={lastPrice} stroke="transparent" label={{ value: `ostatni ${percentFormatter.format(lastPrice)}`, position: "insideBottomRight", fill: PRICE, fontSize: 11, fontWeight: 800 }} /> : null}
+          {lastPrice !== null ? <ReferenceLine y={lastPrice} stroke="transparent" label={{ value: `ostatni ${formatAxis(lastPrice)}`, position: "insideBottomRight", fill: PRICE, fontSize: 11, fontWeight: 800 }} /> : null}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -388,6 +399,8 @@ function InstrumentChart({ instruments, initialKey }: { instruments: ChartInstru
 
   if (!instrument || !timeline) return null;
   const currency = instrument.marketCurrency;
+  const { formatPrice, formatAxis } = getPriceFormats(instrument);
+  const priceCurrency = getForexPair(instrument.isCfd ? instrument.symbol : "")?.quote ?? currency;
   const averageNow = averagePriceOn(timeline.averagePriceSteps, todayIso());
   const lastPrice = extremes?.last.close ?? null;
   const vsAverage = averageNow && lastPrice ? ((lastPrice / averageNow - 1) * 100) : null;
@@ -401,7 +414,7 @@ function InstrumentChart({ instruments, initialKey }: { instruments: ChartInstru
       <div className="risk-section-heading">
         <div>
           <p className="eyebrow">Wykres waloru</p>
-          <h2 className="section-title">Kurs {instrument.name} [{currency}]</h2>
+          <h2 className="section-title">Kurs {instrument.name} [{priceCurrency}]</h2>
         </div>
         <label className="field instrument-select-field">
           <span>Walor</span>
@@ -425,11 +438,11 @@ function InstrumentChart({ instruments, initialKey }: { instruments: ChartInstru
       <ChartEventNotes data={data} />
 
       <div className="risk-metric-grid risk-metric-grid-summary mt-4">
-        <article className="risk-metric-card"><div className="risk-metric-label"><span>Ostatni kurs</span></div><strong>{lastPrice === null ? "—" : formatCurrency(lastPrice, currency)}</strong><small>{extremes ? formatDate(extremes.last.date) : "brak notowań"}</small></article>
-        <article className="risk-metric-card"><div className="risk-metric-label"><span>Średnia cena kupna</span></div><strong>{averageNow === null ? "—" : formatCurrency(averageNow, currency)}</strong><small>{averageNow === null ? "nic nie zostało w portfelu" : <>kurs vs średnia: <span className={tone(vsAverage ?? 0)}>{formatPercent(vsAverage)}</span></>}</small></article>
+        <article className="risk-metric-card"><div className="risk-metric-label"><span>Ostatni kurs</span></div><strong>{lastPrice === null ? "—" : formatPrice(lastPrice)}</strong><small>{extremes ? formatDate(extremes.last.date) : "brak notowań"}</small></article>
+        <article className="risk-metric-card"><div className="risk-metric-label"><span>Średnia cena kupna</span></div><strong>{averageNow === null ? "—" : formatPrice(averageNow)}</strong><small>{averageNow === null ? "nic nie zostało w portfelu" : <>kurs vs średnia: <span className={tone(vsAverage ?? 0)}>{formatPercent(vsAverage)}</span></>}</small></article>
         <article className="risk-metric-card"><div className="risk-metric-label"><span>W portfelu</span></div><strong>{quantityFormatter.format(instrument.quantity)} {getQuantityUnit(instrument.quantity, instrument.isCfd)}</strong><small>{instrument.portfolioNames.join(", ")}</small></article>
         <article className="risk-metric-card"><div className="risk-metric-label"><span>Transakcje</span></div><strong>{buys} / {sells}</strong><small>zakupy / sprzedaże</small></article>
-        {extremes ? <article className="risk-metric-card"><div className="risk-metric-label"><span>Zakres kursu</span></div><strong>{percentFormatter.format(extremes.min.close)} – {percentFormatter.format(extremes.max.close)}</strong><small>min {formatDate(extremes.min.date)} · max {formatDate(extremes.max.date)}</small></article> : null}
+        {extremes ? <article className="risk-metric-card"><div className="risk-metric-label"><span>Zakres kursu</span></div><strong>{formatAxis(extremes.min.close)} – {formatAxis(extremes.max.close)}</strong><small>min {formatDate(extremes.min.date)} · max {formatDate(extremes.max.date)}</small></article> : null}
       </div>
       {timeline.skippedTrades > 0 ? <p className="field-note">Transakcje zapisane w innej walucie niż notowanie ({timeline.skippedTrades}) nie są zaznaczone na wykresie.</p> : null}
       {current?.result?.warning ? <p className="field-note">{current.result.warning}</p> : null}
@@ -475,7 +488,7 @@ function InstrumentChart({ instruments, initialKey }: { instruments: ChartInstru
                     <td><strong>{formatDate(trade.date)}</strong></td>
                     <td data-label="Rodzaj" className={trade.side === "buy" ? "tone-positive" : undefined}>{trade.side === "buy" ? "Kupno" : "Sprzedaż"}</td>
                     <td data-label="Ilość">{quantityFormatter.format(trade.quantity)}</td>
-                    <td data-label="Cena">{formatCurrency(trade.price, trade.currency)}</td>
+                    <td data-label="Cena">{formatUnitPrice(trade.price, trade.currency, { instrumentType: instrument.isCfd ? "CFD" : undefined, symbol: instrument.symbol })}</td>
                     <td data-label="Kwota">{formatCurrency(trade.amount, trade.currency)}</td>
                     <td data-label="Portfel">{trade.portfolioName}</td>
                   </tr>

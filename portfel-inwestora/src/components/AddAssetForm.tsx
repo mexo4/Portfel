@@ -323,7 +323,7 @@ export default function AddAssetForm({
                 Wybrany listing: {getListingLabel(selectedEtfListing)}
               </small>
             ) : !isSearching && draft.symbol ? (
-              <small className="field-note">Wybrany ticker: {draft.symbol}{isPrefilled ? " (z Twojej pozycji). Aby wybrać inny walor, wpisz go w wyszukiwarce." : ""}</small>
+              <small className="field-note">{forexPair ? `Wybrana para: ${forexPair.base}/${forexPair.quote}` : `Wybrany ticker: ${draft.symbol}${isPrefilled ? " (z Twojej pozycji). Aby wybrać inny walor, wpisz go w wyszukiwarce." : ""}`}</small>
             ) : null}
             {!hasActiveSearchText && searchError ? (
               <small className="field-note field-note-error">{searchError}</small>

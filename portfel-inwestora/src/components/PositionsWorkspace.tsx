@@ -48,6 +48,10 @@ const tone = (value: number | null | undefined) => (typeof value === "number" ? 
 const signed = (value: number, currency: string) => `${value > 0 ? "+" : ""}${formatCurrency(value, currency)}`;
 const DAY_MS = 86_400_000;
 
+/** A row's "Dziś": the price move, turned round for a short, which loses when the price rises. */
+const getRowDailyPercent = (group: PortfolioAssetGroup) =>
+  typeof group.dailyChangePercent === "number" && group.positionDirection === "SHORT" ? -group.dailyChangePercent : group.dailyChangePercent;
+
 const rowId = (group: PortfolioAssetGroup) => `${group.portfolioId ?? "p"}|${group.key}`;
 const isCfdGroup = (group: PortfolioAssetGroup) => group.instrumentType === "CFD";
 /** A CFD's return is shown on its margin, as the broker does; without the leverage, as the price move. */
@@ -352,7 +356,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
                             {isNarrow ? null : <td className="positions-actions-cell"><RowActions group={group} showPortfolio={showPortfolio} hasAnalysis={chartInstrumentKeys.has(instrumentKeyOf(group))} /></td>}
                             {/* No share for a CFD: its deposit is already counted in the cash. */}
                             <td className="num">{!isCfdGroup(group) ? <>{formatCurrency(group.marketValueBase, base)}<small>{pct.format(share)}%</small></> : cfdValue === null ? <>—<small>CFD</small></> : <>{formatCurrency(cfdValue, base)}<small>depozyt + wynik</small></>}</td>
-                            <td className={`num ${tone(group.dailyChangePercent) ?? ""}`}>{group.hasDailyChange ? formatPercent(group.dailyChangePercent) : "—"}</td>
+                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}</td>
                             <td className={`num ${tone(group.profitLossBase) ?? ""}`}>{signed(group.profitLossBase, base)}<small>{formatPercent(rowReturnPercent(group))}</small></td>
                           </tr>
                           {isNarrow && isSelected ? (

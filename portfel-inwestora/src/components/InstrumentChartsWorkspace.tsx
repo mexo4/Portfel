@@ -354,7 +354,7 @@ export function InstrumentChartLegend({ data }: { data: ChartData }) {
 /** Why some reports may be missing from the chart, if they are. */
 export function CfdSourceNote({ symbol, isCfd }: { symbol: string; isCfd?: boolean }) {
   const source = getCfdQuoteSource({ instrumentType: isCfd ? "CFD" : undefined, symbol });
-  return source ? <p className="field-note">Kurs i wykres pochodzą z {source.label} (Yahoo Finance). To przybliżenie: broker może pokazywać cenę różniącą się o kilkanaście lub kilkadziesiąt punktów.</p> : null;
+  return source ? <p className="field-note">Kurs i wykres pochodzą z {source.label} (Yahoo Finance). To przybliżenie: {getForexPair(symbol) ? "u brokera cena może się różnić o spread." : "broker może pokazywać cenę różniącą się o kilkanaście lub kilkadziesiąt punktów."}</p> : null;
 }
 
 export function ChartEventNotes({ data }: { data: ChartData }) {

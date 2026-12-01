@@ -199,6 +199,7 @@ export default function OkiSimulationWorkspace({ portfolios, scopeLabel }: { por
 
   const rows = simulation?.rows ?? [];
   const adjustableCount = simulation?.holdings.filter((holding) => holding.adjustable).length ?? 0;
+  const unexempt = simulation?.holdings.filter((holding) => holding.group === "NON_EXEMPT").map((holding) => holding.symbol) ?? [];
 
   return (
     <div className="tax-report oki-report">
@@ -211,6 +212,8 @@ export default function OkiSimulationWorkspace({ portfolios, scopeLabel }: { por
         </div>
         <p className="risk-inline-notice mt-4">
           Na OKI od 2027 roku nie płaci się podatku Belki, tylko coroczny podatek od wartości aktywów, także w roku ze stratą.
+          Zwolnienie do {pln(OKI_TOTAL_EXEMPTION_PLN)} nie obejmuje wszystkiego: tylko aktywa wymienione w ustawie, np. akcje spółek z kapitałem w złotych i złote na koncie.
+          Akcje zagraniczne i typowe zagraniczne ETF-y są opodatkowane od pierwszej złotówki (art. 23 i 26).
           Lata przed 2027 są hipotetyczne. To symulacja, a nie rozliczenie podatkowe ani porada.
         </p>
         {isLoading ? <p className="field-note mt-3" role="status">Liczę historię portfeli dzień po dniu. Przy długiej historii trwa to chwilę…</p> : null}
@@ -277,6 +280,11 @@ export default function OkiSimulationWorkspace({ portfolios, scopeLabel }: { por
               </table>
             </div>
             <p className="field-note mt-3">Różnica powyżej zera oznacza, że w tym roku OKI byłoby tańsze.</p>
+            {unexempt.length > 0 ? (
+              <p className="field-note mt-2">
+                Bez zwolnienia, czyli opodatkowane od pierwszej złotówki, liczymy: {unexempt.slice(0, 8).join(", ")}{unexempt.length > 8 ? ` i ${unexempt.length - 8} innych` : ""}, a także gotówkę w obcych walutach. Powód przy każdym walorze jest w tabeli na dole.
+              </p>
+            ) : null}
             {simulation.unrealized.gainPln !== 0 || simulation.unrealized.skippedPositions > 0 ? (
               <p className="risk-inline-notice mt-3">
                 Gdyby dziś sprzedać wszystkie akcje i fundusze po ostatnich pobranych kursach (zysk według PIT: {pln(simulation.unrealized.gainPln)}), podatek Belki za ten rok {simulation.unrealized.belkaPln >= 0 ? `byłby wyższy o ${pln(simulation.unrealized.belkaPln)}` : `byłby niższy o ${pln(-simulation.unrealized.belkaPln)}`}. Na OKI sprzedaż nie zmienia podatku. W tabeli liczy się tylko to, co już sprzedano.

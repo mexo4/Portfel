@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCfdQuoteSource } from "@/lib/cfd";
 import { getCurrentAuthenticatedUser } from "@/lib/server/auth";
-import { fetchYahooDailyHistory } from "@/lib/server/yahoo";
+import { fetchCfdHistory, readCfdReferences } from "@/lib/server/cfd-quotes";
 import { fetchInstrumentCandles } from "@/lib/server/instrument-candles";
 import { fetchInstrumentPriceHistory } from "@/lib/server/portfolio-history";
 import { toCurrencyCode } from "@/lib/utils";
@@ -29,6 +29,7 @@ type RequestItem = {
   providerId?: unknown;
   priceScale?: unknown;
   isCfd?: unknown;
+  cfdReferences?: unknown;
 };
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       providerId: text(item?.providerId, 120) || undefined,
       priceScale,
       isCfd: item?.isCfd === true,
+      cfdReferences: readCfdReferences(Array.isArray(item?.cfdReferences) ? item.cfdReferences.slice(0, 200) : []),
     };
   });
   if (instruments.some((item) => !item.key || !item.symbol || !PRICE_KINDS.has(item.kind))) {
@@ -83,13 +85,13 @@ export async function POST(request: Request) {
     point.date >= startDate && point.date <= today && Number.isFinite(point.close) && point.close > 0;
 
   const series = await Promise.all(
-    instruments.map(async ({ key, isCfd, ...definition }) => {
+    instruments.map(async ({ key, isCfd, cfdReferences, ...definition }) => {
       if (isCfd) {
         // Searching by the CFD's ticker could draw another instrument that shares its letters.
-        const source = getCfdQuoteSource({ instrumentType: "CFD", symbol: definition.symbol });
-        const history = source ? await fetchYahooDailyHistory({ symbol: source.yahooSymbol, startDate, endDate: today }).catch(() => null) : null;
-        const candles = source && history?.currency?.toUpperCase() === source.quoteCurrency ? (history.candles ?? []).filter(inRange) : [];
-        return { key, points: candles.map(({ date, close }) => ({ date, close })), candles };
+        const source = getCfdQuoteSource({ instrumentType: "CFD", symbol: definition.symbol, marketCurrency: definition.marketCurrency });
+        const history = source ? await fetchCfdHistory(source, cfdReferences, startDate, today) : null;
+        const candles = history?.status === "ok" ? history.candles.filter(inRange) : [];
+        return { key, points: candles.map(({ date, close }) => ({ date, close })), candles, cfdStatus: history?.status ?? "unsupported" };
       }
       const candles = (await fetchInstrumentCandles(definition, startDate, today)).filter(inRange);
       // Candles that start about when asked need no second source.

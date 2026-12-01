@@ -1,6 +1,6 @@
-import { getCfdQuoteSource } from "@/lib/cfd";
+import { getCfdQuoteSource, isUncheckedCfdSource } from "@/lib/cfd";
 import { XTB_OPEN_CFD_KEY, type ImportedBrokerOperation } from "@/lib/import-operations";
-import type { PortfolioAsset, PortfolioOperation } from "@/types/portfolio";
+import type { PortfolioAsset, PortfolioOperation, PortfolioSale } from "@/types/portfolio";
 
 /**
  * Open CFDs follow the state XTB reports. A newer file closes or reduces a position when it has a
@@ -59,10 +59,14 @@ export const attachClosedCfdDetails = (operations: PortfolioOperation[], importe
   return { operations: attached > 0 ? next : operations, attached };
 };
 
-export const reconcileXtbOpenCfds = ({ assets, operations, imported }: {
+/** The rows a CFD closed by hand writes beside its sale. */
+const manualCloseRowIds = (saleId: string) => [`op-manual-position-close-pnl-${saleId}`, `op-manual-position-close-fee-${saleId}`];
+
+export const reconcileXtbOpenCfds = ({ assets, operations, imported, sales = [] }: {
   assets: PortfolioAsset[];
   operations: PortfolioOperation[];
   imported: ImportedBrokerOperation[];
+  sales?: PortfolioSale[];
 }) => {
   const keyByLot = new Map<string, string>();
   for (const operation of operations) {
@@ -108,7 +112,9 @@ export const reconcileXtbOpenCfds = ({ assets, operations, imported }: {
     if (open?.positionSnapshotAt && open.snapshotPrice && open.positionSnapshotAt > (next.latestPriceFetchedAt ?? "")) {
       // Only a file ever moves the price of a CFD without a quote source, unless the user set one.
       // A CFD with a source is refreshed, which is newer than any file.
-      if (next.priceSource !== "MANUAL" && (!getCfdQuoteSource(next) || !next.latestPrice)) {
+      // A source that must fit the broker's prices may not fit them; then only files price the CFD.
+      // A fresher quote is newer than any file, so a file never overrides it.
+      if (next.priceSource !== "MANUAL" && (!isUncheckedCfdSource(getCfdQuoteSource(next)) || !next.latestPrice)) {
         repriced += 1;
         next = { ...next, ...getOpenCfdLotPrice(open) };
       }
@@ -116,5 +122,24 @@ export const reconcileXtbOpenCfds = ({ assets, operations, imported }: {
     return [next];
   });
 
-  return { assets: closed + reduced + repriced + completed > 0 ? nextAssets : assets, closed, reduced, repriced, completed };
+  // A position closed by hand and closed in the file too would count its result twice: the
+  // broker's rows are the record, so the hand-entered closing and its rows are taken out. Only a
+  // closing of positions the file shows closed in full is taken out.
+  const operationIds = new Set(operations.map((operation) => operation.id));
+  const replaced = sales.filter((sale) =>
+    operationIds.has(manualCloseRowIds(sale.id)[0]!) &&
+    sale.allocations.length > 0 &&
+    sale.allocations.every((allocation) => {
+      const key = keyByLot.get(allocation.lotId);
+      return key !== undefined && closing.has(key) && !stillOpen.has(key);
+    }));
+  const replacedRows = new Set(replaced.flatMap((sale) => manualCloseRowIds(sale.id)));
+
+  return {
+    assets: closed + reduced + repriced + completed > 0 ? nextAssets : assets,
+    sales: replaced.length > 0 ? sales.filter((sale) => !replaced.includes(sale)) : sales,
+    operations: replaced.length > 0 ? operations.filter((operation) => !replacedRows.has(operation.id)) : operations,
+    replacedManualCloses: replaced.length,
+    closed, reduced, repriced, completed,
+  };
 };

@@ -1,4 +1,6 @@
+import { getCfdTicker, readClosedCfdTrade, type CfdReference, type ClosedCfdTrade } from "@/lib/cfd";
 import { getPortfolioAssetGroupKey } from "@/lib/ticker";
+import { resolveTickerIdentity } from "@/lib/ticker-normalizer";
 import { round } from "@/lib/utils";
 import type { AssetKind, CurrencyCode, InvestmentPortfolio, PortfolioSale, QuoteProvider } from "@/types/portfolio";
 
@@ -23,6 +25,8 @@ export type ChartInstrument = {
   priceScale?: number;
   /** A CFD is charted only from its own quote source, never by its ticker. */
   isCfd?: boolean;
+  /** The prices the holder traded a CFD at, oldest first; its quote source must fit them. */
+  cfdReferences?: CfdReference[];
   quantity: number;
   isOpen: boolean;
   portfolioNames: string[];
@@ -97,6 +101,43 @@ export const instrumentKeyOf = (group: { key: string; portfolioId?: string }) =>
 
 const saleKey = (sale: PortfolioSale) => sale.assetKey || getPortfolioAssetGroupKey(sale);
 
+type Direction = "LONG" | "SHORT";
+const directionOf = (record: { positionDirection?: string }): Direction => (record.positionDirection === "SHORT" ? "SHORT" : "LONG");
+
+/** A closed CFD of a portfolio, with the ticker as Mexo saves it for that account. */
+type ClosedCfd = ClosedCfdTrade & { symbol: string };
+
+/**
+ * CFDs the broker's file shows as closed. They are kept on the rows that paid them out, so a newer
+ * file, which no longer lists them as open, does not take them off the chart. A closing that a saved
+ * sale already shows (entered by hand, say) is left out, so it is drawn once.
+ */
+export const listClosedCfdTrades = (portfolio: InvestmentPortfolio): ClosedCfd[] => {
+  const lotsByPosition = new Map<string, Set<string>>();
+  for (const operation of portfolio.operations ?? []) {
+    const { cfdPositionKey, lotId } = operation.metadata ?? {};
+    if (typeof cfdPositionKey !== "string" || typeof lotId !== "string") continue;
+    const positionId = cfdPositionKey.slice(cfdPositionKey.lastIndexOf(":") + 1);
+    lotsByPosition.set(positionId, (lotsByPosition.get(positionId) ?? new Set()).add(lotId));
+  }
+  const cfdSales = (portfolio.sales ?? []).filter((sale) => sale.instrumentType === "CFD");
+  const seen = new Set<string>();
+  return (portfolio.operations ?? []).flatMap((operation) => {
+    const trade = readClosedCfdTrade(operation.metadata?.cfdTrade);
+    if (!trade) return [];
+    const symbol = getCfdTicker(resolveTickerIdentity({ symbol: trade.ticker, kind: "stock", marketCurrency: trade.currency }).symbol);
+    const identity = `${trade.positionId}|${trade.closeDate}|${trade.volume}|${trade.closePrice}`;
+    const lotIds = lotsByPosition.get(trade.positionId);
+    const isShownBySale = cfdSales.some((sale) => getCfdTicker(sale.symbol) === symbol && (
+      (sale.allocations ?? []).some((allocation) => lotIds?.has(allocation.lotId)) ||
+      (sale.saleDate === trade.closeDate && Math.abs(sale.quantity - trade.volume) < 1e-9 && Math.abs(sale.salePrice - trade.closePrice) < 1e-6)
+    ));
+    if (isShownBySale || seen.has(identity)) return [];
+    seen.add(identity);
+    return [{ ...trade, symbol }];
+  });
+};
+
 /** Holdings that have a market price (bonds have none), open ones first, then by name. */
 export const listChartInstruments = (portfolios: InvestmentPortfolio[]): ChartInstrument[] => {
   const instruments = new Map<string, ChartInstrument>();
@@ -106,6 +147,12 @@ export const listChartInstruments = (portfolios: InvestmentPortfolio[]): ChartIn
     if (date && date < current.firstTradeDate) current.firstTradeDate = date;
     instruments.set(key, current);
     return current;
+  };
+  // The prices the holder traded a CFD at; its quote source is used only if they fit it.
+  const references = new Map<string, Map<string, CfdReference>>();
+  const addReference = (symbol: string, date: string, price: number) => {
+    const ticker = getCfdTicker(symbol);
+    if (date && price > 0) references.set(ticker, (references.get(ticker) ?? new Map()).set(`${date}@${price}`, { date, price }));
   };
 
   for (const portfolio of portfolios) {
@@ -124,6 +171,7 @@ export const listChartInstruments = (portfolios: InvestmentPortfolio[]): ChartIn
       }, portfolio.name, asset.purchaseDate);
       instrument.quantity = round(instrument.quantity + asset.quantity, 8);
       instrument.isOpen = instrument.quantity > 0;
+      if (asset.instrumentType === "CFD") addReference(asset.symbol, asset.purchaseDate, asset.purchasePrice);
     }
     for (const sale of portfolio.sales ?? []) {
       if (sale.kind === "bond" || sale.transactionKind === "bond-redemption" || sale.transactionKind === "bond-swap") continue;
@@ -139,22 +187,55 @@ export const listChartInstruments = (portfolios: InvestmentPortfolio[]): ChartIn
         ...(sale.priceScale ? { priceScale: sale.priceScale } : {}),
         ...(sale.instrumentType === "CFD" ? { isCfd: true } : {}),
       }, portfolio.name, firstBuy);
+      if (sale.instrumentType === "CFD") {
+        for (const allocation of sale.allocations ?? []) addReference(sale.symbol, allocation.purchaseDate, allocation.purchasePrice);
+        addReference(sale.symbol, sale.saleDate, sale.salePrice);
+      }
     }
+  }
+
+  // A CFD closed in full is known only from the broker's closing rows.
+  for (const portfolio of portfolios) {
+    for (const trade of listClosedCfdTrades(portfolio)) {
+      addReference(trade.symbol, trade.openDate, trade.openPrice);
+      addReference(trade.symbol, trade.closeDate, trade.closePrice);
+      const same = [...instruments.values()].filter((item) => item.isCfd && getCfdTicker(item.symbol) === trade.symbol);
+      if (same.length > 0) {
+        for (const item of same) {
+          if (!item.portfolioNames.includes(portfolio.name)) item.portfolioNames.push(portfolio.name);
+          if (trade.openDate < item.firstTradeDate) item.firstTradeDate = trade.openDate;
+        }
+        continue;
+      }
+      const shape = { kind: "stock" as const, symbol: trade.symbol, instrumentType: "CFD" as const, positionDirection: trade.side === "SELL" ? "SHORT" as const : "LONG" as const };
+      const key = getPortfolioAssetGroupKey(shape);
+      touch(key, { key, name: trade.name || trade.symbol, symbol: trade.symbol, kind: "stock", marketCurrency: trade.currency, provider: "catalog", isCfd: true }, portfolio.name, trade.openDate);
+    }
+  }
+
+  for (const instrument of instruments.values()) {
+    const own = instrument.isCfd ? references.get(getCfdTicker(instrument.symbol)) : undefined;
+    if (own) instrument.cfdReferences = [...own.values()].sort((left, right) => left.date.localeCompare(right.date));
   }
 
   return [...instruments.values()].sort((left, right) => Number(right.isOpen) - Number(left.isOpen) || left.name.localeCompare(right.name, "pl"));
 };
 
-type LotState = { id: string; date: string; quantity: number; price: number; currency: CurrencyCode; multiplier: number; portfolioName: string };
+type LotState = { id: string; date: string; quantity: number; price: number; currency: CurrencyCode; multiplier: number; portfolioName: string; direction: Direction };
 
 export const buildInstrumentTimeline = (portfolios: InvestmentPortfolio[], instrument: ChartInstrument): InstrumentTimeline => {
+  // A CFD's chart shows every trade of its ticker, long and short; their prices are in one unit
+  // whatever currency each account counts in. Other instruments are matched by their key.
+  const ticker = instrument.isCfd ? getCfdTicker(instrument.symbol) : null;
+  const direction: Direction = instrument.key.endsWith(":SHORT") ? "SHORT" : "LONG";
+  const isSameCfd = (record: { instrumentType?: string; symbol: string }) => record.instrumentType === "CFD" && getCfdTicker(record.symbol) === ticker;
   // Lots by `portfolioId|lotId`: open lots with the part already sold added back, and lots sold in
   // full, known only from the allocations of their sales.
   const lots = new Map<string, LotState>();
   const sales: Array<{ sale: PortfolioSale; portfolioId: string; portfolioName: string }> = [];
 
   for (const portfolio of portfolios) {
-    const portfolioSales = (portfolio.sales ?? []).filter((sale) => saleKey(sale) === instrument.key);
+    const portfolioSales = (portfolio.sales ?? []).filter((sale) => (ticker ? isSameCfd(sale) : saleKey(sale) === instrument.key));
     const soldByLot = new Map<string, number>();
     for (const sale of portfolioSales) {
       sales.push({ sale, portfolioId: portfolio.id, portfolioName: portfolio.name });
@@ -162,7 +243,7 @@ export const buildInstrumentTimeline = (portfolios: InvestmentPortfolio[], instr
     }
     const openLotIds = new Set<string>();
     for (const asset of portfolio.assets ?? []) {
-      if (getPortfolioAssetGroupKey(asset) !== instrument.key) continue;
+      if (ticker ? !isSameCfd(asset) : getPortfolioAssetGroupKey(asset) !== instrument.key) continue;
       openLotIds.add(asset.id);
       lots.set(`${portfolio.id}|${asset.id}`, {
         id: `${portfolio.id}|${asset.id}`,
@@ -172,6 +253,7 @@ export const buildInstrumentTimeline = (portfolios: InvestmentPortfolio[], instr
         currency: asset.purchasePriceCurrency ?? asset.purchaseCurrency,
         multiplier: asset.contractMultiplier && asset.contractMultiplier > 0 ? asset.contractMultiplier : 1,
         portfolioName: portfolio.name,
+        direction: directionOf(asset),
       });
     }
     for (const sale of portfolioSales) {
@@ -191,37 +273,54 @@ export const buildInstrumentTimeline = (portfolios: InvestmentPortfolio[], instr
           currency: allocation.purchasePriceCurrency ?? allocation.purchaseCurrency,
           multiplier: allocation.contractMultiplier && allocation.contractMultiplier > 0 ? allocation.contractMultiplier : 1,
           portfolioName: portfolio.name,
+          direction: directionOf(sale),
         });
       }
     }
   }
 
-  const trades: InstrumentTrade[] = [];
+  // A short position opens with a sale and closes with a purchase.
+  const openingSide = (of: Direction) => (of === "SHORT" ? "sell" as const : "buy" as const);
+  const closingSide = (of: Direction) => (of === "SHORT" ? "buy" as const : "sell" as const);
+  const closings: InstrumentTrade[] = [];
   let skippedTrades = 0;
   // A broker may fill one order in parts, and each part is saved as its own lot (XTB writes
   // "OPEN BUY 3/5 @ 100.00"). Lots of one portfolio bought on one day at one price are shown as
   // one purchase; the lots themselves stay apart, because sales are matched against them.
-  const purchases = new Map<string, InstrumentTrade>();
-  for (const lot of lots.values()) {
-    if (lot.currency !== instrument.marketCurrency) { skippedTrades += 1; continue; }
-    const amount = round(lot.price * lot.quantity * lot.multiplier, 2);
-    const key = [lot.id.slice(0, lot.id.indexOf("|")), lot.date, round(lot.price, 6), lot.multiplier].join("|");
-    const purchase = purchases.get(key);
-    if (purchase) {
-      purchase.quantity = round(purchase.quantity + lot.quantity, 8);
-      purchase.amount = round(purchase.amount + amount, 2);
+  const openings = new Map<string, InstrumentTrade>();
+  const addOpening = (portfolioKey: string, trade: InstrumentTrade, multiplier: number) => {
+    const key = [portfolioKey, trade.side, trade.date, round(trade.price, 6), multiplier].join("|");
+    const opening = openings.get(key);
+    if (opening) {
+      opening.quantity = round(opening.quantity + trade.quantity, 8);
+      opening.amount = round(opening.amount + trade.amount, 2);
     } else {
-      purchases.set(key, { id: `buy:${lot.id}`, side: "buy", date: lot.date, quantity: lot.quantity, price: lot.price, currency: lot.currency, amount, portfolioName: lot.portfolioName });
+      openings.set(key, trade);
+    }
+  };
+  for (const lot of lots.values()) {
+    if (!ticker && lot.currency !== instrument.marketCurrency) { skippedTrades += 1; continue; }
+    const side = openingSide(lot.direction);
+    addOpening(lot.id.slice(0, lot.id.indexOf("|")), { id: `${side}:${lot.id}`, side, date: lot.date, quantity: lot.quantity, price: lot.price, currency: ticker ? instrument.marketCurrency : lot.currency, amount: round(lot.price * lot.quantity * lot.multiplier, 2), portfolioName: lot.portfolioName }, lot.multiplier);
+  }
+  for (const { sale, portfolioName } of sales) {
+    if (!ticker && sale.marketCurrency !== instrument.marketCurrency) { skippedTrades += 1; continue; }
+    const multiplier = sale.contractMultiplier && sale.contractMultiplier > 0 ? sale.contractMultiplier : 1;
+    const side = closingSide(directionOf(sale));
+    closings.push({ id: `${side}:${sale.id}`, side, date: sale.saleDate, quantity: sale.quantity, price: sale.salePrice, currency: ticker ? instrument.marketCurrency : sale.marketCurrency, amount: round(sale.salePrice * sale.quantity * multiplier, 2), portfolioName });
+  }
+  for (const portfolio of ticker ? portfolios : []) {
+    for (const trade of listClosedCfdTrades(portfolio)) {
+      if (trade.symbol !== ticker) continue;
+      const of: Direction = trade.side === "SELL" ? "SHORT" : "LONG";
+      const base = { quantity: trade.volume, currency: instrument.marketCurrency, portfolioName: portfolio.name };
+      const id = `cfd:${portfolio.id}:${trade.positionId}:${trade.closeDate}:${trade.volume}:${trade.closePrice}`;
+      addOpening(portfolio.id, { ...base, id: `${id}:open`, side: openingSide(of), date: trade.openDate, price: trade.openPrice, amount: round(trade.openPrice * trade.volume * trade.contractMultiplier, 2) }, trade.contractMultiplier);
+      closings.push({ ...base, id: `${id}:close`, side: closingSide(of), date: trade.closeDate, price: trade.closePrice, amount: round(trade.closePrice * trade.volume * trade.contractMultiplier, 2) });
     }
   }
-  trades.push(...purchases.values());
-  for (const { sale, portfolioName } of sales) {
-    if (sale.marketCurrency !== instrument.marketCurrency) { skippedTrades += 1; continue; }
-    const multiplier = sale.contractMultiplier && sale.contractMultiplier > 0 ? sale.contractMultiplier : 1;
-    trades.push({ id: `sell:${sale.id}`, side: "sell", date: sale.saleDate, quantity: sale.quantity, price: sale.salePrice, currency: sale.marketCurrency, amount: round(sale.salePrice * sale.quantity * multiplier, 2), portfolioName });
-  }
-  // Buys before sells on the same day, as a same-day sale can only close what was bought.
-  trades.sort((left, right) => left.date.localeCompare(right.date) || (left.side === right.side ? 0 : left.side === "buy" ? -1 : 1));
+  // On the same day the openings come first, as a trade can only close what was opened.
+  const trades = [...openings.values(), ...closings].sort((left, right) => left.date.localeCompare(right.date));
 
   // The average purchase price of what is held, after every buy and sale.
   const remaining = new Map<string, number>();
@@ -230,7 +329,8 @@ export const buildInstrumentTimeline = (portfolios: InvestmentPortfolio[], instr
     let cost = 0;
     for (const [id, left] of remaining) {
       const lot = lots.get(id)!;
-      if (left <= 1e-9 || lot.currency !== instrument.marketCurrency) continue;
+      // A CFD's average counts only the lots of the direction whose chart this is.
+      if (left <= 1e-9 || (ticker ? lot.direction !== direction : lot.currency !== instrument.marketCurrency)) continue;
       quantity += left;
       cost += left * lot.price;
     }

@@ -37,6 +37,6 @@ test("holdings ask for traded prices, benchmarks for total return, under keys of
 });
 
 test("the engine version changes, so stored results with dividends counted twice are rebuilt", async () => {
-  assert.match(await readSource("src/app/api/portfolio-history/route.ts"), /const HISTORY_ENGINE_VERSION = "8";/);
-  assert.match(await readSource("src/lib/portfolio-history-client-cache.ts"), /"mexo\.portfolio-history\.v8"/);
+  assert.match(await readSource("src/app/api/portfolio-history/route.ts"), /const HISTORY_ENGINE_VERSION = "9";/);
+  assert.match(await readSource("src/lib/portfolio-history-client-cache.ts"), /"mexo\.portfolio-history\.v9"/);
 });

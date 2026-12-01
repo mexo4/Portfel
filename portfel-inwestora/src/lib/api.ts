@@ -33,7 +33,7 @@ import type {
   TreasuryBondSeries,
   UserProfile,
 } from "@/types/portfolio";
-import { getCfdQuoteSource } from "@/lib/cfd";
+import { getCfdQuoteSource, type CfdReference } from "@/lib/cfd";
 import { isGpwSymbol } from "@/lib/ticker";
 import type { CorporateEventsResponse, CorporateEventType } from "@/lib/corporate-events";
 import type { DashboardScopeLayouts } from "@/lib/dashboard-layout";
@@ -56,6 +56,8 @@ type QuoteRequest = Pick<
 > & {
   purchaseDate?: string;
   instrumentType?: PortfolioAsset["instrumentType"];
+  /** A CFD's trade prices; a quote source that must fit them is used only then. */
+  cfdReferences?: CfdReference[];
 };
 
 export class ApiError extends Error {
@@ -385,6 +387,7 @@ export const fetchQuotePreview = async (request: QuoteRequest) => {
 
   if (getCfdQuoteSource(request)) {
     params.set("cfd", "1");
+    for (const reference of request.cfdReferences ?? []) params.append("ref", `${reference.date}@${reference.price}`);
   }
 
   if (request.purchaseDate) {
@@ -697,6 +700,8 @@ export const refreshPortfolioQuotesWithProgress = async (
       asset.priceScale ?? "",
     ].join(":");
   const assetsByQuoteKey = new Map<string, PortfolioAsset>();
+  // Every lot's opening price goes with a CFD's request, to compare its quote source with.
+  const cfdReferencesByKey = new Map<string, CfdReference[]>();
 
   assets
     .filter(
@@ -705,6 +710,10 @@ export const refreshPortfolioQuotesWithProgress = async (
     )
     .forEach((asset) => {
     const key = quoteRequestKey(asset);
+
+    if (asset.instrumentType === "CFD" && asset.purchasePrice > 0) {
+      cfdReferencesByKey.set(key, [...(cfdReferencesByKey.get(key) ?? []), { date: asset.purchaseDate, price: asset.purchasePrice }]);
+    }
 
     if (!assetsByQuoteKey.has(key)) {
       assetsByQuoteKey.set(key, asset);
@@ -725,7 +734,7 @@ export const refreshPortfolioQuotesWithProgress = async (
       const requestIndex = nextRequestIndex;
       nextRequestIndex += 1;
       const [key, asset] = quoteRequests[requestIndex];
-      const responseQuote = await fetchAssetQuote(asset);
+      const responseQuote = await fetchAssetQuote({ ...asset, cfdReferences: cfdReferencesByKey.get(key) });
       const quote = isUsableAssetQuote(responseQuote) ? responseQuote : null;
       quotesByKey.set(key, quote);
 
@@ -1192,6 +1201,7 @@ export type InstrumentHistoryRequestItem = {
   providerId?: string;
   priceScale?: number;
   isCfd?: boolean;
+  cfdReferences?: CfdReference[];
 };
 
 export type InstrumentHistoryResponseItem = {
@@ -1200,6 +1210,8 @@ export type InstrumentHistoryResponseItem = {
   /** Present when Yahoo has the instrument's sessions; the points are then their closes. */
   candles?: Array<{ date: string; open: number; high: number; low: number; close: number }>;
   warning?: string;
+  /** For a CFD: whether its public source could be used. */
+  cfdStatus?: "ok" | "mismatch" | "unavailable" | "unsupported";
 };
 
 /** Daily closes of up to eight instruments since `startDate`, in each instrument's quote currency. */

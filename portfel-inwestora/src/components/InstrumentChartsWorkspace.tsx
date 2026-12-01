@@ -110,7 +110,7 @@ function useNarrowScreen() {
   return isNarrow;
 }
 
-type SeriesResult = { points: PricePoint[]; candles?: Candle[]; warning?: string };
+type SeriesResult = { points: PricePoint[]; candles?: Candle[]; warning?: string; cfdStatus?: "ok" | "mismatch" | "unavailable" | "unsupported" };
 const historyCache = new Map<string, Promise<SeriesResult>>();
 
 /** The earliest date the quotes can be asked for: the "Max" column goes as far back as there is data. */
@@ -118,15 +118,16 @@ const OLDEST_QUOTE_DATE = "2000-01-01";
 
 /** One request per instrument and start date, shared by the chart and the comparison. */
 const loadHistory = (instrument: ChartInstrument, startDate = fetchStartFor(instrument)): Promise<SeriesResult> => {
-  const cacheKey = `${instrument.key}|${startDate}`;
+  // A new trade price may change whether a CFD's source fits, so it asks again.
+  const cacheKey = `${instrument.key}|${startDate}|${(instrument.cfdReferences ?? []).map((item) => `${item.date}@${item.price}`).join(",")}`;
   const cached = historyCache.get(cacheKey);
   if (cached) return cached;
   const request = fetchInstrumentHistories({
     startDate,
-    instruments: [{ key: instrument.key, symbol: instrument.symbol, kind: instrument.kind, marketCurrency: instrument.marketCurrency, provider: instrument.provider, providerId: instrument.providerId, priceScale: instrument.priceScale, isCfd: instrument.isCfd }],
+    instruments: [{ key: instrument.key, symbol: instrument.symbol, kind: instrument.kind, marketCurrency: instrument.marketCurrency, provider: instrument.provider, providerId: instrument.providerId, priceScale: instrument.priceScale, isCfd: instrument.isCfd, cfdReferences: instrument.cfdReferences }],
   }).then((response) => {
     const series = response.series[0];
-    return { points: series?.points ?? [], ...(series?.candles ? { candles: series.candles } : {}), ...(series?.warning ? { warning: series.warning } : {}) };
+    return { points: series?.points ?? [], ...(series?.candles ? { candles: series.candles } : {}), ...(series?.warning ? { warning: series.warning } : {}), ...(series?.cfdStatus ? { cfdStatus: series.cfdStatus } : {}) };
   });
   request.catch(() => historyCache.delete(cacheKey));
   historyCache.set(cacheKey, request);
@@ -267,9 +268,12 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
   const sells = (timeline?.trades.length ?? 0) - buys;
   if (!current) return <p className="empty-row mt-4">Wczytywanie notowań…</p>;
   if (current.error || points.length === 0) {
-    const missing = instrument.isCfd && !getCfdQuoteSource({ instrumentType: "CFD", symbol: instrument.symbol })
+    const source = instrument.isCfd ? getCfdQuoteSource({ instrumentType: "CFD", symbol: instrument.symbol, marketCurrency: instrument.marketCurrency }) : null;
+    const missing = instrument.isCfd && !source
       ? "Mexo nie ma notowań dla tego CFD, więc nie rysuje wykresu. Kurs pochodzi z ostatniego zaimportowanego pliku."
-      : "Brak notowań tego waloru w wybranym zakresie.";
+      : current.result?.cfdStatus === "mismatch" && source
+        ? `Publiczne dane z ${source.label} nie zgadzają się z cenami Twoich transakcji, więc nie rysujemy wykresu. Kurs pochodzi z ostatniego zaimportowanego pliku.`
+        : "Brak notowań tego waloru w wybranym zakresie.";
     return <p className="empty-row mt-4">{current.error ?? missing}</p>;
   }
   const shownDividends = events.filter((event) => event.kind === "dividend").length;
@@ -352,9 +356,11 @@ export function InstrumentChartLegend({ data }: { data: ChartData }) {
 }
 
 /** Why some reports may be missing from the chart, if they are. */
-export function CfdSourceNote({ symbol, isCfd }: { symbol: string; isCfd?: boolean }) {
-  const source = getCfdQuoteSource({ instrumentType: isCfd ? "CFD" : undefined, symbol });
-  return source ? <p className="field-note">Kurs i wykres pochodzą z {source.label} (Yahoo Finance). To przybliżenie: {getForexPair(symbol) ? "u brokera cena może się różnić o spread." : "broker może pokazywać cenę różniącą się o kilkanaście lub kilkadziesiąt punktów."}</p> : null;
+export function CfdSourceNote({ symbol, isCfd, marketCurrency, data }: { symbol: string; isCfd?: boolean; marketCurrency: string; data: ChartData }) {
+  const source = getCfdQuoteSource({ instrumentType: isCfd ? "CFD" : undefined, symbol, marketCurrency });
+  // Said only when the chart really comes from the source: one that did not fit is not used.
+  if (!source || data.current?.result?.cfdStatus !== "ok") return null;
+  return <p className="field-note">Kurs i wykres pochodzą z {source.label} (Yahoo Finance). To przybliżenie: {getForexPair(symbol) ? "u brokera cena może się różnić o spread." : "u brokera cena może się różnić o spread albo termin kontraktu."}</p>;
 }
 
 export function ChartEventNotes({ data }: { data: ChartData }) {
@@ -400,7 +406,7 @@ function InstrumentChart({ instruments, initialKey }: { instruments: ChartInstru
   if (!instrument || !timeline) return null;
   const currency = instrument.marketCurrency;
   const { formatPrice, formatAxis } = getPriceFormats(instrument);
-  const priceCurrency = getForexPair(instrument.isCfd ? instrument.symbol : "")?.quote ?? currency;
+  const priceCurrency = (instrument.isCfd ? getCfdQuoteSource({ instrumentType: "CFD", symbol: instrument.symbol, marketCurrency: currency })?.quoteCurrency : undefined) ?? currency;
   const averageNow = averagePriceOn(timeline.averagePriceSteps, todayIso());
   const lastPrice = extremes?.last.close ?? null;
   const vsAverage = averageNow && lastPrice ? ((lastPrice / averageNow - 1) * 100) : null;
@@ -434,7 +440,7 @@ function InstrumentChart({ instruments, initialKey }: { instruments: ChartInstru
       </div>
 
       <InstrumentPriceChartBody instrument={instrument} data={data} />
-      <CfdSourceNote symbol={instrument.symbol} isCfd={instrument.isCfd} />
+      <CfdSourceNote symbol={instrument.symbol} isCfd={instrument.isCfd} marketCurrency={instrument.marketCurrency} data={data} />
       <ChartEventNotes data={data} />
 
       <div className="risk-metric-grid risk-metric-grid-summary mt-4">

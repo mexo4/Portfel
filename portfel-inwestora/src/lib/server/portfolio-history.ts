@@ -24,7 +24,7 @@ import { fetchPreferredHistoryWithHedge } from "@/lib/history-provider-fallback"
 import type { PortfolioHistoryProgressUpdate } from "@/lib/portfolio-history-progress";
 import { fetchFxRatesServer } from "@/lib/server/market-data";
 import { fetchTreasuryBondQuoteSeriesServer } from "@/lib/server/treasury-bonds";
-import { fetchYahooDailyHistory, normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
+import { normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
 import {
   fetchYahooCryptoHistoryPoints,
   toYahooCryptoSymbol,
@@ -56,7 +56,8 @@ import {
 import { round, toCurrencyCode, toDateInputValue } from "@/lib/utils";
 import { CASH_SHORTFALL_NOTICE_PLN, MIN_DAILY_RETURN_BASE, calculateDailyReturn, getDailyReturnBase } from "@/lib/daily-return";
 import { toSplitAdjustedCloses, type PriceBasis } from "@/lib/price-basis";
-import { getCfdQuoteSource } from "@/lib/cfd";
+import { getCfdQuoteSource, type CfdReference } from "@/lib/cfd";
+import { fetchCfdHistory, readCfdReferences } from "@/lib/server/cfd-quotes";
 import type {
   AssetKind,
   CurrencyCode,
@@ -115,6 +116,8 @@ type InstrumentHistoryDefinition = {
   historyKey: string;
   /** A CFD is priced only from a source compared with the broker's, never by its ticker. */
   isCfd?: boolean;
+  /** The CFD's trade prices, which a checked quote source must fit. */
+  cfdReferences?: CfdReference[];
   kind: AssetKind;
   symbol: string;
   marketCurrency: CurrencyCode;
@@ -1036,6 +1039,7 @@ const fetchInstrumentHistory = async ({
   priceScale,
   purchaseDate,
   isCfd,
+  cfdReferences = [],
   priceBasis = "traded",
 }: InstrumentHistoryDefinition,
   startDate: string,
@@ -1043,14 +1047,18 @@ const fetchInstrumentHistory = async ({
 ): Promise<InstrumentHistoryResult> => {
   try {
     if (isCfd) {
-      const source = getCfdQuoteSource({ instrumentType: "CFD", symbol });
-      const history = source ? await fetchYahooDailyHistory({ symbol: source.yahooSymbol, startDate, endDate }) : null;
+      const source = getCfdQuoteSource({ instrumentType: "CFD", symbol, marketCurrency });
       // The prices are in the source's currency; the position's own currency is what its size is
       // counted in, which for a CFD from a broker's file is the account's.
-      const points = source && history?.currency?.toUpperCase() === source.quoteCurrency ? history.points : [];
+      const history = source ? await fetchCfdHistory(source, readCfdReferences(cfdReferences), startDate, endDate) : null;
+      const points = history?.status === "ok" ? history.candles : [];
       return {
         points: dedupeAndSortPricePoints(points.map((point) => ({ date: point.date, close: point.close }))),
-        ...(points.length ? {} : { warning: `CFD ${symbol} nie ma historii notowań; przed dzisiejszym dniem jego wynik liczymy jako zero.` }),
+        ...(points.length ? {} : {
+          warning: history?.status === "mismatch"
+            ? `Publiczne notowanie nie zgadza się z cenami transakcji CFD ${symbol}; przed dzisiejszym dniem jego wynik liczymy jako zero.`
+            : `CFD ${symbol} nie ma historii notowań; przed dzisiejszym dniem jego wynik liczymy jako zero.`,
+        }),
       };
     }
 
@@ -1964,7 +1972,11 @@ const buildInstrumentDefinitions = (segments: PortfolioHistorySegment[]) => {
   const definitions = new Map<string, InstrumentHistoryDefinition>();
 
   for (const segment of segments) {
-    if (definitions.has(segment.historyKey)) {
+    const reference = segment.resultOnly?.isCfd ? [{ date: segment.purchaseDate, price: segment.purchasePrice }] : [];
+    const known = definitions.get(segment.historyKey);
+
+    if (known) {
+      if (reference.length > 0) known.cfdReferences = [...(known.cfdReferences ?? []), ...reference];
       continue;
     }
 
@@ -1977,7 +1989,7 @@ const buildInstrumentDefinitions = (segments: PortfolioHistorySegment[]) => {
       providerId: segment.providerId,
       priceScale: segment.priceScale,
       purchaseDate: segment.purchaseDate,
-      ...(segment.resultOnly?.isCfd ? { isCfd: true } : {}),
+      ...(segment.resultOnly?.isCfd ? { isCfd: true, cfdReferences: reference } : {}),
     });
   }
 

@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode
 import { CfdSourceNote, ChartEventNotes, ChartReportList, ChartStyleSwitch, InstrumentChartLegend, InstrumentPriceChartBody, RangePicker, useInstrumentChartData, type RangeKey } from "@/components/InstrumentChartsWorkspace";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { getAssetEntryHref, getDividendEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide } from "@/lib/asset-entry-prefill";
-import { formatUnitPrice, getCfdFigures, getCfdQuoteSource, getQuantityUnit } from "@/lib/cfd";
+import { formatUnitPrice, getCfdFigures, getCfdQuoteSource, getQuantityUnit, isUncheckedCfdSource } from "@/lib/cfd";
 import { getCfdDailyPercent, getCfdHeldValue } from "@/lib/cfd-holding";
 import { getAssetClassGroup } from "@/lib/geographic-allocation";
 import { instrumentKeyOf, listChartInstruments } from "@/lib/instrument-chart";
@@ -180,6 +180,8 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
   const router = useRouter();
   const cfd = isCfdGroup(group) ? getCfdFigures(group.lots) : null;
   const quoteSource = getCfdQuoteSource(group);
+  // A source that must fit the broker's prices has priced the position only once a quote came in.
+  const isQuotedBySource = quoteSource !== null && (isUncheckedCfdSource(quoteSource) || data.current?.result?.cfdStatus === "ok" || group.lots.some((lot) => lot.priceSource === "AUTOMATIC"));
   const analysisHref = actions.find((action) => action.key === "analysis")?.href;
 
   return (
@@ -190,7 +192,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
           <p>
             {typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}
             {group.hasDailyChange ? <> <span className={tone(group.dailyChangePercent)}>{formatPercent(group.dailyChangePercent)}</span></> : null}
-            {group.latestPriceDate ? <> · kurs z {formatDate(group.latestPriceDate)}{cfd ? (quoteSource ? ` (z ${quoteSource.label})` : " (z pliku brokera lub ręczny)") : ""}</> : null}
+            {group.latestPriceDate ? <> · kurs z {formatDate(group.latestPriceDate)}{cfd ? (isQuotedBySource && quoteSource ? ` (z ${quoteSource.label})` : " (z pliku brokera lub ręczny)") : ""}</> : null}
           </p>
         </div>
         <div className="positions-actions">
@@ -244,7 +246,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
           <div className="positions-chart-open" title="Kliknij dwukrotnie, aby otworzyć wykres i analizę waloru" onDoubleClick={() => { if (analysisHref) router.push(analysisHref); }}>
             <InstrumentPriceChartBody instrument={instrument} data={data} height={300} />
           </div>
-          <CfdSourceNote symbol={group.symbol} isCfd={Boolean(cfd)} />
+          <CfdSourceNote symbol={group.symbol} isCfd={Boolean(cfd)} marketCurrency={group.marketCurrency} data={data} />
           <ChartEventNotes data={data} />
         </section>
       ) : group.kind === "bond" ? (

@@ -24,7 +24,7 @@ import { fetchPreferredHistoryWithHedge } from "@/lib/history-provider-fallback"
 import type { PortfolioHistoryProgressUpdate } from "@/lib/portfolio-history-progress";
 import { fetchFxRatesServer } from "@/lib/server/market-data";
 import { fetchTreasuryBondQuoteSeriesServer } from "@/lib/server/treasury-bonds";
-import { fetchYahooDailyHistory, normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
+import { normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
 import {
   fetchYahooCryptoHistoryPoints,
   toYahooCryptoSymbol,

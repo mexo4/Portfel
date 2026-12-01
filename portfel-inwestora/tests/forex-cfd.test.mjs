@@ -52,7 +52,8 @@ test("the form quotes a CFD only from its own source and checks the currency of 
   assert.match(form, /Para walutowa \(forex\)/);
 });
 
-test("the history and the chart read a pair's prices in the source's currency", async () => {
-  assert.match(await source("src/lib/server/portfolio-history.ts"), /history\?\.currency\?\.toUpperCase\(\) === source\.quoteCurrency/);
-  assert.match(await source("src/app/api/instrument-history/route.ts"), /history\?\.currency\?\.toUpperCase\(\) === source\.quoteCurrency/);
+test("the history and the chart read a pair's prices only in the source's currency", async () => {
+  assert.match(await source("src/lib/server/portfolio-history.ts"), /await fetchCfdHistory\(source, /);
+  assert.match(await source("src/app/api/instrument-history/route.ts"), /await fetchCfdHistory\(source, /);
+  assert.match(await source("src/lib/server/cfd-quotes.ts"), /if \(unit\.currency !== source\.sourceCurrency\) return null;/);
 });

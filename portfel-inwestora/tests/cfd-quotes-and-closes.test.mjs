@@ -15,9 +15,10 @@ const { buildClosedInvestments, listImportedCfdCloses } = await import("../src/l
 
 const lot = (overrides = {}) => ({ id: "lot-1", name: "US100", symbol: "US100", kind: "stock", instrumentType: "CFD", positionDirection: "LONG", contractMultiplier: 20, leverage: 20, quantity: 0.01, purchaseDate: "2026-03-02", purchasePrice: 20000, latestPrice: 19800, purchaseCurrency: "USD", marketCurrency: "USD", provider: "catalog", feePln: 0, createdAt: "", ...overrides });
 
-test("only a checked CFD has a quote source", () => {
-  assert.equal(getCfdQuoteSource(lot()).yahooSymbol, "NQ=F");
-  assert.equal(getCfdQuoteSource(lot({ symbol: "GOLD" })), null);
+test("US100 needs no check; another CFD's source is used only when the broker's prices fit it", () => {
+  assert.deepEqual([getCfdQuoteSource(lot()).yahooSymbol, getCfdQuoteSource(lot()).tolerance], ["NQ=F", null]);
+  assert.deepEqual([getCfdQuoteSource(lot({ symbol: "GOLD" })).yahooSymbol, getCfdQuoteSource(lot({ symbol: "GOLD" })).tolerance], ["GC=F", 0.02], "gold is the gold future, not the share called GOLD");
+  assert.equal(getCfdQuoteSource(lot({ symbol: "BUND10Y" })), null);
   assert.equal(getCfdQuoteSource(lot({ instrumentType: undefined })), null, "a share with the same letters is not the CFD");
 });
 
@@ -64,7 +65,7 @@ test("a refreshed CFD takes the price and keeps its identity", () => {
   const next = mergeQuoteIntoPortfolioAsset(lot({ priceSource: "AUTOMATIC" }), quote);
   assert.deepEqual([next.latestPrice, next.previousClose, next.symbol, next.name, next.provider, next.providerId, next.instrumentType, next.marketCurrency, next.priceSource], [20100, 20050, "US100", "US100", "catalog", undefined, "CFD", "USD", "AUTOMATIC"]);
   assert.equal(next.leverage, 20);
-  const other = lot({ symbol: "GOLD" });
+  const other = lot({ symbol: "BUND10Y" });
   assert.equal(mergeQuoteIntoPortfolioAsset(other, quote), other);
   const manual = lot({ priceSource: "MANUAL" });
   assert.equal(applyRefreshedPortfolioAssetSnapshot(manual, { ...lot(), latestPrice: 1 }), manual);
@@ -78,10 +79,11 @@ test("the refresh asks for the CFD with a source, as a CFD, and for no other", a
     return new Response(JSON.stringify({ quote: { symbol: "US100", price: 20200, marketCurrency: "USD", provider: "catalog", fetchedAt: "2026-03-03T11:00:00.000Z" } }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   try {
-    const { assets } = await refreshPortfolioQuotesWithProgress([lot(), lot({ id: "lot-2", symbol: "DE40" })]);
+    const { assets } = await refreshPortfolioQuotesWithProgress([lot(), lot({ id: "lot-2", symbol: "BUND10Y" })]);
     assert.equal(asked.length, 1);
     assert.match(asked[0], /symbol=US100/);
     assert.match(asked[0], /cfd=1/);
+    assert.match(asked[0], /ref=2026-03-02%4020000/, "the opening price goes along to compare the source with");
     assert.deepEqual(assets.map((asset) => asset.latestPrice), [20200, 19800]);
   } finally {
     globalThis.fetch = realFetch;
@@ -98,13 +100,13 @@ test("the server takes only the price from the source, and only in dollars", asy
   assert.equal(await fetchCfdQuoteServer(source, position, { quote: async () => ({ ...quote, marketCurrency: "EUR" }), history }), null);
   assert.equal((await fetchCfdQuoteServer(source, position, { quote: async () => quote, history: async () => { throw new Error("offline"); } })).previousClose, undefined);
   const route = await readFile(new URL("../src/app/api/quote/route.ts", import.meta.url), "utf8");
-  assert.match(route, /if \(isCfd\) \{[\s\S]{0,300}: null;/, "a CFD without a source gets no share quote");
+  assert.match(route, /quote = cfdSource \? await fetchCfdQuoteServer\([^;]+: null;/, "a CFD without a source gets no share quote");
 });
 
 test("a CFD is charted from its source, never by its ticker", async () => {
   const route = await readFile(new URL("../src/app/api/instrument-history/route.ts", import.meta.url), "utf8");
   const branch = route.slice(route.indexOf("if (isCfd) {"), route.indexOf("const candles = (await fetchInstrumentCandles"));
-  assert.match(branch, /fetchYahooDailyHistory\(\{ symbol: source\.yahooSymbol/);
+  assert.match(branch, /await fetchCfdHistory\(source, cfdReferences, startDate, today\)/);
   assert.match(branch, /return \{ key, points/);
   assert.doesNotMatch(branch, /fetchInstrument/);
 });

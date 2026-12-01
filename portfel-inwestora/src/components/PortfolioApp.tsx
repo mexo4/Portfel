@@ -3494,6 +3494,7 @@ export default function PortfolioApp({
       providerId?: string;
       priceScale?: number;
       instrumentType?: "CFD";
+      cfdReferences?: Array<{ date: string; price: number }>;
     },
     options?: {
       allowRetry?: boolean;
@@ -3755,6 +3756,8 @@ export default function PortfolioApp({
         providerId: draft.providerId,
         priceScale: draft.priceScale,
         instrumentType: draft.instrumentType === "CFD" ? "CFD" : undefined,
+        // The price the user traded at is what a checked CFD source is compared with.
+        cfdReferences: draft.instrumentType === "CFD" && draft.purchasePrice > 0 ? [{ date: draft.purchaseDate, price: draft.purchasePrice }] : undefined,
       }, options);
 
       if (requestSeq !== quoteRequestSeqRef.current) {
@@ -5413,8 +5416,13 @@ export default function PortfolioApp({
 
     // Open CFDs imported earlier follow what this file says about their positions.
     const assetsBeforeCfdState = nextAssets;
-    const cfdState = reconcileXtbOpenCfds({ assets: nextAssets, operations: nextOperations, imported: operations });
+    const cfdState = reconcileXtbOpenCfds({ assets: nextAssets, operations: nextOperations, imported: operations, sales: nextSales });
     nextAssets = cfdState.assets;
+    nextSales = cfdState.sales;
+    nextOperations = cfdState.operations;
+    if (cfdState.replacedManualCloses > 0) {
+      importWarnings.push(`Zamknięcia CFD dodane ręcznie zastąpiliśmy danymi z pliku XTB, żeby wynik liczył się raz: ${cfdState.replacedManualCloses}.`);
+    }
     if (cfdState.completed > 0) importWarnings.push(`Uzupełniono dźwignię pozycji CFD: ${cfdState.completed}.`);
     if (cfdState.closed + cfdState.reduced > 0) {
       importWarnings.push(
@@ -5448,7 +5456,7 @@ export default function PortfolioApp({
     // imported account that belonged to a stale/removed statement mapping. In
     // that case persist only the safe account cleanup; never recreate a
     // counterparty account just because it appeared in the broker comment.
-    if (importedTotal === 0 && !removedOrphanImportedAccounts && cfdState.assets === assetsBeforeCfdState && cfdDetails.attached === 0) {
+    if (importedTotal === 0 && !removedOrphanImportedAccounts && cfdState.assets === assetsBeforeCfdState && cfdState.replacedManualCloses === 0 && cfdDetails.attached === 0) {
       return {
         importedBuys,
         importedSells,

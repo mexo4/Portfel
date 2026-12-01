@@ -33,6 +33,7 @@ import PortfolioPositionCards from "@/components/PortfolioPositionCards";
 import PositionsWorkspace from "@/components/PositionsWorkspace";
 import ReportsWorkspace, { PeriodReturnsChart, PortfolioHeatmap } from "@/components/ReportsWorkspace";
 import TaxReportWorkspace from "@/components/TaxReportWorkspace";
+import OkiSimulationWorkspace from "@/components/OkiSimulationWorkspace";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getPortfolioDividends } from "@/lib/dividend-engine";
@@ -236,6 +237,11 @@ export function WorkspaceRecurringPage() {
 export function WorkspaceTaxesPage() {
   const workspace = usePortfolioWorkspace();
   return <div className="workspace-page"><TaxReportWorkspace portfolios={workspace.selectedPortfolios} scopeLabel={workspace.portfolioScopeLabel} /></div>;
+}
+
+export function WorkspaceOkiPage() {
+  const workspace = usePortfolioWorkspace();
+  return <div className="workspace-page"><OkiSimulationWorkspace portfolios={workspace.selectedPortfolios} scopeLabel={workspace.portfolioScopeLabel} /></div>;
 }
 
 export function WorkspaceStructurePage() {

@@ -2236,6 +2236,7 @@ export const buildPortfolioHistory = async ({
   benchmarks = [],
   presentationCurrency = "PLN",
   includeAssetSeries = true,
+  bucketOfSegment,
   onProgress,
 }: {
   assets: PortfolioAsset[];
@@ -2249,6 +2250,12 @@ export const buildPortfolioHistory = async ({
   presentationCurrency?: CurrencyCode;
   /** Per-instrument daily series are optional; portfolio charts only need total points. */
   includeAssetSeries?: boolean;
+  /**
+   * Splits each day's value into named parts, for the OKI simulation. A lot is named by its
+   * segment id (the asset's id, or "sale:lot" for a sold one); money above zero is counted as
+   * "cash:PLN" or "cash:foreign".
+   */
+  bucketOfSegment?: (segmentId: string) => string;
   onProgress?: (progress: PortfolioHistoryProgressUpdate) => void;
 }): Promise<PortfolioHistoryResponse> => {
   const isCashFree = cashMode === "off";
@@ -2429,6 +2436,12 @@ export const buildPortfolioHistory = async ({
   });
 
   const portfolioValueByDate = new Map<string, number>(dates.map((date) => [date, 0]));
+  const bucketValuesByDate = new Map<string, Record<string, number>>();
+  const addToBucket = (date: string, bucket: string, value: number) => {
+    const values = bucketValuesByDate.get(date) ?? {};
+    values[bucket] = round((values[bucket] ?? 0) + value);
+    bucketValuesByDate.set(date, values);
+  };
 
   for (const segment of segments) {
     const history = instrumentHistoryByKey.get(segment.historyKey);
@@ -2489,6 +2502,7 @@ export const buildPortfolioHistory = async ({
       const nextValue = round((portfolioValueByDate.get(date) ?? 0) + convertedValue);
 
       portfolioValueByDate.set(date, nextValue);
+      if (bucketOfSegment) addToBucket(date, bucketOfSegment(segment.id), convertedValue);
       if (includeAssetSeries) {
         assetValueByGroupKey
           .get(segment.groupKey)
@@ -2561,7 +2575,9 @@ export const buildPortfolioHistory = async ({
       (total, balance) => {
         const archivedDate = accountArchivedDates.get(balance.accountId);
         if (archivedDate && archivedDate <= date) return total;
-        return total + convertToPlnOnDate(balance.amount, balance.currency, date, fxSeriesByCode);
+        const balancePln = convertToPlnOnDate(balance.amount, balance.currency, date, fxSeriesByCode);
+        if (bucketOfSegment && balancePln > 0) addToBucket(date, balance.currency === "PLN" ? "cash:PLN" : "cash:foreign", balancePln);
+        return total + balancePln;
       },
       0
     );
@@ -2767,6 +2783,7 @@ export const buildPortfolioHistory = async ({
   reportHistoryTask("Przeliczanie portfela zakończone");
   return {
     points,
+    ...(bucketOfSegment ? { dailyBuckets: dates.map((date) => ({ date, values: bucketValuesByDate.get(date) ?? {} })) } : {}),
     assetSeries,
     benchmarkSeries: benchmarkSeries.map((series) => {
       let presentationStartPrice: number | null = null;

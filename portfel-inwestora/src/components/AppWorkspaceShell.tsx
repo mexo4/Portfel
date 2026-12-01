@@ -53,6 +53,7 @@ type WorkspaceIconName =
   | "reports"
   | "assetCharts"
   | "taxes"
+  | "oki"
   | "instruments"
   | "watchlist"
   | "espi"
@@ -99,6 +100,7 @@ const WORKSPACE_ICON_DRAWINGS: Record<WorkspaceIconName, ReactNode> = {
   reports: <><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="5" rx="1" /><rect x="13" y="10" width="8" height="11" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /></>,
   assetCharts: <><path d="M3 20h18" /><path d="M4 16l5-6 4 4 7-9" /><circle cx="9" cy="10" r="1.6" /><circle cx="13" cy="14" r="1.6" /></>,
   taxes: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
+  oki: <><path d="M12 4v16M5 7h14M8 20h8" /><path d="M5 7 2.5 13h5zM19 7l-2.500 6h5z" /></>,
   instruments: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>,
   watchlist: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />,
   espi: <><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v5h4M9 12h6M9 16h6" /></>,
@@ -216,6 +218,7 @@ const navigationGroups: NavigationGroup[] = [
   { id: "tools", label: "Narzędzia", items: [
     { key: "import", href: "/portfolio/import", label: "Import", icon: "import", keywords: "broker plik historia" },
     { key: "taxes", href: "/tools/taxes", label: "Podatki", icon: "taxes", keywords: "pit-38 pit podatek belka dywidendy zagraniczne" },
+    { key: "oki", href: "/tools/oki", label: "Symulacja OKI", icon: "oki", keywords: "oki osobiste konto inwestycyjne podatek belka 2027 symulacja" },
     { key: "fire", href: "/tools/fire", label: "Kalkulator FIRE", icon: "fire", keywords: "wolność finansowa emerytura niezależność" },
     { key: "compoundInterest", href: "/tools/compound-interest", label: "Procent składany", icon: "compoundInterest", keywords: "kalkulator oszczędzanie symulacja" },
   ] },
@@ -248,6 +251,7 @@ const routeMeta: Record<WorkspaceRouteKey, { eyebrow: string; title: string; bre
   fire: { eyebrow: "Narzędzia", title: "Kalkulator FIRE", breadcrumb: "Narzędzia / Kalkulator FIRE", description: "Jaki kapitał daje finansową niezależność i kiedy możesz go mieć." },
   compoundInterest: { eyebrow: "Narzędzia", title: "Procent składany", breadcrumb: "Narzędzia / Procent składany", description: "Jak rośnie kapitał przy regularnych wpłatach." },
   taxes: { eyebrow: "Narzędzia", title: "Podatki", breadcrumb: "Narzędzia / Podatki", description: "Zestawienie do PIT-38: sprzedaże i dywidendy zagraniczne po kursach NBP." },
+  oki: { eyebrow: "Narzędzia", title: "Symulacja OKI", breadcrumb: "Narzędzia / Symulacja OKI", description: "Podatek OKI obok podatku Belki, rok po roku, dla Twoich portfeli." },
   instruments: { eyebrow: "Walory", title: "Znajdź instrument", breadcrumb: "Walory / Instrumenty", description: "Wyszukaj instrument i przejdź do istniejącego procesu dodawania." },
   watchlist: { eyebrow: "Walory", title: "Obserwowane", breadcrumb: "Walory / Obserwowane", description: "Spółki śledzone niezależnie od aktualnych pozycji." },
   espi: { eyebrow: "Rynek", title: "Raporty ESPI", breadcrumb: "Rynek / Raporty ESPI", description: "Oficjalne komunikaty emitentów GPW." },

@@ -181,7 +181,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
   const cfd = isCfdGroup(group) ? getCfdFigures(group.lots) : null;
   const quoteSource = getCfdQuoteSource(group);
   // A source that must fit the broker's prices has priced the position only once a quote came in.
-  const isQuotedBySource = quoteSource !== null && (isUncheckedCfdSource(quoteSource) || group.lots.some((lot) => lot.priceSource === "AUTOMATIC"));
+  const isQuotedBySource = quoteSource !== null && (isUncheckedCfdSource(quoteSource) || data.current?.result?.cfdStatus === "ok" || group.lots.some((lot) => lot.priceSource === "AUTOMATIC"));
   const analysisHref = actions.find((action) => action.key === "analysis")?.href;
 
   return (

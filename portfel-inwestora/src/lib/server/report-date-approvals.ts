@@ -28,9 +28,12 @@ import { invalidatePublicGpwEventsCache } from "@/lib/server/public-gpw-cache";
  */
 
 export class ReportApprovalError extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
     this.name = "ReportApprovalError";
+    this.status = status;
   }
 }
 

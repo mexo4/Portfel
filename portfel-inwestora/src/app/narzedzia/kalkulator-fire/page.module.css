@@ -14,6 +14,8 @@
 .moneyInput:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
 .moneyInput input { width: 100%; min-width: 0; padding: 0 0 0 10px; border: 0; outline: 0; color: var(--text); background: transparent; font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .moneyInput span { margin: 0 10px; color: var(--muted); font-size: 12.5px; }
+/* Inside the app the shared field rules would draw a second frame around the number. */
+.calculatorShell .moneyInput input[type="number"] { min-height: 30px; border: 0; background: transparent; }
 .sliders { display: grid; gap: 12px; margin-top: 14px; }
 .sliderField { min-width: 0; }
 .sliderHead, .rangeScale, .fiProgressHead, .fiProgressScale, .timelineLabels, .chartLegend { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -127,6 +129,7 @@
 :global(html[data-theme="dark"]) .moneyInput:focus-within { border-color: var(--accent); outline-color: var(--accent); }
 :global(html[data-theme="dark"]) .moneyInput input { border-color: currentcolor; outline-color: currentcolor; color: var(--text); background-color: transparent; background-image: none; }
 :global(html[data-theme="dark"]) .moneyInput span { color: var(--muted); }
+:global(html[data-theme="dark"]) .calculatorShell .moneyInput input[type="number"] { border-color: currentcolor; background-color: transparent; background-image: none; }
 :global(html[data-theme="dark"]) .sliderHead { color: var(--text); }
 :global(html[data-theme="dark"]) .range::-webkit-slider-thumb { border-color: var(--surface-strong); background-color: var(--accent-fill); background-image: none; box-shadow: 0 0 0 1px var(--accent); }
 :global(html[data-theme="dark"]) .range::-moz-range-thumb { border-color: var(--surface-strong); background-color: var(--accent-fill); background-image: none; box-shadow: 0 0 0 1px var(--accent); }

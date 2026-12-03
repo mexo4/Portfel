@@ -158,7 +158,7 @@ export default function PublicCalendarClient({ month, category, company, events,
               eventDays.length === 0 ? <div className={styles.empty}><strong>Brak wydarzeń spełniających warunki</strong><p>Nie znaleźliśmy zweryfikowanych pozycji dla tego miesiąca i filtrów. Sprawdź inny miesiąc lub usuń filtry.</p></div> :
               eventDays.map((day) => (
                 <div className={styles.agendaDay} key={day.date}>
-                  <div className={styles.agendaDate}><strong>{formatDate(day.date, { day: "2-digit" })}</strong><span>{formatDate(day.date, { weekday: "long", month: "long" })}</span></div>
+                  <div className={styles.agendaDate}><strong>{formatDate(day.date, { day: "numeric", month: "long" })}</strong><span>{formatDate(day.date, { weekday: "long" })}</span></div>
                   <div className={styles.dayList}>{day.events.map((event) => <EventCard key={event.id} event={event} agendaDate={day.date} />)}</div>
                 </div>
               ))}

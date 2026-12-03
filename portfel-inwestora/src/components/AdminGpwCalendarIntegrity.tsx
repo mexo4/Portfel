@@ -1,4 +1,4 @@
-import AdminReportDateApproval from "@/components/AdminReportDateApproval";
+import AdminReportDateApproval, { ReportApprovalNotice } from "@/components/AdminReportDateApproval";
 import {
   assessGpwCalendarIntegrity,
   type GpwCalendarIntegrity,
@@ -41,11 +41,13 @@ const ReportChangeRow = ({ change }: { change: IntegrityReportChange }) => (
         <span className="field-note">najbliższe w kalendarzu: {change.upcoming.join(", ") || "—"} · daty w komunikacie: {change.noticeDates.join(", ") || "—"}</span>
       ) : null}
     </div>
-    {change.status !== "APPLIED" ? <AdminReportDateApproval sourceUrl={change.sourceUrl} /> : null}
+    {change.status !== "APPLIED" || change.approval
+      ? <AdminReportDateApproval sourceUrl={change.sourceUrl} issuer={change.issuer} settled={Boolean(change.approval)} />
+      : null}
   </li>
 );
 
-/** The GPW calendar checked against the notices and the reports that came out. Read-only. */
+/** The GPW calendar checked against the notices and the reports that came out. A report date notice can be settled from here. */
 export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: GpwCalendarIntegrity }) {
   const assessment = assessGpwCalendarIntegrity(integrity);
   const { dividends, reports } = integrity;
@@ -108,6 +110,7 @@ export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: Gp
       {changes && changes.checked > 0 ? (
         <div className="mt-6">
           <h3 className="admin-subtitle">Zmiany terminów raportów (ostatni komunikat każdej spółki)</h3>
+          <ReportApprovalNotice />
           {changeProblems.length > 0 ? (
             <ul className="espi-missing-list">
               {changeProblems.map((change) => <ReportChangeRow key={change.sourceUrl} change={change} />)}

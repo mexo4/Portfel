@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   APPROVABLE_REPORTS,
   REVIEW_REASON_LABELS,
@@ -20,12 +20,28 @@ const weekdayOf = (date: string) => {
   return Number.isNaN(parsed.getTime()) ? null : { name: parsed.toLocaleDateString("pl-PL", { weekday: "long", timeZone: "UTC" }), weekend: [0, 6].includes(parsed.getUTCDay()) };
 };
 
+const APPROVAL_EVENT = "mexo:report-approval";
+
+/**
+ * The last decision, above the lists: a settled notice moves to another list, which would take a message
+ * written next to it along.
+ */
+export function ReportApprovalNotice() {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    const listen = (event: Event) => setText((event as CustomEvent<string>).detail);
+    window.addEventListener(APPROVAL_EVENT, listen);
+    return () => window.removeEventListener(APPROVAL_EVENT, listen);
+  }, []);
+  return text ? <p className="field-note admin-approval-done" role="status">{text}</p> : null;
+}
+
 /**
  * The administrator's answer to one report date notice: publish its dates in the calendar (taken from the
  * parser's reading or typed in), or say that the calendar is right as it stands. Either closes the notice's
  * review items; the decision is kept with the notice on the server.
  */
-export default function AdminReportDateApproval({ sourceUrl }: { sourceUrl: string }) {
+export default function AdminReportDateApproval({ sourceUrl, issuer, settled = false }: { sourceUrl: string; issuer: string; settled?: boolean }) {
   const router = useRouter();
   const [draft, setDraft] = useState<ReportApprovalDraft | null>(null);
   const [rows, setRows] = useState<FormRow[]>([]);
@@ -78,7 +94,7 @@ export default function AdminReportDateApproval({ sourceUrl }: { sourceUrl: stri
       });
       const payload = await response.json() as { error?: string; published?: string[]; retired?: number };
       if (!response.ok) throw new Error(payload.error ?? "Nie udało się zapisać zatwierdzenia.");
-      setMessage({ text: doneText(payload), error: false });
+      window.dispatchEvent(new CustomEvent(APPROVAL_EVENT, { detail: `${issuer}: ${doneText(payload)}` }));
       setOpen(false);
       router.refresh();
     } catch (error) {
@@ -118,7 +134,7 @@ export default function AdminReportDateApproval({ sourceUrl }: { sourceUrl: stri
     <div className="admin-approval">
       {!open ? (
         <button className="ghost-button" type="button" onClick={() => void load()} disabled={busy}>
-          {busy ? "Czytam…" : "Przejrzyj i zatwierdź"}
+          {busy ? "Czytam…" : settled ? "Zmień zatwierdzenie" : "Przejrzyj i zatwierdź"}
         </button>
       ) : draft ? (
         <form className="admin-approval-form" onSubmit={(event) => { event.preventDefault(); publish(); }}>

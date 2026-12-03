@@ -4595,6 +4595,11 @@ textarea {
   gap: 8px;
 }
 
+.admin-approval-done {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
 .admin-approval-form {
   display: grid;
   gap: 10px;

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import AdminEspiCompleteness from "@/components/AdminEspiCompleteness";
 import AdminGpwCalendarHealth from "@/components/AdminGpwCalendarHealth";
 import AdminGpwCalendarIntegrity from "@/components/AdminGpwCalendarIntegrity";
+import AdminProviderHealth from "@/components/AdminProviderHealth";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 import IdleLogout from "@/components/IdleLogout";
 import { getAdminDashboardData } from "@/lib/server/admin";
@@ -82,6 +83,8 @@ export default async function AdminPage() {
             <strong>{dashboard.totals.sales}</strong>
           </article>
         </section>
+
+        <AdminProviderHealth />
 
         {espiChecks ? <AdminEspiCompleteness checks={espiChecks} /> : null}
 

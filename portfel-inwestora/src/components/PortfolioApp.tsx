@@ -133,6 +133,7 @@ import {
 } from "@/lib/portfolio-selection";
 import { normalizePortfolioAccountType } from "@/lib/portfolio-account-rules";
 import {
+  getDefaultOperationTarget,
   isPortfolioOperationTargetCurrent,
   resolvePortfolioOperationTarget,
 } from "@/lib/portfolio-operation-target";
@@ -1268,9 +1269,10 @@ export default function PortfolioApp({
     scopeKey: "",
     portfolioId: "",
   });
-  const operationTargetPortfolioId = operationTargetSelection.scopeKey === operationScopeKey
+  // With a single portfolio in the scope there is nothing to choose: it is the target.
+  const operationTargetPortfolioId = operationTargetSelection.scopeKey === operationScopeKey && operationTargetSelection.portfolioId
     ? operationTargetSelection.portfolioId
-    : "";
+    : getDefaultOperationTarget(selectedPortfolioIds);
   const selectedPortfolioIdsRef = useRef(selectedPortfolioIds);
   const operationScopeKeyRef = useRef(operationScopeKey);
   useLayoutEffect(() => {

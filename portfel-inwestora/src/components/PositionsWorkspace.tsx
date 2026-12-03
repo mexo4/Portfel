@@ -420,7 +420,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
                             {isNarrow ? null : <td className="positions-actions-cell"><RowActions group={group} showPortfolio={showPortfolio} hasAnalysis={chartInstrumentKeys.has(instrumentKeyOf(group))} /></td>}
                             {/* No share for a CFD: its deposit is already counted in the cash. */}
                             <td className="num">{!isCfdGroup(group) ? <>{formatCurrency(group.marketValueBase, base)}<small>{pct.format(share)}%</small></> : cfdValue === null ? <>—<small>CFD</small></> : <>{formatCurrency(cfdValue, base)}<small>depozyt + wynik</small></>}</td>
-                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}</td>
+                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}<small className="positions-row-price">{typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}</small></td>
                             <td className={`num ${tone(group.profitLossBase) ?? ""}`}>{signed(group.profitLossBase, base)}<small>{formatPercent(rowReturnPercent(group))}</small></td>
                           </tr>
                           {isNarrow && isSelected ? (

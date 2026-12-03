@@ -43,8 +43,8 @@ const YEAR_CONTRADICTION_REASONS = new Set([
 export const countReportReviewItems = (decisions: ReportPublicationDecision[]) =>
   decisions.filter((decision) => !decision.publish || decision.yearWithdrawn).length;
 
-/** An active report row of the issuer: its identity ("QUARTERLY_REPORT:Q3:2024") and the date it stands on. */
-export type KnownReportRow = { identity: string; date: string };
+/** An active report row of the issuer: its identity ("QUARTERLY_REPORT:Q3:2024"), its date and, when read, its status. */
+export type KnownReportRow = { identity: string; date: string; status?: string };
 
 export type ReportPublicationContext = {
   /** When the official document was published. A withdrawn-year row needs it: its date must still lie ahead. */

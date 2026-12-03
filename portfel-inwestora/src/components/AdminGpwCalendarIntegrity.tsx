@@ -1,3 +1,4 @@
+import AdminReportDateApproval, { ReportApprovalNotice } from "@/components/AdminReportDateApproval";
 import {
   assessGpwCalendarIntegrity,
   type GpwCalendarIntegrity,
@@ -26,24 +27,33 @@ const ReportChangeRow = ({ change }: { change: IntegrityReportChange }) => (
     </div>
     <div>
       <span className="field-note">
-        <strong>{CHANGE_STATUS_LABELS[change.status]}</strong>
-        {change.projectionStatus && change.status !== "APPLIED" ? ` (komunikat ${PROJECTION_LABELS[change.projectionStatus] ?? change.projectionStatus})` : ""}
+        <strong>{change.approval ? "Zatwierdzone ręcznie" : CHANGE_STATUS_LABELS[change.status]}</strong>
+        {change.approval
+          ? ` ${change.approval.approvedAt.slice(0, 10)}${change.approval.action === "CONFIRM" ? " · kalendarz bez zmian" : ""}`
+          : change.projectionStatus && change.status !== "APPLIED" ? ` (komunikat ${PROJECTION_LABELS[change.projectionStatus] ?? change.projectionStatus})` : ""}
         {change.ahead ? "" : " · już po terminie"}
       </span>
+      {change.approval && change.approval.reports.length > 0 ? (
+        <span className="field-note">zatwierdzone: {change.approval.reports.join(", ")}</span>
+      ) : null}
       <span className="field-note">kalendarz z tego komunikatu: {change.calendarRows.join(", ") || "—"}</span>
       {change.status !== "APPLIED" ? (
         <span className="field-note">najbliższe w kalendarzu: {change.upcoming.join(", ") || "—"} · daty w komunikacie: {change.noticeDates.join(", ") || "—"}</span>
       ) : null}
     </div>
+    {change.status !== "APPLIED" || change.approval
+      ? <AdminReportDateApproval sourceUrl={change.sourceUrl} issuer={change.issuer} settled={Boolean(change.approval)} />
+      : null}
   </li>
 );
 
-/** The GPW calendar checked against the notices and the reports that came out. Read-only. */
+/** The GPW calendar checked against the notices and the reports that came out. A report date notice can be settled from here. */
 export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: GpwCalendarIntegrity }) {
   const assessment = assessGpwCalendarIntegrity(integrity);
   const { dividends, reports } = integrity;
   const changes = integrity.reportChanges;
-  const changeProblems = changes?.list.filter((change) => change.status !== "APPLIED") ?? [];
+  const changeProblems = changes?.list.filter((change) => change.status !== "APPLIED" && !change.approval) ?? [];
+  const changesApproved = changes?.list.filter((change) => change.status !== "APPLIED" && change.approval) ?? [];
   const changesApplied = changes?.list.filter((change) => change.status === "APPLIED") ?? [];
   const reportRows = [
     ...reports.differentDay.map((row) => ({ ...row, label: `w kalendarzu ${row.calendarDate}` })),
@@ -92,7 +102,7 @@ export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: Gp
           <article className="metric-card">
             <span>Zmiany terminów raportów od {changes.since}</span>
             <strong>{changes.applied} / {changes.checked}</strong>
-            <span>w kalendarzu z datą z komunikatu · do sprawdzenia: {changes.checked - changes.applied}</span>
+            <span>w kalendarzu z datą z komunikatu · zatwierdzone ręcznie: {changes.approved ?? 0} · do sprawdzenia: {changeProblems.length}</span>
           </article>
         ) : null}
       </div>
@@ -100,11 +110,22 @@ export default function AdminGpwCalendarIntegrity({ integrity }: { integrity: Gp
       {changes && changes.checked > 0 ? (
         <div className="mt-6">
           <h3 className="admin-subtitle">Zmiany terminów raportów (ostatni komunikat każdej spółki)</h3>
+          <ReportApprovalNotice />
           {changeProblems.length > 0 ? (
             <ul className="espi-missing-list">
               {changeProblems.map((change) => <ReportChangeRow key={change.sourceUrl} change={change} />)}
             </ul>
-          ) : <p className="field-note">Każda zmiana jest w kalendarzu z datą, którą podaje komunikat.</p>}
+          ) : <p className="field-note">Każda zmiana jest w kalendarzu z datą, którą podaje komunikat, albo ją zatwierdzono.</p>}
+          {changesApproved.length > 0 ? (
+            <details className="mt-4">
+              <summary className="field-note">Zatwierdzone ręcznie ({changesApproved.length})</summary>
+              <div className="admin-scroll-list mt-2" tabIndex={0} role="region" aria-label="Zatwierdzone ręcznie">
+                <ul className="espi-missing-list">
+                  {changesApproved.map((change) => <ReportChangeRow key={change.sourceUrl} change={change} />)}
+                </ul>
+              </div>
+            </details>
+          ) : null}
           {changesApplied.length > 0 ? (
             <details className="mt-4">
               <summary className="field-note">Zastosowane zmiany ({changesApplied.length})</summary>

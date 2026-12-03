@@ -362,6 +362,7 @@ html[data-theme="dark"] .admin-transaction-row { border-color: rgba(255, 255, 25
 html[data-theme="dark"] .espi-missing-list li { border-color: rgba(255, 255, 255, 0.072); background-color: rgba(23, 30, 41, 0.82); background-image: none; }
 html[data-theme="dark"] .espi-missing-list a { color: var(--text); }
 html[data-theme="dark"] .espi-missing-list.admin-review-list ul li { border-color: currentcolor; background-color: transparent; background-image: none; }
+html[data-theme="dark"] .admin-approval-row { border-color: rgba(255, 255, 255, 0.072); }
 html[data-theme="dark"] .admin-subtitle { color: var(--text); }
 html[data-theme="dark"] .admin-mini-row { border-color: rgba(255, 255, 255, 0.072); background-color: rgba(23, 30, 41, 0.78); background-image: none; }
 html[data-theme="dark"] .admin-mini-row strong { color: var(--text); }

@@ -108,6 +108,8 @@ export type IntegrityReportChange = {
   upcoming: string[];
   noticeDates: string[];
   projectionStatus: string | null;
+  /** An administrator's decision about the notice (see report-date-approvals.ts); it settles the change. */
+  approval?: { action: "PUBLISH" | "CONFIRM"; approvedAt: string; reports: string[] } | null;
 };
 
 /** A notice about an advance on a dividend, by its words alone ("zaliczka", "interim dividend"). */
@@ -141,6 +143,8 @@ export type GpwCalendarIntegrity = {
     since: string;
     checked: number;
     applied: number;
+    /** Changes the calendar does not show as the notice states, which an administrator has settled. */
+    approved?: number;
     list: IntegrityReportChange[];
   };
 };
@@ -175,8 +179,9 @@ export const assessGpwCalendarIntegrity = (integrity: GpwCalendarIntegrity) => {
   if (reports.published >= REPORT_SHARE_MIN_FILINGS && reports.onCalendarDay / reports.published < REPORT_DAY_SHARE_EXPECTED) {
     findings.push(`Raporty: tylko ${reports.onCalendarDay} z ${reports.published} wyszło w dniu z kalendarza.`);
   }
-  // A change still ahead that the calendar did not take, or took with a date the notice does not write.
-  const openChanges = (integrity.reportChanges?.list ?? []).filter((change) => change.ahead && change.status !== "APPLIED");
+  // A change still ahead that the calendar did not take, or took with a date the notice does not write,
+  // unless an administrator has settled it.
+  const openChanges = (integrity.reportChanges?.list ?? []).filter((change) => change.ahead && change.status !== "APPLIED" && !change.approval);
   if (openChanges.length > 0) {
     findings.push(`Raporty: ${polishCount(openChanges.length, "zmiana terminu przed publikacją nie jest", "zmiany terminów przed publikacją nie są", "zmian terminów przed publikacją nie jest")} poprawnie w kalendarzu.`);
   }

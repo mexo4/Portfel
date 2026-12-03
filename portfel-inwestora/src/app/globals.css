@@ -4589,6 +4589,95 @@ textarea {
   padding-right: 4px;
 }
 
+/* The approval window under a report date notice takes the whole width of its row. */
+.espi-missing-list li > .admin-approval {
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.admin-approval-done {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.admin-approval-form {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-approval-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid rgba(20, 35, 48, 0.08);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.admin-approval-row .field {
+  flex: 1 1 150px;
+  max-width: 210px;
+  gap: 4px;
+}
+
+/* The report's kind has the longest options. */
+.admin-approval-row .field:first-of-type {
+  flex-basis: 240px;
+  max-width: 290px;
+}
+
+@media (max-width: 640px) {
+  .admin-approval-row .field,
+  .admin-approval-row .field:first-of-type {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+.admin-approval-row .field input,
+.admin-approval-row .field select {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+
+/* Buttons keep their own width instead of stretching across the grid. */
+.espi-missing-list li > .admin-approval > .ghost-button,
+.admin-approval-form > .ghost-button,
+.admin-approval-row > .ghost-button {
+  justify-self: start;
+}
+
+.admin-approval-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.admin-approval-replace {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-approval-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-approval-check input {
+  width: auto;
+  flex: none;
+}
+
+.admin-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 @media (max-width: 640px) {
   .espi-missing-list li,
   .espi-missing-list.admin-review-list > li {

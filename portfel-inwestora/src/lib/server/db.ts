@@ -653,6 +653,23 @@ const schemaStatements = [
   "CREATE INDEX IF NOT EXISTS idx_espi_reports_issuer_metadata_queue ON espi_reports(source, issuer_metadata_version, published_at)",
   "CREATE INDEX IF NOT EXISTS idx_espi_reports_source_checked ON espi_reports(source, source_checked_at)",
   "CREATE INDEX IF NOT EXISTS idx_espi_reports_correction_of ON espi_reports(correction_of_report_id) WHERE correction_of_report_id IS NOT NULL",
+  // An administrator's decision about one report date notice (publish these dates / the calendar is right).
+  // It belongs to the notice, so every later reading of the notice keeps it.
+  `
+    CREATE TABLE IF NOT EXISTS report_date_approvals (
+      id TEXT PRIMARY KEY,
+      espi_report_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      event_type TEXT,
+      fiscal_period TEXT,
+      fiscal_year_label TEXT,
+      event_date TEXT,
+      approved_by TEXT NOT NULL,
+      approved_at TEXT NOT NULL,
+      FOREIGN KEY (espi_report_id) REFERENCES espi_reports(id) ON DELETE CASCADE
+    )
+  `,
+  "CREATE INDEX IF NOT EXISTS idx_report_date_approvals_report ON report_date_approvals(espi_report_id)",
   `
     CREATE INDEX IF NOT EXISTS idx_espi_reports_search
     ON espi_reports USING GIN (

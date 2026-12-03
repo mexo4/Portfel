@@ -435,6 +435,11 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .positions-preview-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
 .positions-preview-head h2 span { color: var(--muted); font-weight: 400; }
 .positions-preview-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.positions-preview-head .positions-price { color: var(--text); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.positions-preview-head .positions-fx { font-size: 13px; font-variant-numeric: tabular-nums; }
+.positions-table td small.positions-row-price { color: var(--muted); font-variant-numeric: tabular-nums; }
+.summary-strip .positions-fx-rates { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 15px; }
+.summary-strip .positions-fx-rates small { font-size: 12px; font-weight: 600; }
 .positions-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .positions-icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .positions-table td.positions-actions-cell { width: 1%; padding-right: 0; padding-left: 0; white-space: nowrap; }

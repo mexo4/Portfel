@@ -9,6 +9,7 @@ import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { getAssetEntryHref, getDividendEntryHref, getEntryVariant, getLatestLot, type AssetEntrySide } from "@/lib/asset-entry-prefill";
 import { formatUnitPrice, getCfdFigures, getCfdQuoteSource, getQuantityUnit, isUncheckedCfdSource } from "@/lib/cfd";
 import { getCfdDailyPercent, getCfdHeldValue } from "@/lib/cfd-holding";
+import { describeFxPair } from "@/lib/fx-pair";
 import { getAssetClassGroup } from "@/lib/geographic-allocation";
 import { instrumentKeyOf, listChartInstruments } from "@/lib/instrument-chart";
 import { getAssetInvestedPln, getAssetMarketValuePln, getAssetProfitLossPln, hasAssetBaseCurrencyValuation, type PortfolioAssetGroup } from "@/lib/portfolio-engine";
@@ -183,6 +184,9 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
   // A source that must fit the broker's prices has priced the position only once a quote came in.
   const isQuotedBySource = quoteSource !== null && (isUncheckedCfdSource(quoteSource) || data.current?.result?.cfdStatus === "ok" || group.lots.some((lot) => lot.priceSource === "AUTOMATIC"));
   const analysisHref = actions.find((action) => action.key === "analysis")?.href;
+  const fxPair = describeFxPair(group.marketCurrency, base, group.conversionRate, group.fxChangePercent);
+  // The price's own move and the currency's, when the day's change in the portfolio currency holds both.
+  const showsSplit = !cfd && group.positionDirection !== "SHORT" && fxPair !== null && typeof group.priceChangePercent === "number";
 
   return (
     <div className="positions-preview">
@@ -190,10 +194,17 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
         <div>
           <h2>{group.name} <span>{group.symbol}</span></h2>
           <p>
-            {typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}
-            {group.hasDailyChange ? <> <span className={tone(group.dailyChangePercent)}>{formatPercent(group.dailyChangePercent)}</span></> : null}
+            {typeof group.currentUnitPrice === "number" ? <strong className="positions-price">{formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group)}</strong> : "brak kursu"}
+            {group.hasDailyChange ? <> <span className={tone(group.dailyChangePercent)}>{formatPercent(group.dailyChangePercent)}</span> dziś{fxPair ? ` w ${base}` : ""}</> : null}
             {group.latestPriceDate ? <> · kurs z {formatDate(group.latestPriceDate)}{cfd ? (isQuotedBySource && quoteSource ? ` (z ${quoteSource.label})` : " (z pliku brokera lub ręczny)") : ""}</> : null}
           </p>
+          {fxPair ? (
+            <p className="positions-fx">
+              {fxPair.label} {fxPair.text}
+              {typeof fxPair.change === "number" && Math.abs(fxPair.change) >= 0.005 ? <> (<span className={tone(fxPair.change)}>{formatPercent(fxPair.change)}</span> dziś)</> : null}
+              {showsSplit ? <> · cena <span className={tone(group.priceChangePercent)}>{formatPercent(group.priceChangePercent)}</span> w {group.marketCurrency}</> : null}
+            </p>
+          ) : null}
         </div>
         <div className="positions-actions">
           {actions.map((action) => (
@@ -333,6 +344,15 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = allRows.find((group) => rowId(group) === selectedId) ?? (isNarrow ? undefined : allRows[0]);
 
+  // The rates the holdings are converted at, one per currency, so they do not have to be looked for.
+  const fxPairs = useMemo(() => {
+    const pairs = new Map<string, NonNullable<ReturnType<typeof describeFxPair>>>();
+    for (const group of workspace.groupedAssets) {
+      const pair = describeFxPair(group.marketCurrency, base, group.conversionRate, group.fxChangePercent);
+      if (pair && !pairs.has(pair.label)) pairs.set(pair.label, pair);
+    }
+    return [...pairs.values()].sort((left, right) => left.label.localeCompare(right.label)).slice(0, 4);
+  }, [base, workspace.groupedAssets]);
   const daily = workspace.groupedAssets.reduce((sum, group) => sum + (group.hasDailyChange ? group.dailyChangeBase ?? 0 : 0), 0);
   const dailyBase = workspace.summaryTotalValue - daily;
   const invested = workspace.summaryTotalInvested;
@@ -351,6 +371,14 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
         <div title="Wynik otwartych pozycji i sprzedaży. Dywidendy, odsetki i opłaty z rachunku są w wyniku całego portfela (Wyniki, Wykresy)."><dt>Zysk bez dywidend</dt><dd className={tone(workspace.summaryCombinedProfitLoss)}>{signed(workspace.summaryCombinedProfitLoss, base)}</dd></div>
         <div><dt>Zwrot</dt><dd className={tone(workspace.summaryCombinedProfitLoss)}>{invested > 0 ? formatPercent((workspace.summaryCombinedProfitLoss / invested) * 100) : "—"}</dd></div>
         <div><dt>Gotówka</dt><dd>{formatCurrency(workspace.summaryCashValue, base)}</dd></div>
+        {fxPairs.length > 0 ? (
+          <div title="Kursy, po których walory w innych walutach są liczone w walucie portfela; w nawiasie zmiana dzisiaj.">
+            <dt>Kursy walut</dt>
+            <dd className="positions-fx-rates">{fxPairs.map((pair) => (
+              <span key={pair.label}>{pair.label} {pair.text}{typeof pair.change === "number" && Math.abs(pair.change) >= 0.005 ? <small className={tone(pair.change)}> {formatPercent(pair.change)}</small> : null}</span>
+            ))}</dd>
+          </div>
+        ) : null}
       </dl>
       {toolbar ? <div className="positions-top-actions">{toolbar}</div> : null}
       </div>
@@ -365,7 +393,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
             <p className="empty-row">{workspace.groupedAssets.length === 0 ? "Nie masz jeszcze pozycji. Dodaj pierwszą transakcję albo zaimportuj historię od brokera." : "Żaden walor nie pasuje do filtra."}</p>
           ) : (
             <table className="positions-table">
-              <thead><tr><th>Walor</th>{isNarrow ? null : <th aria-label="Akcje" />}<th className="num">Wartość</th><th className="num">Dziś</th><th className="num">Zysk</th></tr></thead>
+              <thead><tr><th>Walor</th>{isNarrow ? null : <th aria-label="Akcje" />}<th className="num">Wartość</th><th className="num">Dziś · kurs</th><th className="num">Zysk</th></tr></thead>
               <tbody>
                 {sections.map((section) => (
                   <Fragment key={section.id}>
@@ -392,7 +420,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
                             {isNarrow ? null : <td className="positions-actions-cell"><RowActions group={group} showPortfolio={showPortfolio} hasAnalysis={chartInstrumentKeys.has(instrumentKeyOf(group))} /></td>}
                             {/* No share for a CFD: its deposit is already counted in the cash. */}
                             <td className="num">{!isCfdGroup(group) ? <>{formatCurrency(group.marketValueBase, base)}<small>{pct.format(share)}%</small></> : cfdValue === null ? <>—<small>CFD</small></> : <>{formatCurrency(cfdValue, base)}<small>depozyt + wynik</small></>}</td>
-                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}</td>
+                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}<small className="positions-row-price">{typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}</small></td>
                             <td className={`num ${tone(group.profitLossBase) ?? ""}`}>{signed(group.profitLossBase, base)}<small>{formatPercent(rowReturnPercent(group))}</small></td>
                           </tr>
                           {isNarrow && isSelected ? (

@@ -242,7 +242,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
       )}
       {/* Where the result in the portfolio currency comes from, when the holding is priced in another one. */}
       {!cfd && group.resultSplit && group.marketCurrency !== base ? (
-        <p className="positions-split">
+        <p className="positions-result-split">
           Zysk od zakupu: z ceny <span className={tone(group.resultSplit.price)}>{signed(group.resultSplit.price, base)}</span>
           {" · "}z kursu {fxPair?.label ?? `${group.marketCurrency}/${base}`} <span className={tone(group.resultSplit.currency)}>{signed(group.resultSplit.currency, base)}</span>
           {group.resultSplit.fees !== 0 ? <>{" · "}prowizje <span className={tone(group.resultSplit.fees)}>{signed(group.resultSplit.fees, base)}</span></> : null}

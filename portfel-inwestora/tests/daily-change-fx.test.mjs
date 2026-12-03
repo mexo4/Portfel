@@ -83,16 +83,20 @@ test("without the previous rates, or for a currency without one, only the price 
   assert.deepEqual([broken.dailyChangeBase, broken.dailyChangePercent], [15, 5]);
 });
 
-test("a CFD's change is the change of its result, and its percent stays the price's move", () => {
+test("a CFD's change is the change of its result, and its percent is that change against the contract", () => {
   const cfd = lot({ symbol: "US500", kind: "stock", instrumentType: "CFD", purchasePrice: 5000, latestPrice: 5100, previousClose: 5050,
     contractMultiplier: 1, purchaseFxRateToPln: 4 });
   const [group] = getGroupedPortfolioAssets([cfd], { PLN: 1, USD: 3.9 }, "PLN", { PLN: 1, USD: 4 });
-  // Result now 100 USD × 3.9 = 390 zł, yesterday 50 USD × 4 = 200 zł.
-  assert.deepEqual([group.dailyChangeBase, group.dailyChangePercent], [190, 0.99]);
+  // Result now 100 USD × 3.9 = 390 zł, yesterday 50 USD × 4 = 200 zł: +190 zł against a contract of
+  // 5050 × 4 = 20 200 zł. (The price alone rose 0.99%; the weaker dollar shrank the result's gain.)
+  assert.deepEqual([group.dailyChangeBase, group.dailyChangePercent], [190, 0.94]);
+  const [inDollars] = getGroupedPortfolioAssets([cfd], { PLN: 1, USD: 3.9 }, "USD", { PLN: 1, USD: 4 });
+  assert.equal(inDollars.dailyChangePercent, 0.99, "in its own currency it is the price move");
   const short = lot({ symbol: "XYZ", kind: "stock", positionDirection: "SHORT", purchasePrice: 110, latestPrice: 105, previousClose: 100 });
   const [shortGroup] = getGroupedPortfolioAssets([short], { PLN: 1, USD: 3 }, "PLN", { PLN: 1, USD: 4 });
-  // Result now (110 − 105) × 3 = 15 zł, yesterday (110 − 100) × 4 = 40 zł.
-  assert.deepEqual([shortGroup.dailyChangeBase, shortGroup.dailyChangePercent], [-25, 5]);
+  // Result now (110 − 105) × 3 = 15 zł, yesterday (110 − 100) × 4 = 40 zł: −25 zł against 400 zł.
+  // Told from the side of what it follows (+6.25%), the list turns it round to the short's −6.25%.
+  assert.deepEqual([shortGroup.dailyChangeBase, shortGroup.dailyChangePercent], [-25, 6.25]);
 });
 
 test("a currency pair is written against the złoty, whichever the portfolio counts in", () => {

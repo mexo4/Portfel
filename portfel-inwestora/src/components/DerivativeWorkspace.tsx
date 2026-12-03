@@ -93,7 +93,8 @@ function OpenPositions({ variant }: { variant: DerivativeVariant }) {
                 const rowVariant: DerivativeVariant = getEntryVariant(group) === "cfd" ? "cfd" : "short";
                 const isCfdRow = rowVariant === "cfd";
                 const hrefFor = (lotId: string, side: AssetEntrySide) => workspace.getReadHref(getAssetEntryHref(lotId, side, targetId, rowVariant));
-                const percent = isCfdRow ? getCfdFigures(group.lots).returnOnMarginPercent ?? group.profitLossPercent : group.profitLossPercent;
+                // On the deposit in the portfolio currency, so a currency move since opening shows.
+                const percent = isCfdRow ? group.marginReturnPercent ?? getCfdFigures(group.lots).returnOnMarginPercent ?? group.profitLossPercent : group.profitLossPercent;
                 const price = group.currentUnitPrice ?? group.latestUnitPrice;
                 return (
                   <tr key={`${group.portfolioId ?? ""}|${group.key}`}>

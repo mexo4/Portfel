@@ -28,12 +28,14 @@ import {
 } from "@/lib/constants";
 import { canAddAsset, canCreatePortfolio, resolveEffectiveEntitlements } from "@/lib/entitlements";
 import { parsePortfolioBackup } from "@/lib/portfolio-export";
+import { createBaseRateLookup, getBaseRateHistoryFrom, type BaseRateHistory } from "@/lib/base-rate-history";
 import {
   ApiError,
   addWatchlistItem,
   applyRefreshedPortfolioAssetSnapshot,
   countAssetsWithoutUsableQuote,
   fetchWatchlist,
+  fetchBaseRateHistory,
   fetchFxRates,
   type FxRatesResponse,
   fetchQuotePreview,
@@ -73,6 +75,7 @@ import {
   aggregatePortfolioSummaries,
   convertFromPln,
   getAllPortfolioScopedGroups,
+  getOpenTotalsAtCostBase,
   getGroupedPortfolioAssets,
   getPortfolioSummary,
   type PortfolioAssetGroup,
@@ -1447,15 +1450,36 @@ export default function PortfolioApp({
     () => getDraftQuotePreviewRequest(draft, searchMode),
     [draft, searchMode]
   );
+  // In a view in another currency than złoty each purchase is costed at that currency's rate of its
+  // own day, so the past rates from the earliest purchase are loaded.
+  const viewedAssets = useMemo(
+    () => (isAllPortfoliosSelected ? selectedPortfolios.flatMap((portfolio) => portfolio.assets) : assets),
+    [assets, isAllPortfoliosSelected, selectedPortfolios]
+  );
+  const baseRateHistoryFrom = activeBaseCurrency !== "PLN" ? getBaseRateHistoryFrom(viewedAssets) : null;
+  const [baseRateHistory, setBaseRateHistory] = useState<BaseRateHistory | null>(null);
+  useEffect(() => {
+    if (!baseRateHistoryFrom) return;
+    let cancelled = false;
+    fetchBaseRateHistory(activeBaseCurrency, baseRateHistoryFrom)
+      .then((response) => { if (!cancelled) setBaseRateHistory({ code: activeBaseCurrency, from: baseRateHistoryFrom, points: response.points }); })
+      // Without them the cost falls back to today's rate, as before.
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeBaseCurrency, baseRateHistoryFrom]);
+  const baseRateAt = useMemo(
+    () => (baseRateHistory && baseRateHistory.code === activeBaseCurrency ? createBaseRateLookup(baseRateHistory.points) : undefined),
+    [activeBaseCurrency, baseRateHistory]
+  );
   const valuedGroups = useMemo(() => {
     if (!isAllPortfoliosSelected) {
-      return getGroupedPortfolioAssets(assets, fxRates, activeBaseCurrency, previousFxRates);
+      return getGroupedPortfolioAssets(assets, fxRates, activeBaseCurrency, previousFxRates, baseRateAt);
     }
 
     // Deliberately group each portfolio independently. A bare ticker is not a
     // global identity and a shared ticker must stay attributable to its owner.
-    return getAllPortfolioScopedGroups(selectedPortfolios, fxRates, activeBaseCurrency, previousFxRates);
-  }, [activeBaseCurrency, assets, fxRates, isAllPortfoliosSelected, previousFxRates, selectedPortfolios]);
+    return getAllPortfolioScopedGroups(selectedPortfolios, fxRates, activeBaseCurrency, previousFxRates, baseRateAt);
+  }, [activeBaseCurrency, assets, baseRateAt, fxRates, isAllPortfoliosSelected, previousFxRates, selectedPortfolios]);
   const groupedAssets = useListingVenues(valuedGroups);
   const effectiveRealizedAdjustments = useMemo(() => {
     const automaticBondCoupons = isAllPortfoliosSelected
@@ -6072,19 +6096,23 @@ export default function PortfolioApp({
           effectiveRealizedAdjustments,
           fxRates,
           activeBaseCurrency,
-          cashBalances
+          cashBalances,
+          baseRateAt
         );
       }
 
       return aggregatePortfolioSummaries(
         selectedPortfolioSummaries.map(({ summary: portfolioSummary }) => portfolioSummary),
         fxRates,
-        activeBaseCurrency
+        activeBaseCurrency,
+        getOpenTotalsAtCostBase(viewedAssets, fxRates, activeBaseCurrency, baseRateAt)
       );
     },
     [
       activeBaseCurrency,
       activePortfolioForEngine,
+      baseRateAt,
+      viewedAssets,
       displayedAssets,
       effectiveRealizedAdjustments,
       displayedSales,

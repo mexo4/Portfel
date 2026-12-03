@@ -25,9 +25,13 @@ export const getCfdDailyPercent = (groups: PortfolioAssetGroup[], fxRates: FxRat
   let before = 0;
   for (const group of groups) {
     if (!group.hasDailyChange || !group.previousClose || group.currentUnitPrice === undefined) continue;
-    const size = group.quantity * group.contractMultiplier * getCurrencyConversionRate(group.marketCurrency, group.baseCurrency, fxRates);
-    change += (group.currentUnitPrice - group.previousClose) * size * (group.positionDirection === "SHORT" ? -1 : 1);
-    before += group.previousClose * size;
+    // The change of the results in the portfolio currency (the currency moves only the result)
+    // against the contracts' size yesterday, at yesterday's rate.
+    const rate = getCurrencyConversionRate(group.marketCurrency, group.baseCurrency, fxRates);
+    const previousRate = rate / (1 + (group.fxChangePercent ?? 0) / 100);
+    const size = group.quantity * group.contractMultiplier;
+    change += group.dailyChangeBase ?? (group.currentUnitPrice - group.previousClose) * size * rate * (group.positionDirection === "SHORT" ? -1 : 1);
+    before += group.previousClose * previousRate * size;
   }
   return before > 0 ? (change / before) * 100 : null;
 };

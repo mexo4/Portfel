@@ -57,7 +57,7 @@ const rowId = (group: PortfolioAssetGroup) => `${group.portfolioId ?? "p"}|${gro
 const isCfdGroup = (group: PortfolioAssetGroup) => group.instrumentType === "CFD";
 /** A CFD's return is shown on its margin, as the broker does; without the leverage, as the price move. */
 const rowReturnPercent = (group: PortfolioAssetGroup) =>
-  isCfdGroup(group) ? getCfdFigures(group.lots).returnOnMarginPercent ?? group.profitLossPercent : group.profitLossPercent;
+  isCfdGroup(group) ? group.marginReturnPercent ?? getCfdFigures(group.lots).returnOnMarginPercent ?? group.profitLossPercent : group.profitLossPercent;
 
 type ActionKey = "buy" | "sell" | "dividend" | "history" | "analysis";
 
@@ -218,7 +218,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
           {/* A CFD is not owned: it has a result, a margin deposit and a contract size, not a value. */}
           <dl className="positions-facts">
             <div><dt>Wynik</dt><dd className={tone(group.profitLossBase)}>{signed(group.profitLossBase, base)}</dd></div>
-            <div><dt>Zwrot od depozytu</dt><dd className={tone(cfd.returnOnMarginPercent)}>{formatPercent(cfd.returnOnMarginPercent)}</dd></div>
+            <div><dt>Zwrot od depozytu</dt><dd className={tone(group.marginReturnPercent ?? cfd.returnOnMarginPercent)}>{formatPercent(group.marginReturnPercent ?? cfd.returnOnMarginPercent)}</dd></div>
             <div><dt>Ruch ceny</dt><dd className={tone(cfd.priceMovePercent)}>{formatPercent(cfd.priceMovePercent)}</dd></div>
             <div><dt>Dźwignia</dt><dd>{cfd.leverage === null ? "—" : `1:${qty.format(cfd.leverage)}`}</dd></div>
             <div><dt>Depozyt</dt><dd>{cfd.margin === null ? "—" : formatCurrency(round(cfd.margin), group.marketCurrency)}</dd></div>
@@ -240,6 +240,14 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
             <div><dt>{showPortfolio ? "Portfel" : "Zakupy"}</dt><dd>{showPortfolio ? group.portfolioName ?? "—" : group.lotsCount}</dd></div>
         </dl>
       )}
+      {/* Where the result in the portfolio currency comes from, when the holding is priced in another one. */}
+      {!cfd && group.resultSplit && group.marketCurrency !== base ? (
+        <p className="positions-result-split">
+          Zysk od zakupu: z ceny <span className={tone(group.resultSplit.price)}>{signed(group.resultSplit.price, base)}</span>
+          {" · "}z kursu {fxPair?.label ?? `${group.marketCurrency}/${base}`} <span className={tone(group.resultSplit.currency)}>{signed(group.resultSplit.currency, base)}</span>
+          {group.resultSplit.fees !== 0 ? <>{" · "}prowizje <span className={tone(group.resultSplit.fees)}>{signed(group.resultSplit.fees, base)}</span></> : null}
+        </p>
+      ) : null}
 
       {group.kind === "etf" && !cfd ? <FundTypeChoice group={group} /> : null}
 
@@ -420,7 +428,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
                             {isNarrow ? null : <td className="positions-actions-cell"><RowActions group={group} showPortfolio={showPortfolio} hasAnalysis={chartInstrumentKeys.has(instrumentKeyOf(group))} /></td>}
                             {/* No share for a CFD: its deposit is already counted in the cash. */}
                             <td className="num">{!isCfdGroup(group) ? <>{formatCurrency(group.marketValueBase, base)}<small>{pct.format(share)}%</small></> : cfdValue === null ? <>—<small>CFD</small></> : <>{formatCurrency(cfdValue, base)}<small>depozyt + wynik</small></>}</td>
-                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}</td>
+                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}<small className="positions-row-price">{typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}</small></td>
                             <td className={`num ${tone(group.profitLossBase) ?? ""}`}>{signed(group.profitLossBase, base)}<small>{formatPercent(rowReturnPercent(group))}</small></td>
                           </tr>
                           {isNarrow && isSelected ? (

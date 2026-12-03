@@ -21,6 +21,7 @@ export {
   getBaseCurrency,
   getCurrencyConversionRate,
   getGroupedPortfolioAssets,
+  getOpenTotalsAtCostBase,
   getPortfolioSummary,
   hasAssetLivePrice,
 } from "@/lib/portfolio-engine";

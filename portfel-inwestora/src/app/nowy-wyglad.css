@@ -755,3 +755,9 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .settings-avatar-drop { display: grid; gap: 8px; justify-items: start; flex: 1 1 260px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 6px; background: var(--surface-soft); }
 .settings-avatar-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
 .settings-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+
+/* The heat map of an index or a fund: the search and the quick choices beside it. */
+.workspace-shell .market-heatmap-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+.workspace-shell .market-heatmap-search .field { flex: 0 1 300px; margin: 0; }
+.workspace-shell .market-heatmap-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.workspace-shell .market-heatmap-choices .ghost-button[aria-pressed="true"] { border-color: var(--accent); color: #ffffff; background: var(--accent); }

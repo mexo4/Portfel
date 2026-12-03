@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer,
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { usePageView } from "@/components/usePageView";
 import WatchlistHeatmap from "@/components/WatchlistHeatmap";
+import MarketHeatmap from "@/components/MarketHeatmap";
 import { HeatmapNode, HEAT_NEUTRAL, heatColor } from "@/components/heatmap-tiles";
 import { useWorkspaceHistory } from "@/components/useWorkspaceHistory";
 import {
@@ -89,7 +90,8 @@ function ProfitTable({ report, firstColumn, caption }: { report: ProfitGroupRepo
 
 type HeatMode = "daily" | "total";
 /** Whose companies the map shows. The portfolio is what it opens with. */
-type HeatGroup = "portfolio" | "watchlist";
+type HeatGroup = "portfolio" | "watchlist" | "index";
+const HEAT_TITLES: Record<HeatGroup, string> = { portfolio: "Portfel na jednym obrazku", watchlist: "Obserwowane na jednym obrazku", index: "Indeks lub ETF na jednym obrazku" };
 
 function HeatmapTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: HeatmapCell }> }) {
   const cell = active ? payload?.[0]?.payload : undefined;
@@ -118,13 +120,14 @@ export function PortfolioHeatmap() {
       <div className="risk-section-heading">
         <div>
           <p className="eyebrow">Mapa cieplna</p>
-          <h2 className="section-title">{group === "portfolio" ? "Portfel na jednym obrazku" : "Obserwowane na jednym obrazku"}</h2>
+          <h2 className="section-title">{HEAT_TITLES[group]}</h2>
         </div>
         <label className="field heatmap-group-field">
           <span>Spółki na mapie</span>
-          <select value={group} onChange={(event) => setGroup(event.target.value === "watchlist" ? "watchlist" : "portfolio")}>
+          <select value={group} onChange={(event) => setGroup(event.target.value === "watchlist" || event.target.value === "index" ? event.target.value : "portfolio")}>
             <option value="portfolio">Portfel</option>
             <option value="watchlist">Obserwowane</option>
+            <option value="index">Indeks lub ETF</option>
           </select>
         </label>
         {group === "portfolio" ? (
@@ -134,7 +137,7 @@ export function PortfolioHeatmap() {
           </div>
         ) : null}
       </div>
-      {group === "watchlist" ? <WatchlistHeatmap /> : cells.length === 0 ? (
+      {group === "index" ? <MarketHeatmap /> : group === "watchlist" ? <WatchlistHeatmap /> : cells.length === 0 ? (
         <p className="empty-row mt-4">Mapa pojawi się, gdy portfel będzie miał wycenione pozycje.</p>
       ) : (
         <>

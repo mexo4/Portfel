@@ -1365,4 +1365,5 @@ html[data-theme="dark"] .settings-icon-preview[data-icon-set="pastel"] :nth-chil
 html[data-theme="dark"] .settings-avatar-preview { background-color: var(--nav-bg); background-image: none; color: #ffffff; }
 html[data-theme="dark"] .settings-avatar-drop { border-color: var(--line-strong); background-color: var(--surface-soft); background-image: none; }
 html[data-theme="dark"] .settings-avatar-drop.is-over { border-color: var(--accent); background-color: var(--accent-soft); background-image: none; }
+html[data-theme="dark"] .workspace-shell .market-heatmap-choices .ghost-button[aria-pressed="true"] { border-color: var(--accent); color: #ffffff; background-color: var(--accent-fill); background-image: none; }
 }

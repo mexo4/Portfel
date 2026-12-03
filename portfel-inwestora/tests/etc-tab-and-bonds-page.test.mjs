@@ -74,9 +74,10 @@ test("bonds have their own page in Majątek, and a held bond's actions lead ther
   assert.match(bonds, /workspace\.bondEntryForm/);
 });
 
-test("the positions list says only Dziś, without the price under it", async () => {
+test("the positions column is headed only Dziś, and the price stays under the day's change", async () => {
+  // The user asked to drop the word "kurs" from the header, not the price itself.
   const positions = await source("src/components/PositionsWorkspace.tsx");
   assert.match(positions, /<th className="num">Dziś<\/th>/);
   assert.doesNotMatch(positions, /Dziś · kurs/);
-  assert.doesNotMatch(positions, /positions-row-price/);
+  assert.match(positions, /formatPercent\(getRowDailyPercent\(group\)\) : "—"\}<small className="positions-row-price">\{typeof group\.currentUnitPrice === "number" \? formatUnitPrice\(/);
 });

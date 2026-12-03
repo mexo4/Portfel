@@ -4,12 +4,14 @@ import type { KnownReportRow } from "@/lib/report-schedule-publication";
 
 /**
  * The calendar event an approved report stands for. It moves the stored row of the same identity when that
- * row stands on another day (a change), otherwise it is the first appointment of that report.
+ * row stands on another day (a change), otherwise it is the first appointment of that report. A row that
+ * stands on the approved day already stays what it is, so reading the notice again does not turn a moved
+ * date back into an ordinary one.
  */
 export const buildApprovedEvent = (report: ApprovedReport, knownRows: readonly KnownReportRow[]): ParsedCorporateEvent => {
   const identity = [report.eventType, report.fiscalPeriod, report.fiscalYearLabel].join(":");
   const sameIdentity = knownRows.filter((row) => row.identity === identity);
-  const onThatDay = sameIdentity.some((row) => row.date === report.eventDate);
+  const standing = sameIdentity.find((row) => row.date === report.eventDate);
   const elsewhere = sameIdentity.filter((row) => row.date !== report.eventDate);
   return {
     eventType: report.eventType,
@@ -17,8 +19,8 @@ export const buildApprovedEvent = (report: ApprovedReport, knownRows: readonly K
     fiscalPeriod: report.fiscalPeriod,
     fiscalYear: Number(report.fiscalYearLabel.slice(-4)),
     fiscalYearLabel: report.fiscalYearLabel,
-    previousEventDate: !onThatDay && elsewhere.length === 1 ? elsewhere[0]!.date : undefined,
-    isScheduleChange: !onThatDay && elsewhere.length > 0,
+    previousEventDate: !standing && elsewhere.length === 1 ? elsewhere[0]!.date : undefined,
+    isScheduleChange: standing ? standing.status === "CHANGED" : elsewhere.length > 0,
     requiresReview: false,
   };
 };

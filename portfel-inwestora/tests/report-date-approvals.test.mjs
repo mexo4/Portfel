@@ -58,8 +58,10 @@ test("an approved report moves the stored row of its identity, or is a first app
   const first = buildApprovedEvent(q3, []);
   assert.deepEqual([first.isScheduleChange, first.previousEventDate], [false, undefined]);
 
-  const already = buildApprovedEvent(q3, [{ identity: "QUARTERLY_REPORT:Q3:2026", date: "2026-12-15" }]);
+  const already = buildApprovedEvent(q3, [{ identity: "QUARTERLY_REPORT:Q3:2026", date: "2026-12-15", status: "CONFIRMED" }]);
   assert.deepEqual([already.isScheduleChange, already.previousEventDate], [false, undefined], "the row is on that day already");
+  const movedBefore = buildApprovedEvent(q3, [{ identity: "QUARTERLY_REPORT:Q3:2026", date: "2026-12-15", status: "CHANGED" }]);
+  assert.equal(movedBefore.isScheduleChange, true, "reading the notice again keeps a moved date marked as moved");
 
   const twoRows = buildApprovedEvent(q3, [
     { identity: "QUARTERLY_REPORT:Q3:2026", date: "2026-11-30" }, { identity: "QUARTERLY_REPORT:Q3:2026", date: "2026-12-01" },

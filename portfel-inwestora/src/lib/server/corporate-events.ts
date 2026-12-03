@@ -1818,14 +1818,14 @@ type GlobalGeneralMeetingReportRow = {
   last_source_status: CorporateEventSourceStatus | null;
 };
 
-/** The issuer's active report rows (identity and date), read for the publication policy's change-notice check. */
+/** The issuer's active report rows, read for the publication policy's change-notice check and for approvals. */
 export const getKnownReportRows = async (instrumentId: string): Promise<KnownReportRow[]> =>
-  (await query<{ event_identity: string; event_date: string }>(
-    `SELECT event_identity, event_date FROM corporate_events
+  (await query<{ event_identity: string; event_date: string; status: string }>(
+    `SELECT event_identity, event_date, status FROM corporate_events
      WHERE instrument_id = $1 AND active = TRUE
        AND event_type IN ('QUARTERLY_REPORT', 'HALF_YEAR_REPORT', 'ANNUAL_REPORT')`,
     [instrumentId]
-  )).map((row) => ({ identity: row.event_identity, date: row.event_date }));
+  )).map((row) => ({ identity: row.event_identity, date: row.event_date, status: row.status }));
 
 /** The administrator's decisions about one notice (see src/lib/report-date-approvals.ts), oldest first. */
 export const getReportDateApprovals = async (reportId: string): Promise<StoredReportApproval[]> =>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createDateFormat } from "@/lib/regional-format";
 import {
   APPROVABLE_REPORTS,
   REVIEW_REASON_LABELS,
@@ -16,9 +17,11 @@ type FormRow = { key: number; kind: string; year: string; date: string; held: st
 const kindOf = (eventType: string, fiscalPeriod: string) => `${eventType}:${fiscalPeriod}`;
 const identityOf = (row: { kind: string; year: string }) => `${row.kind}:${row.year.trim()}`;
 
+const weekdayName = createDateFormat({ weekday: "long", timeZone: "UTC" });
+
 const weekdayOf = (date: string) => {
   const parsed = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(parsed.getTime()) ? null : { name: parsed.toLocaleDateString("pl-PL", { weekday: "long", timeZone: "UTC" }), weekend: [0, 6].includes(parsed.getUTCDay()) };
+  return Number.isNaN(parsed.getTime()) ? null : { name: weekdayName.format(parsed), weekend: [0, 6].includes(parsed.getUTCDay()) };
 };
 
 const APPROVAL_EVENT = "mexo:report-approval";

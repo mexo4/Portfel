@@ -57,7 +57,7 @@ const rowId = (group: PortfolioAssetGroup) => `${group.portfolioId ?? "p"}|${gro
 const isCfdGroup = (group: PortfolioAssetGroup) => group.instrumentType === "CFD";
 /** A CFD's return is shown on its margin, as the broker does; without the leverage, as the price move. */
 const rowReturnPercent = (group: PortfolioAssetGroup) =>
-  isCfdGroup(group) ? getCfdFigures(group.lots).returnOnMarginPercent ?? group.profitLossPercent : group.profitLossPercent;
+  isCfdGroup(group) ? group.marginReturnPercent ?? getCfdFigures(group.lots).returnOnMarginPercent ?? group.profitLossPercent : group.profitLossPercent;
 
 type ActionKey = "buy" | "sell" | "dividend" | "history" | "analysis";
 
@@ -218,7 +218,7 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
           {/* A CFD is not owned: it has a result, a margin deposit and a contract size, not a value. */}
           <dl className="positions-facts">
             <div><dt>Wynik</dt><dd className={tone(group.profitLossBase)}>{signed(group.profitLossBase, base)}</dd></div>
-            <div><dt>Zwrot od depozytu</dt><dd className={tone(cfd.returnOnMarginPercent)}>{formatPercent(cfd.returnOnMarginPercent)}</dd></div>
+            <div><dt>Zwrot od depozytu</dt><dd className={tone(group.marginReturnPercent ?? cfd.returnOnMarginPercent)}>{formatPercent(group.marginReturnPercent ?? cfd.returnOnMarginPercent)}</dd></div>
             <div><dt>Ruch ceny</dt><dd className={tone(cfd.priceMovePercent)}>{formatPercent(cfd.priceMovePercent)}</dd></div>
             <div><dt>Dźwignia</dt><dd>{cfd.leverage === null ? "—" : `1:${qty.format(cfd.leverage)}`}</dd></div>
             <div><dt>Depozyt</dt><dd>{cfd.margin === null ? "—" : formatCurrency(round(cfd.margin), group.marketCurrency)}</dd></div>

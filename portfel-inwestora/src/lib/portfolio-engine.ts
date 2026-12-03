@@ -61,6 +61,11 @@ export type PortfolioAssetGroup = {
   fxChangePercent?: number;
   /** Today's position-value movement in the selected portfolio currency. */
   dailyChangeBase?: number;
+  /**
+   * A CFD's return on its deposit in the portfolio currency: the deposit at the rate of the day it was
+   * opened against deposit and result today, so a currency move shows.
+   */
+  marginReturnPercent?: number;
   totalInvestedPln: number;
   totalValuePln: number;
   totalProfitLossPln: number;
@@ -286,6 +291,74 @@ export const getAssetProfitLossPln = (asset: PortfolioAsset, fxRates: FxRates) =
       : round(getAssetMarketValuePln(asset, fxRates) - getAssetInvestedPln(asset, fxRates))
     : 0;
 
+/**
+ * The złoty price of one unit of the portfolio currency on a day (the NBP fixing in force then), or
+ * undefined when it is not known (yet).
+ */
+export type BaseRateLookup = (date: string) => number | undefined;
+
+/**
+ * The portfolio currency's złoty rate on the day a lot was bought, so its cost in that currency is
+ * what it cost then: a purchase priced in the portfolio currency uses the rate recorded with it, any
+ * other the NBP rate of that day. Without one, today's rate (the cost then moves with the currency).
+ */
+export const getAssetBaseRateAtPurchase = (
+  asset: PortfolioAsset,
+  baseCurrency: CurrencyCode,
+  fxRates: FxRates,
+  baseRateAt?: BaseRateLookup
+) => {
+  if (baseCurrency === BASE_CURRENCY) return 1;
+  if (getAssetPurchasePriceCurrency(asset) === baseCurrency && hasPositiveNumber(asset.purchaseFxRateToPln)) {
+    return asset.purchaseFxRateToPln;
+  }
+  const historical = baseRateAt?.(asset.purchaseDate.slice(0, 10));
+  return hasPositiveNumber(historical) ? historical : getRateToPln(baseCurrency, fxRates);
+};
+
+/** Purchase cost with fees in the portfolio currency at the rate of the purchase day. */
+export const getAssetInvestedAtCostBase = (
+  asset: PortfolioAsset,
+  fxRates: FxRates,
+  baseCurrency: CurrencyCode,
+  baseRateAt?: BaseRateLookup
+) => {
+  if (baseCurrency === BASE_CURRENCY) return getAssetInvestedPln(asset, fxRates);
+  const rate = getAssetBaseRateAtPurchase(asset, baseCurrency, fxRates, baseRateAt);
+  return rate > 0 ? round(getAssetInvestedPln(asset, fxRates) / rate, 6) : 0;
+};
+
+/**
+ * Open result in the portfolio currency: today's value at today's rate less the cost at the purchase
+ * day's rate (a CFD's or a short's: its marked result less the fees paid then).
+ */
+export const getAssetProfitLossAtCostBase = (
+  asset: PortfolioAsset,
+  fxRates: FxRates,
+  baseCurrency: CurrencyCode,
+  baseRateAt?: BaseRateLookup
+) => {
+  if (baseCurrency === BASE_CURRENCY) return getAssetProfitLossPln(asset, fxRates);
+  if (!hasAssetBaseCurrencyValuation(asset, fxRates)) return 0;
+  const valueBase = convertFromPln(getAssetMarketValuePln(asset, fxRates), baseCurrency, fxRates);
+  if (asset.instrumentType === "CFD" || getPositionDirection(asset) === "SHORT") {
+    const rate = getAssetBaseRateAtPurchase(asset, baseCurrency, fxRates, baseRateAt);
+    return round(valueBase - (rate > 0 ? asset.feePln / rate : 0), 6);
+  }
+  return round(valueBase - getAssetInvestedAtCostBase(asset, fxRates, baseCurrency, baseRateAt), 6);
+};
+
+/** Cost and open result of positions in the portfolio currency, each lot at its purchase day's rate. */
+export const getOpenTotalsAtCostBase = (
+  assets: PortfolioAsset[],
+  fxRates: FxRates,
+  baseCurrency: CurrencyCode,
+  baseRateAt?: BaseRateLookup
+) => ({
+  invested: round(assets.reduce((total, asset) => total + getAssetInvestedAtCostBase(asset, fxRates, baseCurrency, baseRateAt), 0)),
+  profitLoss: round(assets.reduce((total, asset) => total + getAssetProfitLossAtCostBase(asset, fxRates, baseCurrency, baseRateAt), 0)),
+});
+
 export const getAssetInvestedValue = (
   asset: PortfolioAsset,
   fxRates: FxRates,
@@ -349,7 +422,9 @@ export const getGroupedPortfolioAssets = (
   assets: PortfolioAsset[],
   fxRates: FxRates,
   baseCurrency: CurrencyCode = BASE_CURRENCY,
-  previousFxRates?: Partial<FxRates>
+  previousFxRates?: Partial<FxRates>,
+  /** The portfolio currency's past złoty rates, for the cost at each purchase day's rate. */
+  baseRateAt?: BaseRateLookup
 ): PortfolioAssetGroup[] => {
   const groups = new Map<string, PortfolioAsset[]>();
 
@@ -438,14 +513,22 @@ export const getGroupedPortfolioAssets = (
               : weightedLatestUnitPrice * size * dailyChangeConversionRate - previousClose * size * previousConversionRate
           )
         : undefined;
-    // A held position moves with its value in the portfolio currency; a CFD's or a short's percent stays
-    // the price's move, as brokers show it.
+    // A held position moves with its value in the portfolio currency, the currency's move included.
+    // A CFD or a short holds only its result, so the currency moves just that: its percent is the
+    // change of the result in the portfolio currency against the size of the contract yesterday (in
+    // the price's currency, the price move). Like the price move it is told from the side of what it
+    // follows, so the list turns it round for a short.
+    const previousExposureBase = previousClose !== undefined ? previousClose * size * previousConversionRate : 0;
     const dailyChangePercent =
       priceChangePercent === undefined
         ? undefined
-        : isNonCashGroup || !(previousConversionRate > 0) || !(dailyChangeConversionRate > 0)
+        : !(previousConversionRate > 0) || !(dailyChangeConversionRate > 0)
           ? priceChangePercent
-          : round(((weightedLatestUnitPrice! * dailyChangeConversionRate) / (previousClose! * previousConversionRate) - 1) * 100, 2);
+          : isNonCashGroup
+            ? dailyChangeBase !== undefined && previousExposureBase > 0
+              ? round(((direction * dailyChangeBase) / previousExposureBase) * 100, 2)
+              : priceChangePercent
+            : round(((weightedLatestUnitPrice! * dailyChangeConversionRate) / (previousClose! * previousConversionRate) - 1) * 100, 2);
     const purchaseCurrencies = new Set(sortedLots.map(getAssetPurchasePriceCurrency));
     const averagePurchasePriceCurrency =
       purchaseCurrencies.size === 1
@@ -478,10 +561,31 @@ export const getGroupedPortfolioAssets = (
       sortedLots.reduce((total, lot) => total + getAssetProfitLossPln(lot, fxRates), 0)
     );
     const totalValue = convertFromPln(totalValuePln, baseCurrency, fxRates);
-    const totalInvested = convertFromPln(totalInvestedPln, baseCurrency, fxRates);
-    const totalProfitLoss = convertFromPln(totalProfitLossPln, baseCurrency, fxRates);
+    // In another currency than złoty the cost stays what it was on the purchase day; only the value
+    // moves with today's rate, so the result and its percent differ between currencies.
+    const { invested: totalInvested, profitLoss: totalProfitLoss } = getOpenTotalsAtCostBase(sortedLots, fxRates, baseCurrency, baseRateAt);
     const profitLossPercent =
       totalInvested > 0 ? round((totalProfitLoss / totalInvested) * 100, 2) : 0;
+    // A CFD with a known leverage is held as deposit + result. Both are in its price currency, so in
+    // the portfolio currency they move with that currency: the deposit was worth less or more on the
+    // day it was opened, and yesterday's rate differs from today's.
+    const lotMargins = isNonCashGroup && sortedLots.every((lot) => hasPositiveNumber(lot.leverage))
+      ? sortedLots.map((lot) => (lot.purchasePrice * lot.quantity * getContractMultiplier(lot)) / lot.leverage!)
+      : null;
+    const marginQuote = lotMargins ? lotMargins.reduce((total, margin) => total + margin, 0) : 0;
+    const heldValueBase = lotMargins && hasBaseValuation && dailyChangeConversionRate > 0
+      ? round(marginQuote * dailyChangeConversionRate + totalProfitLoss, 6)
+      : undefined;
+    const marginOpenBase = lotMargins
+      ? sortedLots.reduce((total, lot, index) => {
+          const baseRate = getAssetBaseRateAtPurchase(lot, baseCurrency, fxRates, baseRateAt);
+          const quoteRate = getAssetPurchaseFxRateToPln(lot, fxRates);
+          return total + (baseRate > 0 && quoteRate > 0 ? lotMargins[index]! * (quoteRate / baseRate) : 0);
+        }, 0)
+      : 0;
+    const marginReturnPercent = heldValueBase !== undefined && marginOpenBase > 0
+      ? round(((heldValueBase - marginOpenBase) / marginOpenBase) * 100, 2)
+      : undefined;
     const marketValueQuote =
       weightedLatestUnitPrice === undefined
         ? undefined
@@ -535,6 +639,7 @@ export const getGroupedPortfolioAssets = (
       conversionRate: dailyChangeConversionRate > 0 ? round(dailyChangeConversionRate, 8) : undefined,
       fxChangePercent,
       dailyChangeBase,
+      marginReturnPercent,
       totalInvestedPln,
       totalValuePln,
       totalProfitLossPln,
@@ -559,8 +664,11 @@ export const getPortfolioSummary = (
   realizedAdjustments: PortfolioRealizedAdjustment[],
   fxRates: FxRates,
   baseCurrency: CurrencyCode = BASE_CURRENCY,
-  cashBalances: CashBalance[] = []
+  cashBalances: CashBalance[] = [],
+  /** The portfolio currency's past złoty rates, for the cost at each purchase day's rate. */
+  baseRateAt?: BaseRateLookup
 ): PortfolioSummary => {
+  const openAtCost = getOpenTotalsAtCostBase(assets, fxRates, baseCurrency, baseRateAt);
   const openTotals = assets.reduce(
     (acc, asset) => {
       acc.totalValuePln += getAssetMarketValuePln(asset, fxRates);
@@ -626,11 +734,13 @@ export const getPortfolioSummary = (
     totalValue: convertFromPln(portfolioValuePln, baseCurrency, fxRates),
     marketValue: convertFromPln(marketValuePln, baseCurrency, fxRates),
     cashValue: convertFromPln(cashValuePln, baseCurrency, fxRates),
-    totalInvested: convertFromPln(totalInvestedPln, baseCurrency, fxRates),
-    totalProfitLoss: convertFromPln(openProfitLossPln, baseCurrency, fxRates),
-    openProfitLoss: convertFromPln(openProfitLossPln, baseCurrency, fxRates),
+    // The open cost and result at each purchase day's rate; the realized result is still converted
+    // at today's rate.
+    totalInvested: openAtCost.invested,
+    totalProfitLoss: openAtCost.profitLoss,
+    openProfitLoss: openAtCost.profitLoss,
     realizedProfitLoss: convertFromPln(realizedProfitLossPln, baseCurrency, fxRates),
-    combinedProfitLoss: convertFromPln(combinedProfitLossPln, baseCurrency, fxRates),
+    combinedProfitLoss: round(openAtCost.profitLoss + convertFromPln(realizedProfitLossPln, baseCurrency, fxRates)),
     totalValuePln: portfolioValuePln,
     marketValuePln,
     cashValuePln,
@@ -656,7 +766,9 @@ export const getPortfolioSummary = (
 export const aggregatePortfolioSummaries = (
   summaries: PortfolioSummary[],
   fxRates: FxRates,
-  displayCurrency: CurrencyCode = BASE_CURRENCY
+  displayCurrency: CurrencyCode = BASE_CURRENCY,
+  /** The open positions' cost and result in the display currency at each purchase day's rate. */
+  openAtCost?: { invested: number; profitLoss: number }
 ): PortfolioSummary => {
   const totals = summaries.reduce(
     (aggregate, summary) => {
@@ -704,11 +816,13 @@ export const aggregatePortfolioSummaries = (
     totalValue: convertFromPln(totals.totalValuePln, displayCurrency, fxRates),
     marketValue: convertFromPln(totals.marketValuePln, displayCurrency, fxRates),
     cashValue: convertFromPln(totals.cashValuePln, displayCurrency, fxRates),
-    totalInvested: convertFromPln(totals.totalInvestedPln, displayCurrency, fxRates),
-    totalProfitLoss: convertFromPln(totals.totalProfitLossPln, displayCurrency, fxRates),
-    openProfitLoss: convertFromPln(totals.openProfitLossPln, displayCurrency, fxRates),
+    totalInvested: openAtCost?.invested ?? convertFromPln(totals.totalInvestedPln, displayCurrency, fxRates),
+    totalProfitLoss: openAtCost?.profitLoss ?? convertFromPln(totals.totalProfitLossPln, displayCurrency, fxRates),
+    openProfitLoss: openAtCost?.profitLoss ?? convertFromPln(totals.openProfitLossPln, displayCurrency, fxRates),
     realizedProfitLoss: convertFromPln(totals.realizedProfitLossPln, displayCurrency, fxRates),
-    combinedProfitLoss: convertFromPln(totals.combinedProfitLossPln, displayCurrency, fxRates),
+    combinedProfitLoss: openAtCost
+      ? round(openAtCost.profitLoss + convertFromPln(totals.realizedProfitLossPln, displayCurrency, fxRates))
+      : convertFromPln(totals.combinedProfitLossPln, displayCurrency, fxRates),
     ...totals,
   };
 };
@@ -718,10 +832,11 @@ export const getAllPortfolioScopedGroups = (
   portfolios: InvestmentPortfolio[],
   fxRates: FxRates,
   displayCurrency: CurrencyCode,
-  previousFxRates?: Partial<FxRates>
+  previousFxRates?: Partial<FxRates>,
+  baseRateAt?: BaseRateLookup
 ) =>
   portfolios.flatMap((portfolio) =>
-    getGroupedPortfolioAssets(portfolio.assets, fxRates, displayCurrency, previousFxRates).map((group) => ({
+    getGroupedPortfolioAssets(portfolio.assets, fxRates, displayCurrency, previousFxRates, baseRateAt).map((group) => ({
       ...group,
       key: `${portfolio.id}:${group.key}`,
       portfolioId: portfolio.id,

@@ -803,6 +803,12 @@ export const fetchFxRates = async (codes?: string[], date?: string, historicalOn
   return request;
 };
 
+/** NBP rates of one currency from a day until today, for the cost of purchases at their own day's rate. */
+export const fetchBaseRateHistory = (code: string, from: string) =>
+  requestJson<{ code: string; points: Array<{ date: string; rate: number }> }>(
+    `/api/fx/history?${new URLSearchParams({ code, from }).toString()}`
+  );
+
 export const saveUserProfile = async (profile: UserProfile) => {
   const data = await requestJson<{ user: AuthenticatedUser; profile: UserProfile }>(
     "/api/profile",

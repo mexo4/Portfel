@@ -4617,9 +4617,22 @@ textarea {
   padding: 10px;
 }
 
-.admin-approval-row label {
-  display: grid;
+.admin-approval-row .field {
   gap: 4px;
+}
+
+.admin-approval-row .field input,
+.admin-approval-row .field select {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+
+/* Buttons keep their own width instead of stretching across the grid. */
+.espi-missing-list li > .admin-approval > .ghost-button,
+.admin-approval-form > .ghost-button,
+.admin-approval-row > .ghost-button {
+  justify-self: start;
 }
 
 .admin-approval-hint {

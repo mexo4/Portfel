@@ -10,6 +10,7 @@ import {
   checkApprovedReports,
   describeApprovedReport,
   getApprovedReports,
+  isBeforePeriodEnd,
 } from "../src/lib/report-date-approvals.ts";
 import { assessReportPublicationBatch } from "../src/lib/report-schedule-publication.ts";
 
@@ -113,6 +114,16 @@ test("stored decisions give back the reports they publish and describe them in w
   ];
   assert.deepEqual(getApprovedReports(stored), [q3]);
   assert.equal(describeApprovedReport(q3), "kwartalny, III kwartał 2026: 2026-12-15");
+});
+
+test("a day before the end of the report's period is pointed out, not for a broken year", () => {
+  assert.equal(isBeforePeriodEnd("H1", "2027", "2027-01-05"), true);
+  assert.equal(isBeforePeriodEnd("Q3", "2026", "2026-09-30"), true, "on the last day of the period");
+  assert.equal(isBeforePeriodEnd("Q3", "2026", "2026-11-20"), false);
+  assert.equal(isBeforePeriodEnd("FY", "2026", "2027-03-05"), false);
+  assert.equal(isBeforePeriodEnd("FY", "2025/2026", "2025-12-01"), false);
+  assert.equal(isBeforePeriodEnd("Q3", "", "2026-01-01"), false);
+  assert.equal(isBeforePeriodEnd("Q3", "2026", ""), false);
 });
 
 test("a change an administrator settled no longer raises the alarm", () => {

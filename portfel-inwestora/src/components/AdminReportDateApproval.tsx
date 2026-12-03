@@ -7,6 +7,7 @@ import {
   REVIEW_REASON_LABELS,
   describeApprovedReport,
   getApprovedReports,
+  isBeforePeriodEnd,
   type ReportApprovalDraft,
 } from "@/lib/report-date-approvals";
 
@@ -123,7 +124,7 @@ export default function AdminReportDateApproval({ sourceUrl, issuer, settled = f
   };
 
   const confirmCalendar = () => {
-    if (!window.confirm("Kalendarz jest poprawny, a komunikat nic w nim nie zmienia? Nie zmienię żadnej daty, tylko zamknę ten komunikat na liście.")) return;
+    if (!window.confirm("Kalendarz jest poprawny? Żadna data się nie zmieni, a ten komunikat zniknie z listy do sprawdzenia.")) return;
     void send({ action: "confirm" }, () => "Oznaczono jako sprawdzone, kalendarz bez zmian.");
   };
 
@@ -139,32 +140,32 @@ export default function AdminReportDateApproval({ sourceUrl, issuer, settled = f
       ) : draft ? (
         <form className="admin-approval-form" onSubmit={(event) => { event.preventDefault(); publish(); }}>
           <p className="field-note">
-            Daty, które mają trafić do kalendarza. Wypełniłem je tym, co odczytał parser
+            Daty, które mają trafić do kalendarza. Sprawdź je z komunikatem: pola są wypełnione tym, co odczytał parser
             {draft.notice.noticeDates.length > 0 ? `; daty w komunikacie: ${draft.notice.noticeDates.join(", ")}` : ""}.
           </p>
           {rows.map((row) => {
             const weekday = weekdayOf(row.date);
             return (
               <fieldset className="admin-approval-row" key={row.key}>
-                <label>
-                  <span className="field-note">Raport</span>
+                <label className="field">
+                  <span>Raport</span>
                   <select value={row.kind} onChange={(event) => update(row.key, { kind: event.target.value })}>
                     {APPROVABLE_REPORTS.map((report) => (
                       <option key={kindOf(report.eventType, report.fiscalPeriod)} value={kindOf(report.eventType, report.fiscalPeriod)}>{report.label}</option>
                     ))}
                   </select>
                 </label>
-                <label>
-                  <span className="field-note">Rok</span>
+                <label className="field">
+                  <span>Rok raportu</span>
                   <input value={row.year} placeholder="2026" inputMode="numeric" maxLength={9} onChange={(event) => update(row.key, { year: event.target.value })} />
                 </label>
-                <label>
-                  <span className="field-note">Data publikacji</span>
+                <label className="field">
+                  <span>Data publikacji</span>
                   <input type="date" value={row.date} onChange={(event) => update(row.key, { date: event.target.value })} />
                 </label>
                 {draft.notice.noticeDates.length > 0 ? (
-                  <label>
-                    <span className="field-note">Z komunikatu</span>
+                  <label className="field">
+                    <span>Z komunikatu</span>
                     <select value="" onChange={(event) => event.target.value && update(row.key, { date: event.target.value })}>
                       <option value="">wybierz datę</option>
                       {draft.notice.noticeDates.map((date) => <option key={date} value={date}>{date}</option>)}
@@ -177,6 +178,7 @@ export default function AdminReportDateApproval({ sourceUrl, issuer, settled = f
                 <p className="field-note admin-approval-hint">
                   {weekday ? `${weekday.name}${weekday.weekend ? " (weekend)" : ""}` : ""}
                   {row.date && !textDates.has(row.date) ? " · tej daty nie ma w treści komunikatu" : ""}
+                  {isBeforePeriodEnd(row.kind.split(":")[1] ?? "", row.year, row.date) ? " · data przed końcem tego okresu, sprawdź rok" : ""}
                   {row.held.length > 0 ? ` · parser wstrzymał: ${row.held.map((code) => REVIEW_REASON_LABELS[code] ?? code).join(", ")}` : ""}
                 </p>
               </fieldset>

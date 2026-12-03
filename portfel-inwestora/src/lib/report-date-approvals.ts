@@ -124,6 +124,18 @@ export const getApprovedReports = (approvals: readonly StoredReportApproval[]): 
     ? [{ eventType: approval.eventType, fiscalPeriod: approval.fiscalPeriod, fiscalYearLabel: approval.fiscalYearLabel, eventDate: approval.eventDate }]
     : []);
 
+const PERIOD_ENDS: Readonly<Record<string, string>> = { Q1: "03-31", Q2: "06-30", Q3: "09-30", Q4: "12-31", H1: "06-30", FY: "12-31" };
+
+/**
+ * Whether the day comes before the end of the report's period in a calendar year: the usual sign of a
+ * wrong year. Only a warning, and silent for a broken year ("2025/2026"), whose periods end elsewhere.
+ */
+export const isBeforePeriodEnd = (fiscalPeriod: string, fiscalYearLabel: string, eventDate: string) => {
+  const end = PERIOD_ENDS[fiscalPeriod];
+  return Boolean(end) && /^20\d{2}$/u.test(fiscalYearLabel.trim()) && /^20\d{2}-\d{2}-\d{2}$/u.test(eventDate) &&
+    eventDate <= `${fiscalYearLabel.trim()}-${end}`;
+};
+
 /** "kwartalny, III kwartał 2026: 2026-12-15" */
 export const describeApprovedReport = (report: ApprovedReport) =>
   `${APPROVABLE_REPORTS.find((choice) => choice.eventType === report.eventType && choice.fiscalPeriod === report.fiscalPeriod)?.label ?? report.fiscalPeriod} ${report.fiscalYearLabel}: ${report.eventDate}`;

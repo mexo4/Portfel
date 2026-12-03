@@ -13,10 +13,7 @@ export default function CompoundInterestGuide() {
   return (
     <div className={styles.guide}>
       <section className={styles.guideIntro}>
-        <div>
-          <p className="eyebrow">Zrozum wynik</p>
-          <h2>Kapitał może pracować także na wcześniejszym wzroście.</h2>
-        </div>
+        <h2>Kapitał może pracować także na wcześniejszym wzroście</h2>
         <div className={styles.guideIntroCopy}>
           <p>
             Procent składany opisuje sytuację, w której wynik z poprzednich
@@ -34,7 +31,6 @@ export default function CompoundInterestGuide() {
 
       <section className={styles.simpleVsCompound} aria-labelledby="simple-vs-compound-title">
         <div className={styles.simpleVsCompoundCopy}>
-          <p className="eyebrow">Krótki przykład</p>
           <h3 id="simple-vs-compound-title">Różnicę widać w czasie</h3>
           <p>
             Przy 1&nbsp;000 zł i stałym założeniu 5% rocznie przez pięć lat
@@ -58,12 +54,11 @@ export default function CompoundInterestGuide() {
 
       <section className={styles.formulaSection} aria-labelledby="formula-title">
         <div className={styles.formulaCopy}>
-          <p className="eyebrow">Model kalkulatora</p>
-          <h3 id="formula-title">Jak liczymy wpłaty i wzrost?</h3>
+          <h3 id="formula-title">Model kalkulatora: jak liczymy wpłaty i wzrost</h3>
           <p>
             Narzędzie przelicza założoną efektywną stopę roczną na równoważną
             stopę miesięczną, a następnie dodaje wpłatę na końcu każdego
-            miesiąca. Wzór poniżej opisuje tę samą uproszczoną projekcję.
+            miesiąca. Wzór opisuje tę samą uproszczoną projekcję.
           </p>
         </div>
         <div className={styles.formulaPanel}>
@@ -86,10 +81,7 @@ export default function CompoundInterestGuide() {
 
       <section className={styles.scenarioSection} aria-labelledby="scenario-title">
         <div className={styles.scenarioHeading}>
-          <div>
-            <p className="eyebrow">Skala czasu</p>
-            <h3 id="scenario-title">Ta sama kwota, różne założenia</h3>
-          </div>
+          <h3 id="scenario-title">Ta sama kwota, różne założenia</h3>
           <p>
             Wartość jednorazowej wpłaty {pln.format(EDUCATIONAL_PRINCIPAL)} zł,
             bez kolejnych dopłat, przy stałej efektywnej stopie rocznej.
@@ -125,40 +117,25 @@ export default function CompoundInterestGuide() {
       </section>
 
       <section className={styles.driversSection} aria-labelledby="drivers-title">
-        <div className={styles.driversHeading}>
-          <p className="eyebrow">Co zmienia rezultat</p>
-          <h3 id="drivers-title">Cztery elementy, które warto rozumieć</h3>
-        </div>
+        <h3 id="drivers-title">Cztery elementy, które warto rozumieć</h3>
         <ol className={styles.driverList}>
-          <li>
-            <span>01</span><div><h4>Czas</h4><p>Dłuższy horyzont daje większej części kapitału więcej okresów na wzrost lub spadek.</p></div>
-          </li>
-          <li>
-            <span>02</span><div><h4>Regularność wpłat</h4><p>Stałe dopłaty zwiększają bazę, ale ich termin ma znaczenie: tutaj każda trafia na koniec miesiąca.</p></div>
-          </li>
-          <li>
-            <span>03</span><div><h4>Założona stopa</h4><p>Niewielka zmiana założenia mocno wpływa na wynik wieloletni. W praktyce stopa nie jest stała.</p></div>
-          </li>
-          <li>
-            <span>04</span><div><h4>Reinwestowanie</h4><p>Jeśli odsetki lub dywidendy są wypłacane i wydawane, nie powiększają automatycznie kapitału w kolejnych okresach.</p></div>
-          </li>
+          <li><h4>Czas</h4><p>Dłuższy horyzont daje większej części kapitału więcej okresów na wzrost lub spadek.</p></li>
+          <li><h4>Regularność wpłat</h4><p>Stałe dopłaty zwiększają bazę, ale ich termin ma znaczenie: tutaj każda trafia na koniec miesiąca.</p></li>
+          <li><h4>Założona stopa</h4><p>Niewielka zmiana założenia mocno wpływa na wynik wieloletni. W praktyce stopa nie jest stała.</p></li>
+          <li><h4>Reinwestowanie</h4><p>Jeśli odsetki lub dywidendy są wypłacane i wydawane, nie powiększają automatycznie kapitału w kolejnych okresach.</p></li>
         </ol>
       </section>
 
       <aside className={styles.limitsNote} aria-labelledby="limits-title">
-        <div className={styles.limitsMark} aria-hidden="true">i</div>
-        <div>
-          <p className="eyebrow">Ograniczenia symulacji</p>
-          <h3 id="limits-title">Rzeczywista droga nie jest gładką linią.</h3>
-          <p>
-            Model nie odejmuje podatków, prowizji i opłat za zarządzanie ani
-            nie koryguje wyniku o inflację lub kursy walut. Nie pokazuje też
-            zmienności i kolejności stóp zwrotu. Koszty obniżają kapitał, a
-            inflacja zmniejsza jego przyszłą siłę nabywczą. Ten sam mechanizm
-            procentu składanego może powiększać również zadłużenie, gdy odsetki
-            pozostają niespłacone.
-          </p>
-        </div>
+        <h3 id="limits-title">Rzeczywista droga nie jest gładką linią.</h3>
+        <p>
+          Model nie odejmuje podatków, prowizji i opłat za zarządzanie ani
+          nie koryguje wyniku o inflację lub kursy walut. Nie pokazuje też
+          zmienności i kolejności stóp zwrotu. Koszty obniżają kapitał, a
+          inflacja zmniejsza jego przyszłą siłę nabywczą. Ten sam mechanizm
+          procentu składanego może powiększać również zadłużenie, gdy odsetki
+          pozostają niespłacone.
+        </p>
       </aside>
     </div>
   );

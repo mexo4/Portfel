@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PublicToolShell, { PublicInvite } from "@/components/PublicToolShell";
 import CompoundInterestCalculator from "./CompoundInterestCalculator";
 import CompoundInterestGuide from "./CompoundInterestGuide";
 import styles from "./page.module.css";
@@ -68,36 +69,30 @@ export default function CompoundInterestPage() {
   };
 
   return (
-    <main className="marketing-shell">
+    <PublicToolShell
+      active="compound"
+      title="Kalkulator procentu składanego"
+      lead="Sprawdź, jak regularne inwestowanie i czas mogą zmienić wartość kapitału. Wynik liczy się od razu podczas zmiany założeń."
+      help={{
+        description: "Symulacja wartości kapitału przy stałej, założonej stopie zwrotu i miesięcznych wpłatach.",
+        points: [
+          "Kwota początkowa i wpłata są w złotych; wpłata trafia na koniec każdego miesiąca.",
+          "Wykres pokazuje wartość inwestycji i sumę samych wpłat.",
+          "Podatki, opłaty, inflacja i zmiany kursów walut nie są uwzględnione.",
+        ],
+      }}
+      note="Kalkulator ma charakter informacyjny i nie stanowi rekomendacji inwestycyjnej."
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
-      <nav className="marketing-nav" aria-label="Nawigacja">
-        <Link href="/" className="brand-link">Mexo</Link>
-        <div className="marketing-nav-actions">
-          <Link href="/pricing" className="ghost-button">Cennik</Link>
-          <Link href="/login" className="ghost-button">Logowanie</Link>
-          <Link href="/register" className="primary-button">Załóż konto</Link>
-        </div>
-      </nav>
-
-      <section className={styles.hero}>
-        <p className="eyebrow">Narzędzia inwestora</p>
-        <h1>Kalkulator procentu składanego</h1>
-        <p className={styles.lead}>
-          Sprawdź, jak regularne inwestowanie i czas mogą zmienić wartość
-          kapitału. Wynik aktualizuje się od razu podczas zmiany założeń.
-        </p>
-      </section>
-
       <CompoundInterestCalculator />
       <CompoundInterestGuide />
 
-      <section className={styles.faqSection}>
-        <p className="eyebrow">FAQ</p>
-        <h2>Najczęstsze pytania</h2>
+      <section className={styles.faqSection} aria-labelledby="faq-title">
+        <h2 id="faq-title">Najczęstsze pytania</h2>
         <div className={styles.faqList}>
           {faq.map((item) => (
             <details key={item.question} className={styles.faqItem}>
@@ -111,24 +106,10 @@ export default function CompoundInterestPage() {
         </div>
       </section>
 
-      <section className={styles.cta}>
-        <div>
-          <p className="eyebrow">Mexo</p>
-          <h2>Symulacja to początek. Potem śledź prawdziwy portfel.</h2>
-          <p>
-            Pozycje, transakcje, wyniki, gotówka, dywidendy i wydarzenia
-            rynkowe w jednym miejscu.
-          </p>
-        </div>
-        <Link href="/register" className="primary-button">Załóż darmowe konto</Link>
-      </section>
-
-      <footer className={styles.footer}>
-        <span>© Mexo</span>
-        <span>
-          Kalkulator ma charakter informacyjny i nie stanowi rekomendacji inwestycyjnej.
-        </span>
-      </footer>
-    </main>
+      <PublicInvite title="Potem śledź prawdziwy portfel" text="Pozycje, transakcje, wyniki, gotówka, dywidendy i wydarzenia rynkowe w jednym miejscu.">
+        <Link href="/narzedzia/kalkulator-fire">Kalkulator FIRE</Link>
+        <Link href="/kalendarz-gpw">Kalendarz GPW</Link>
+      </PublicInvite>
+    </PublicToolShell>
   );
 }

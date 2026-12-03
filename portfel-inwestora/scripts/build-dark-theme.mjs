@@ -21,10 +21,12 @@ const root = new URL("../", import.meta.url);
 /** In the order app/layout.tsx imports them: the later sheet wins in both themes. */
 export const GLOBAL_SOURCES = ["src/app/globals.css", "src/app/nowy-wyglad.css"];
 export const GLOBAL_OUTPUT = "src/app/dark-theme.css";
-/** CSS modules shown inside the signed-in app. Their class names are local, so the copy sits in the file itself. */
+/** CSS modules shown inside the signed-in app, and the public tool pages drawn like it. Their class names are local, so the copy sits in the file itself. */
 export const MODULE_SOURCES = [
   "src/components/PrivacyDataPanel.module.css",
   "src/components/PublicCalendarSubscription.module.css",
+  "src/components/PublicToolShell.module.css",
+  "src/app/kalendarz-gpw/page.module.css",
   "src/app/narzedzia/kalkulator-fire/page.module.css",
   "src/app/narzedzia/procent-skladany/page.module.css",
 ];

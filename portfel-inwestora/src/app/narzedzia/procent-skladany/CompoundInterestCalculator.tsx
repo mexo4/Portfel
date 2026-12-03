@@ -168,10 +168,7 @@ export default function CompoundInterestCalculator({ portfolioValuePln }: { port
     <section className={styles.calculatorShell}>
       <div className={styles.controlsPanel}>
         <div className={styles.panelHeading}>
-          <div>
-            <p className="eyebrow">Założenia</p>
-            <h2>Ustaw swój scenariusz</h2>
-          </div>
+          <h2>Założenia</h2>
           <button
             type="button"
             className={styles.resetButton}
@@ -263,10 +260,7 @@ export default function CompoundInterestCalculator({ portfolioValuePln }: { port
 
       <div className={styles.chartCard}>
         <div className={styles.chartHeader}>
-          <div>
-            <p className="eyebrow">Wzrost kapitału</p>
-            <h2>Jak zmienia się wartość inwestycji</h2>
-          </div>
+          <h2>Jak zmienia się wartość inwestycji</h2>
           <div className={styles.chartLegend}>
             <span><i className={styles.valueDot} />Wartość inwestycji</span>
             <span><i className={styles.contributionDot} />Suma wpłat</span>
@@ -279,35 +273,28 @@ export default function CompoundInterestCalculator({ portfolioValuePln }: { port
               data={projection}
               margin={{ top: 12, right: 8, bottom: 0, left: 0 }}
             >
-              <defs>
-                <linearGradient id="mexoValueArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0f766e" stopOpacity={0.30} />
-                  <stop offset="100%" stopColor="#0f766e" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="rgba(20, 35, 48, 0.08)" vertical={false} />
+              <CartesianGrid stroke="var(--line)" vertical={false} />
               <XAxis
                 dataKey="year"
                 axisLine={false}
                 tickLine={false}
                 minTickGap={28}
-                tick={{ fill: "#617180", fontSize: 12 }}
+                tick={{ fill: "var(--muted)", fontSize: 12 }}
                 tickFormatter={(value) => Number(value) === 0 ? "Dziś" : `${value} r.`}
               />
               <YAxis
                 width={58}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "#617180", fontSize: 12 }}
+                tick={{ fill: "var(--muted)", fontSize: 12 }}
                 tickFormatter={(value) => compactMoney.format(Number(value))}
               />
               <Tooltip
-                cursor={{ stroke: "rgba(20, 35, 48, 0.16)" }}
+                cursor={{ stroke: "var(--line-strong)" }}
                 contentStyle={{
-                  border: "1px solid rgba(20, 35, 48, 0.12)",
-                  borderRadius: 12,
-                  background: "#fffdf8",
-                  boxShadow: "0 14px 36px rgba(20, 35, 48, 0.12)",
+                  border: "1px solid var(--line-strong)",
+                  borderRadius: 3,
+                  background: "var(--surface-strong)",
                   fontFamily: "var(--font-sans)",
                 }}
                 labelFormatter={(value) =>
@@ -321,15 +308,16 @@ export default function CompoundInterestCalculator({ portfolioValuePln }: { port
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#0f766e"
-                strokeWidth={3}
-                fill="url(#mexoValueArea)"
+                stroke="#13314a"
+                strokeWidth={2.5}
+                fill="#13314a"
+                fillOpacity={0.08}
                 activeDot={{ r: 5, strokeWidth: 2 }}
               />
               <Line
                 type="monotone"
                 dataKey="contributed"
-                stroke="#617180"
+                stroke="#8b95a3"
                 strokeWidth={2}
                 strokeDasharray="6 6"
                 dot={false}

@@ -1,0 +1,80 @@
+/*
+ * The public tool pages in the look of the app (nowy-wyglad.css): the navy bar, the white page bar with
+ * tabs, flat panels with thin lines, corners of 3 px, no gradients and no shadows.
+ */
+.shell { position: relative; z-index: 1; display: flex; min-height: 100vh; flex-direction: column; color: var(--text); background: var(--canvas); --font-mono: var(--font-sans); }
+.shell :global(.eyebrow) { display: none; }
+.shell a:focus-visible, .shell button:focus-visible, .shell summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.top { color: var(--nav-text); background: var(--nav-bg); }
+.topInner, .pageBarInner, .content, .footer { width: 100%; max-width: 1240px; margin: 0 auto; padding-right: clamp(12px, 2vw, 24px); padding-left: clamp(12px, 2vw, 24px); }
+.topInner { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: #ffffff; font-size: 17px; font-weight: 700; text-decoration: none; }
+.brand img { filter: brightness(0) invert(1); }
+.account { display: flex; align-items: center; gap: 4px; }
+.account a { display: inline-flex; min-height: 32px; align-items: center; padding: 0 10px; border-radius: 3px; color: var(--nav-text); font-size: 13.5px; font-weight: 500; text-decoration: none; }
+.account a:hover { color: #ffffff; background: rgba(255, 255, 255, 0.07); }
+.account a.register { margin-left: 6px; color: #ffffff; background: var(--solid-trade); font-weight: 600; }
+.account a.register:hover { background: var(--solid-trade-hover); }
+.shell .top a:focus-visible { outline-color: #ffffff; }
+
+.pageBar { border-bottom: 1px solid var(--line); background: var(--surface-strong); }
+.pageBarInner { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 28px; }
+.titleRow { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.titleRow h1 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.2; letter-spacing: normal; }
+.tabs { display: flex; flex: 1 1 auto; align-self: stretch; overflow-x: auto; scrollbar-width: thin; }
+.tabs a { display: flex; min-height: 42px; flex: none; align-items: center; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current="page"] { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.content { display: flex; flex: 1; flex-direction: column; gap: 14px; padding-top: 14px; padding-bottom: 28px; }
+.content > * { min-width: 0; }
+.lead { max-width: 900px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+.invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface-strong); }
+.invite h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: normal; }
+.invite p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.invite .inviteLinks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.inviteLinks a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.inviteLinks a:hover { text-decoration: underline; }
+.inviteButton { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid var(--accent); border-radius: 3px; color: #ffffff; background: var(--accent); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.inviteButton:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+
+.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding-top: 14px; padding-bottom: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.footer :global(.public-legal-links) { font-size: 12.5px; }
+.footer :global(.public-legal-links a) { color: var(--muted); text-decoration-color: var(--line-strong); }
+.footer :global(.public-legal-links a:hover) { color: var(--accent); }
+
+@media (max-width: 620px) {
+  .account a:first-child { display: none; }
+  .account a { padding: 0 8px; }
+  .tabs { flex-basis: 100%; }
+  .tabs a { padding: 0 9px; font-size: 13.5px; }
+  .inviteButton { width: 100%; }
+}
+
+/* dark theme: written by scripts/build-dark-theme.mjs, do not edit below */
+@media screen {
+:global(html[data-theme="dark"]) .shell { color: var(--text); background-color: var(--canvas); background-image: none; }
+:global(html[data-theme="dark"]) .shell a:focus-visible,
+:global(html[data-theme="dark"]) .shell button:focus-visible,
+:global(html[data-theme="dark"]) .shell summary:focus-visible { outline-color: var(--accent); }
+:global(html[data-theme="dark"]) .top { color: var(--nav-text); background-color: var(--nav-bg); background-image: none; }
+:global(html[data-theme="dark"]) .brand { color: #ffffff; }
+:global(html[data-theme="dark"]) .account a { color: var(--nav-text); }
+:global(html[data-theme="dark"]) .account a:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.07); background-image: none; }
+:global(html[data-theme="dark"]) .account a.register { color: #ffffff; background-color: var(--solid-trade); background-image: none; }
+:global(html[data-theme="dark"]) .account a.register:hover { background-color: var(--solid-trade-hover); background-image: none; }
+:global(html[data-theme="dark"]) .shell .top a:focus-visible { outline-color: #313844; }
+:global(html[data-theme="dark"]) .pageBar { border-bottom-color: var(--line); background-color: var(--surface-strong); background-image: none; }
+:global(html[data-theme="dark"]) .tabs a { border-bottom-color: transparent; color: var(--muted); }
+:global(html[data-theme="dark"]) .tabs a:hover { color: var(--text); }
+:global(html[data-theme="dark"]) .tabs a[aria-current="page"] { border-bottom-color: var(--accent); color: var(--accent); }
+:global(html[data-theme="dark"]) .lead { color: var(--muted); }
+:global(html[data-theme="dark"]) .invite { border-color: var(--line); background-color: var(--surface-strong); background-image: none; }
+:global(html[data-theme="dark"]) .invite p { color: var(--muted); }
+:global(html[data-theme="dark"]) .inviteLinks a { color: var(--accent); }
+:global(html[data-theme="dark"]) .inviteButton { border-color: var(--accent); color: #ffffff; background-color: var(--accent-fill); background-image: none; }
+:global(html[data-theme="dark"]) .inviteButton:hover { border-color: var(--accent-hover); background-color: var(--accent-hover-fill); background-image: none; }
+:global(html[data-theme="dark"]) .footer { border-top-color: var(--line); color: var(--muted); }
+}

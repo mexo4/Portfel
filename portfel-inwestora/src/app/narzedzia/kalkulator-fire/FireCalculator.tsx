@@ -152,10 +152,7 @@ export default function FireCalculator({ portfolioValuePln }: { portfolioValuePl
     <section className={styles.calculatorShell} aria-label="Kalkulator FIRE">
       <div className={styles.controlsPanel}>
         <div className={styles.panelHeading}>
-          <div>
-            <p className="eyebrow">Założenia</p>
-            <h2>Ustaw swoją mapę</h2>
-          </div>
+          <h2>Założenia</h2>
           <button type="button" className={styles.resetButton} onClick={reset}>Resetuj</button>
         </div>
 
@@ -197,7 +194,7 @@ export default function FireCalculator({ portfolioValuePln }: { portfolioValuePl
 
       <div className={styles.resultsPanel}>
         <div className={styles.resultTopline}>
-          <span>Twoja mapa do FIRE</span>
+          <span>Wynik</span>
           <span className={styles.resultTag}>{inputs.useRealValues ? "Wartości realne" : "Wartości nominalne"}</span>
         </div>
         <div className={styles.resultHero}>
@@ -235,19 +232,19 @@ export default function FireCalculator({ portfolioValuePln }: { portfolioValuePl
 
       <div className={styles.chartCard}>
         <div className={styles.chartHeader}>
-          <div><p className="eyebrow">Projekcja</p><h2>Kapitał na drodze do celu</h2></div>
+          <h2>Kapitał na drodze do celu</h2>
           <div className={styles.chartLegend}><span><i className={styles.valueDot} />Portfel</span><span><i className={styles.targetDot} />Cel FIRE</span></div>
         </div>
         <div className={styles.chart}>
           <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 720, height: 340 }}>
             <ComposedChart data={result.projection} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="rgba(20, 35, 48, 0.08)" vertical={false} />
-              <XAxis dataKey="year" axisLine={false} tickLine={false} minTickGap={28} tick={{ fill: "#617180", fontSize: 12 }} tickFormatter={(value) => Number(value) === 0 ? "Dziś" : `${value} r.`} />
-              <YAxis width={60} axisLine={false} tickLine={false} tick={{ fill: "#617180", fontSize: 12 }} tickFormatter={(value) => compactMoney.format(Number(value))} />
-              <Tooltip cursor={{ stroke: "rgba(20, 35, 48, 0.16)" }} contentStyle={{ border: "1px solid rgba(20, 35, 48, 0.12)", borderRadius: 12, background: "#fffdf8", boxShadow: "0 14px 36px rgba(20, 35, 48, 0.12)" }} labelFormatter={(value) => Number(value) === 0 ? "Dziś" : `Po ${createNumberFormat().format(Number(value))} latach`} formatter={(value, name) => [money.format(Number(value)), name === "value" ? "Portfel" : "Cel FIRE"]} />
-              <Line type="monotone" dataKey="target" stroke="#d38d38" strokeWidth={2} strokeDasharray="7 7" dot={false} />
-              <Line type="monotone" dataKey="value" stroke="#0f766e" strokeWidth={3} dot={false} activeDot={{ r: 5, strokeWidth: 2 }} />
-              {firstFirePoint ? <ReferenceLine x={firstFirePoint.year} stroke="#0f766e" strokeDasharray="3 5" label={{ value: "FIRE", fill: "#0f766e", fontSize: 12 }} /> : null}
+              <CartesianGrid stroke="var(--line)" vertical={false} />
+              <XAxis dataKey="year" axisLine={false} tickLine={false} minTickGap={28} tick={{ fill: "var(--muted)", fontSize: 12 }} tickFormatter={(value) => Number(value) === 0 ? "Dziś" : `${value} r.`} />
+              <YAxis width={60} axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickFormatter={(value) => compactMoney.format(Number(value))} />
+              <Tooltip cursor={{ stroke: "var(--line-strong)" }} contentStyle={{ border: "1px solid var(--line-strong)", borderRadius: 3, background: "var(--surface-strong)" }} labelFormatter={(value) => Number(value) === 0 ? "Dziś" : `Po ${createNumberFormat().format(Number(value))} latach`} formatter={(value, name) => [money.format(Number(value)), name === "value" ? "Portfel" : "Cel FIRE"]} />
+              <Line type="monotone" dataKey="target" stroke="#b9771c" strokeWidth={2} strokeDasharray="7 7" dot={false} />
+              <Line type="monotone" dataKey="value" stroke="#13314a" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2 }} />
+              {firstFirePoint ? <ReferenceLine x={firstFirePoint.year} stroke="#13314a" strokeDasharray="3 5" label={{ value: "FIRE", fill: "var(--text)", fontSize: 12 }} /> : null}
             </ComposedChart>
           </ResponsiveContainer>
         </div>

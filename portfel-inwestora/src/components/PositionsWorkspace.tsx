@@ -393,7 +393,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
             <p className="empty-row">{workspace.groupedAssets.length === 0 ? "Nie masz jeszcze pozycji. Dodaj pierwszą transakcję albo zaimportuj historię od brokera." : "Żaden walor nie pasuje do filtra."}</p>
           ) : (
             <table className="positions-table">
-              <thead><tr><th>Walor</th>{isNarrow ? null : <th aria-label="Akcje" />}<th className="num">Wartość</th><th className="num">Dziś · kurs</th><th className="num">Zysk</th></tr></thead>
+              <thead><tr><th>Walor</th>{isNarrow ? null : <th aria-label="Akcje" />}<th className="num">Wartość</th><th className="num">Dziś</th><th className="num">Zysk</th></tr></thead>
               <tbody>
                 {sections.map((section) => (
                   <Fragment key={section.id}>
@@ -420,7 +420,7 @@ export default function PositionsWorkspace({ toolbar }: { toolbar?: ReactNode })
                             {isNarrow ? null : <td className="positions-actions-cell"><RowActions group={group} showPortfolio={showPortfolio} hasAnalysis={chartInstrumentKeys.has(instrumentKeyOf(group))} /></td>}
                             {/* No share for a CFD: its deposit is already counted in the cash. */}
                             <td className="num">{!isCfdGroup(group) ? <>{formatCurrency(group.marketValueBase, base)}<small>{pct.format(share)}%</small></> : cfdValue === null ? <>—<small>CFD</small></> : <>{formatCurrency(cfdValue, base)}<small>depozyt + wynik</small></>}</td>
-                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}<small className="positions-row-price">{typeof group.currentUnitPrice === "number" ? formatUnitPrice(group.currentUnitPrice, group.marketCurrency, group) : "brak kursu"}</small></td>
+                            <td className={`num ${tone(getRowDailyPercent(group)) ?? ""}`}>{group.hasDailyChange ? formatPercent(getRowDailyPercent(group)) : "—"}</td>
                             <td className={`num ${tone(group.profitLossBase) ?? ""}`}>{signed(group.profitLossBase, base)}<small>{formatPercent(rowReturnPercent(group))}</small></td>
                           </tr>
                           {isNarrow && isSelected ? (

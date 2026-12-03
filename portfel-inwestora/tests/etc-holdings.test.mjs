@@ -68,8 +68,9 @@ test("the search keeps listings the source calls ETC, and still leaves out notes
   assert.deepEqual(listings.flatMap((group) => group.listings.map((item) => item.symbol)), ["TETC"]);
 });
 
-test("the form asks for the kind, and every quote merge keeps it", async () => {
-  assert.match(await source("src/components/AddAssetForm.tsx"), /<option value="ETC">ETC \(surowce, np\. złoto\)<\/option>/);
+test("the form's ETF or ETC tab gives the kind, and every quote merge keeps it", async () => {
+  // Since 3.12.2026 ETF and ETC are two tabs (etc-tab-and-bonds-page.test.mjs).
+  assert.match(await source("src/lib/constants.ts"), /\[\{ value: "etf", label: "ETF" \}, \{ value: "etc", label: "ETC" \}\]/);
   for (const path of ["src/lib/api.ts", "src/lib/server/portfolio-quote-snapshots.ts", "src/components/PortfolioApp.tsx"]) {
     assert.match(await source(path), /keepChosenInstrumentType\(asset\.instrumentType, /, path);
   }

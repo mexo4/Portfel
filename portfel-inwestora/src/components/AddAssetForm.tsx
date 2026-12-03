@@ -12,6 +12,7 @@ import { getMinimumSearchLength, getSearchPlaceholder } from "@/lib/search";
 import { getGpwWatchlistCanonicalKey, isWatchlistEligibleGpwResult } from "@/lib/watchlist";
 import type { EntryVariant } from "@/lib/asset-entry-prefill";
 import { COMMON_FOREX_PAIRS, getForexPair } from "@/lib/cfd";
+import { suggestExchangeProductType } from "@/lib/instrument-classification";
 import type {
   AssetDraft,
   AssetSearchMode,
@@ -89,6 +90,8 @@ const FORM_TITLES: Record<EntryVariant, string> = {
   asset: "Dodaj transakcję do portfela",
   cfd: "Nowa transakcja CFD",
   short: "Nowa transakcja na krótkiej pozycji",
+  // Bonds use their own form (TreasuryBondForm); this title is never shown.
+  bond: "Dodaj transakcję do portfela",
 };
 
 export default function AddAssetForm({
@@ -170,6 +173,13 @@ export default function AddAssetForm({
   const isShort = draft.positionDirection === "SHORT";
   const isCashSettledPosition = isCfd || isShort;
   const forexPair = isCfd ? getForexPair(draft.symbol) : null;
+  // The ETF and ETC tabs search the same products. A name that says ETC on the ETF tab gets a
+  // word: switching the tab keeps the choice and only changes what is recorded. (Many ETCs do not
+  // say so in their name, so the opposite case cannot be told and gets no hint.)
+  const fundTypeHint = variant === "asset" && draft.kind === "etf" && trimmedSymbol && (draft.fundType ?? "ETF") === "ETF" &&
+    suggestExchangeProductType(draft.name || draft.query, draft.instrumentIdentity?.securityType, draft.instrumentIdentity?.securityType2) === "ETC"
+    ? "Nazwa wskazuje na ETC (np. złoto lub inny surowiec). Jeśli to ETC, wybierz zakładkę ETC: wybrany produkt zostanie."
+    : null;
 
   const getListingLabel = (listing: EtfListing) =>
     [
@@ -231,18 +241,7 @@ export default function AddAssetForm({
         </div>
       ) : null}
 
-      {variant === "asset" && draft.kind === "etf" ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="field">
-            <span>Rodzaj</span>
-            <select value={draft.fundType ?? "ETF"} onChange={(event) => onDraftChange({ ...draft, fundType: event.target.value === "ETC" ? "ETC" : "ETF" })}>
-              <option value="ETF">ETF (fundusz)</option>
-              <option value="ETC">ETC (surowce, np. złoto)</option>
-            </select>
-          </label>
-          <p className="field-note self-end">Wyszukiwarka nie odróżnia ETF od ETC. Podpowiadamy z nazwy, więc sprawdź na karcie produktu.</p>
-        </div>
-      ) : null}
+      {fundTypeHint ? <p className="field-note mt-4" role="status">{fundTypeHint}</p> : null}
 
       {variant === "cfd" ? (
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -323,7 +322,7 @@ export default function AddAssetForm({
               ref={searchInputRef}
               value={draft.query}
               onChange={(event) => handleQueryChange(event.target.value)}
-              placeholder={getSearchPlaceholder(searchMode)}
+              placeholder={variant === "asset" && draft.kind === "etf" && draft.fundType === "ETC" ? "Np. SGLD, 4GLD (złoto), PHAG (srebro)" : getSearchPlaceholder(searchMode)}
             />
             {isQuoteLoading ? <small className="field-note">Pobieram kurs...</small> : null}
             {isEtfSearch && !hasActiveSearchText && !selectedEtfListing ? (

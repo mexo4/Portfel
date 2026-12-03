@@ -437,7 +437,6 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 .positions-preview-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 .positions-preview-head .positions-price { color: var(--text); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .positions-preview-head .positions-fx { font-size: 13px; font-variant-numeric: tabular-nums; }
-.positions-table td small.positions-row-price { color: var(--muted); font-variant-numeric: tabular-nums; }
 .summary-strip .positions-fx-rates { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 15px; }
 .summary-strip .positions-fx-rates small { font-size: 12px; font-weight: 600; }
 .positions-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -702,7 +701,7 @@ body { background: var(--canvas); color: var(--text); font-family: var(--font-sa
 @media (min-width: 768px) { .workspace-shell .derivative-table { table-layout: auto; width: 100%; } .workspace-shell .derivative-table td:first-child { width: 100%; } }
 .workspace-shell .derivative-actions { white-space: nowrap; text-align: right; }
 .workspace-shell .derivative-actions .ghost-button { min-height: 30px; padding: 4px 12px; margin-left: 6px; font-size: 13px; }
-@media (max-width: 767px) { .workspace-shell .derivative-actions { text-align: left; } .workspace-shell .derivative-actions .ghost-button { margin: 4px 6px 0 0; } }
+@media (max-width: 767px) { .workspace-shell .derivative-actions { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; text-align: left; } .workspace-shell .derivative-actions .ghost-button { margin: 0; } }
 
 /* The four kinds of holdings on the wealth overview, each a link to its own page. */
 .workspace-shell .wealth-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }

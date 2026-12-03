@@ -22,6 +22,10 @@ export const PAGE_VIEWS = {
     { id: "dodaj", label: "Nowa transakcja" },
     { id: "otwarte", label: "Otwarte pozycje", keywords: "otwarte krótkie odkup" },
   ],
+  bonds: [
+    { id: "dodaj", label: "Nowa transakcja", keywords: "kup sprzedaj wykup zamiana obligacji" },
+    { id: "posiadane", label: "Posiadane obligacje", keywords: "moje obligacje wartość odsetki" },
+  ],
   structure: [
     { id: "sklad", label: "Skład", keywords: "klasy aktywów kraje koncentracja" },
     { id: "w-czasie", label: "W czasie", keywords: "struktura w czasie udział portfeli" },

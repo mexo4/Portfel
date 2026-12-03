@@ -37,6 +37,7 @@ export type WorkspaceRouteKey =
   | "loans"
   | "realEstate"
   | "movables"
+  | "bonds"
   | "fire"
   | "compoundInterest"
   | "settings";
@@ -83,6 +84,7 @@ export const getWorkspaceRoute = (pathname: string | null): WorkspaceRouteKey =>
   if (pathname.startsWith("/wealth/loans")) return "loans";
   if (pathname.startsWith("/wealth/real-estate")) return "realEstate";
   if (pathname.startsWith("/wealth/movables")) return "movables";
+  if (pathname.startsWith("/wealth/bonds")) return "bonds";
   if (pathname.startsWith("/wealth")) return "wealth";
   if (pathname.startsWith("/settings")) return "settings";
   return "dashboard";

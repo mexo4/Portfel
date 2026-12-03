@@ -148,6 +148,10 @@ export const PAGE_HELP: Record<WorkspaceRouteKey, readonly string[]> = {
     "Cały majątek: portfele inwestycyjne oraz lokaty, nieruchomości, ruchomości i kredyty.",
     "„W czasie” pokazuje, jak zmieniał się majątek.",
   ],
+  bonds: [
+    "Tu kupujesz, sprzedajesz, wykupujesz i zamieniasz polskie obligacje skarbowe EDO, COI i ROS. Obligacje należą do portfela, jak akcje i ETF-y.",
+    "Wartość obligacji to cena nominalna z narosłymi odsetkami według oprocentowania serii, przed podatkiem i bez opłaty za wcześniejszy wykup.",
+  ],
   deposits: [
     "Wartość lokaty to kapitał plus odsetki narosłe do dziś, po podatku, jeśli go zaznaczysz.",
     "Lokaty liczą się do majątku, ale nie zmieniają gotówki ani wyników portfeli.",

@@ -9,17 +9,23 @@ import type { AssetDraft, AssetEntryMode, PortfolioAsset } from "@/types/portfol
 
 export type AssetEntrySide = "buy" | "sell";
 
-/** The three transaction forms: an ordinary instrument, a CFD and a short sale, each on its own page. */
-export type EntryVariant = "asset" | "cfd" | "short";
+/**
+ * The transaction forms, each on its own page: an ordinary instrument, a CFD, a short sale and a
+ * treasury bond (in Majątek).
+ */
+export type EntryVariant = "asset" | "cfd" | "short" | "bond";
+
+export const BOND_ENTRY_PATH = "/wealth/bonds";
 
 export const ENTRY_VARIANT_PATHS: Record<Exclude<EntryVariant, "asset">, string> = {
   cfd: "/portfolio/cfd",
   short: "/portfolio/short",
+  bond: BOND_ENTRY_PATH,
 };
 
 /** Which form a holding belongs to. A short CFD is a CFD. */
-export const getEntryVariant = (position: { instrumentType?: string; positionDirection?: string }): EntryVariant =>
-  position.instrumentType === "CFD" ? "cfd" : position.positionDirection === "SHORT" ? "short" : "asset";
+export const getEntryVariant = (position: { kind?: string; instrumentType?: string; positionDirection?: string }): EntryVariant =>
+  position.kind === "bond" ? "bond" : position.instrumentType === "CFD" ? "cfd" : position.positionDirection === "SHORT" ? "short" : "asset";
 
 /** What a form fixes about a draft; only the CFD form lets the direction be chosen. */
 export const applyEntryVariant = (draft: AssetDraft, variant: EntryVariant): AssetDraft => {
@@ -49,8 +55,9 @@ export const getDividendEntryHref = (lotId: string, targetPortfolioId?: string) 
 export const getLatestLot = (lots: readonly PortfolioAsset[]) =>
   [...lots].sort((left, right) => right.purchaseDate.localeCompare(left.purchaseDate) || right.createdAt.localeCompare(left.createdAt))[0];
 
-export const getAssetEntryMode = (asset: Pick<PortfolioAsset, "kind" | "symbol" | "marketCurrency" | "provider">): AssetEntryMode => {
-  if (asset.kind === "bond" || asset.kind === "crypto" || asset.kind === "etf") return asset.kind;
+export const getAssetEntryMode = (asset: Pick<PortfolioAsset, "kind" | "symbol" | "marketCurrency" | "provider"> & { instrumentType?: string }): AssetEntryMode => {
+  if (asset.kind === "etf") return asset.instrumentType === "ETC" ? "etc" : "etf";
+  if (asset.kind === "bond" || asset.kind === "crypto") return asset.kind;
   if (asset.provider === "stooq" || (asset.marketCurrency === "PLN" && isGpwSymbol(asset.symbol))) return "stock-gpw";
   return asset.marketCurrency === "USD" ? "stock-global" : "stock-international";
 };

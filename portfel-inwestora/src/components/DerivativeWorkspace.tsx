@@ -15,7 +15,7 @@ import { formatCurrency } from "@/lib/utils";
  * and the open positions of that kind, each with its actions.
  */
 
-type DerivativeVariant = Exclude<EntryVariant, "asset">;
+type DerivativeVariant = Exclude<EntryVariant, "asset" | "bond">;
 
 const quantityFormatter = createNumberFormat({ maximumFractionDigits: 6 });
 const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });

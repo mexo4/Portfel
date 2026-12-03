@@ -75,6 +75,7 @@ type WorkspaceIconName =
   | "loans"
   | "realEstate"
   | "movables"
+  | "bonds"
   | "fire"
   | "compoundInterest"
   | "settings"
@@ -123,6 +124,7 @@ const WORKSPACE_ICON_DRAWINGS: Record<WorkspaceIconName, ReactNode> = {
   loans: <><path d="M3 9 12 4l9 5H3Z" /><path d="M6 9v8M10 9v8M14 9v8M18 9v8M3 20h18" /></>,
   realEstate: <><path d="M4 21V4h10v17" /><path d="M14 10h6v11M2 21h20M7 8h1M10 8h1M7 12h1M10 12h1M7 16h1M10 16h1" /></>,
   movables: <><path d="M5 16v2M19 16v2" /><path d="M3 16v-4l2-5h14l2 5v4H3Z" /><path d="M3 12h18M7 14h1M16 14h1" /></>,
+  bonds: <><path d="M6 3h12v18H6z" /><path d="M9 7h6M9 11h6" /><circle cx="12" cy="16" r="2" /></>,
   fire: <path d="M12 3c1 4 6 5.500 6 11a6 6 0 0 1-12 0c0-2.500 1.200-4 2.500-5 .200 2 1.300 3 2.500 3-.500-3 .000-6 1-9Z" />,
   compoundInterest: <><path d="M6 18 18 6" /><circle cx="7.500" cy="7.500" r="2.500" /><circle cx="16.500" cy="16.500" r="2.500" /></>,
   admin: <><path d="M12 3 4 6v5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6z" /><path d="m9 12 2 2 4-4" /></>,
@@ -183,6 +185,7 @@ const navigationGroups: NavigationGroup[] = [
   ] },
   { id: "wealth", label: "Majątek", items: [
     { key: "wealth", href: "/wealth", label: "Przegląd majątku", icon: "wealth", keywords: "majątek netto aktywa pasywa raport" },
+    { key: "bonds", href: "/wealth/bonds", label: "Obligacje Skarbowe", icon: "bonds", keywords: "obligacje skarbowe edo coi ros wykup zamiana inflacja" },
     { key: "deposits", href: "/wealth/deposits", label: "Lokaty", icon: "deposits", keywords: "lokata bankowa oszczędności odsetki kapitalizacja" },
     { key: "loans", href: "/wealth/loans", label: "Kredyty", icon: "loans", keywords: "kredyt hipoteczny pożyczka zobowiązania raty harmonogram" },
     { key: "realEstate", href: "/wealth/real-estate", label: "Nieruchomości", icon: "realEstate", keywords: "mieszkanie dom działka" },
@@ -261,6 +264,7 @@ const routeMeta: Record<WorkspaceRouteKey, { eyebrow: string; title: string; bre
   wealth: { eyebrow: "Majątek", title: "Przegląd majątku", breadcrumb: "Majątek / Przegląd", description: "Portfele inwestycyjne, lokaty, nieruchomości, ruchomości i kredyty razem." },
   cfd: { eyebrow: "Portfel", title: "Forex i CFD", breadcrumb: "Portfel / Forex i CFD", description: "Otwieranie i zamykanie kontraktów CFD, także na pary walutowe." },
   shortSelling: { eyebrow: "Portfel", title: "Krótka sprzedaż", breadcrumb: "Portfel / Krótka sprzedaż", description: "Sprzedaż pożyczonych walorów i ich późniejszy odkup." },
+  bonds: { eyebrow: "Majątek", title: "Obligacje Skarbowe", breadcrumb: "Majątek / Obligacje Skarbowe", description: "Zakup, sprzedaż, wykup i zamiana obligacji skarbowych oraz te, które masz." },
   deposits: { eyebrow: "Majątek", title: "Lokaty", breadcrumb: "Majątek / Lokaty", description: "Lokaty z narosłymi odsetkami i terminem zakończenia." },
   loans: { eyebrow: "Majątek", title: "Kredyty", breadcrumb: "Majątek / Kredyty", description: "Kredyty i pożyczki: saldo, raty i odsetki." },
   realEstate: { eyebrow: "Majątek", title: "Nieruchomości", breadcrumb: "Majątek / Nieruchomości", description: "Mieszkania, domy i działki z ich wartością w czasie." },

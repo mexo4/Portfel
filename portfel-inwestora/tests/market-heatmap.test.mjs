@@ -6,7 +6,7 @@ import { strToU8, zipSync } from "fflate";
 for (const name of ["DATABASE_URL", "POSTGRES_CA_CERT_PATH", "POSTGRES_CA_CERT_BASE64"]) delete process.env[name];
 
 const { findMarketHeatmap, findTrackedIndex, toYahooUsSymbol } = await import("../src/lib/market-heatmap.ts");
-const { fetchSparkQuotes, parseInvescoHoldings, parseSsgaHoldings, readFirstSheetRows } = await import("../src/lib/server/market-heatmap.ts");
+const { fetchSparkQuotes, parseInvescoHoldings, parseNasdaq100List, parseSsgaHoldings, readFirstSheetRows } = await import("../src/lib/server/market-heatmap.ts");
 
 // Made-up weights and prices: the repository is public.
 test("what a person types names an index: index names, CFD tickers and tracking funds", () => {
@@ -83,4 +83,23 @@ test("the heat map offers an index or an ETF beside the portfolio and the watche
   assert.match(page, /group === "index" \? <MarketHeatmap \/>/);
   const route = readFileSync(new URL("../src/app/api/market-heatmap/route.ts", import.meta.url), "utf8");
   assert.match(route, /getCurrentAuthenticatedUser\(\)/);
+});
+
+test("when Invesco refuses, Nasdaq's list gives the members weighted by market value", () => {
+  const result = parseNasdaq100List({ data: { date: "Dec 3, 2026 12:34 PM", data: { rows: [
+    { symbol: "AAA", companyName: "Alfa Inc. Common Stock", marketCap: "3,000,000,000" },
+    { symbol: "BBB", companyName: "Beta plc American Depositary Shares", marketCap: "1,000,000,000" },
+    { symbol: "CCC", companyName: "Gamma", marketCap: "" },
+  ] } } });
+  // Two classes of one company each carry its whole value.
+  const classes = parseNasdaq100List({ data: { data: { rows: [
+    { symbol: "DDA", companyName: "Delta Inc. Class A Common Stock", marketCap: "2,000" },
+    { symbol: "DDC", companyName: "Delta Inc. Class C Capital Stock", marketCap: "2,000" },
+    { symbol: "EEE", companyName: "Epsilon Corp. Common Stock", marketCap: "2,000" },
+  ] } } });
+  assert.deepEqual(classes.holdings.map((holding) => [holding.symbol, holding.weight]), [["DDA", 25], ["DDC", 25], ["EEE", 50]]);
+  assert.equal(result.date, "2026-12-03");
+  assert.deepEqual(result.holdings, [{ symbol: "AAA", name: "Alfa Inc.", weight: 75 }, { symbol: "BBB", name: "Beta plc", weight: 25 }]);
+  assert.match(result.sourceLabel, /przybliżenie wagi/);
+  assert.deepEqual(parseNasdaq100List(null).holdings, []);
 });

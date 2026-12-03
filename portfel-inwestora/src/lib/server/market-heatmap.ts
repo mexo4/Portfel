@@ -17,7 +17,7 @@ import { createTtlMemo } from "@/lib/server/ttl-memo";
  */
 
 type Holding = { symbol: string; name: string; weight: number };
-type Holdings = { date: string | null; holdings: Holding[] };
+type Holdings = { date: string | null; holdings: Holding[]; /** Set when the fund's own list could not be had and another source stood in. */ sourceLabel?: string };
 
 const HOLDINGS_TTL_MS = 24 * 3_600_000;
 const PRICES_TTL_MS = 5 * 60_000;
@@ -97,6 +97,34 @@ export const parseInvescoHoldings = (payload: unknown): Holdings => {
   return { date: typeof data.effectiveDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate) ? data.effectiveDate : null, holdings };
 };
 
+const MONTH_NAMES: Record<string, string> = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+
+/**
+ * Nasdaq's own list of the Nasdaq-100 with market values ("Dec 3, 2026"). The index caps its largest
+ * members, so the share of market value is only close to the weight: used when Invesco refuses.
+ */
+export const parseNasdaq100List = (payload: unknown): Holdings => {
+  const data = ((payload ?? {}) as { data?: { date?: unknown; data?: { rows?: Array<Record<string, unknown>> } } }).data;
+  const rows = Array.isArray(data?.data?.rows) ? data.data.rows : [];
+  const members = rows.flatMap((row) => {
+    const symbol = typeof row.symbol === "string" ? row.symbol.trim() : "";
+    const cap = Number(String(row.marketCap ?? "").replace(/[,$\s]/g, ""));
+    const name = typeof row.companyName === "string" ? row.companyName.replace(/\s+(Common Stock|Class [A-C] .*|American Depositary Shares.*|Ordinary Shares.*)$/i, "").trim() : symbol;
+    return symbol && Number.isFinite(cap) && cap > 0 ? [{ symbol, name: name || symbol, cap }] : [];
+  });
+  // Each share class (GOOGL, GOOG) is listed with the whole company's value: it is shared between them.
+  const classes = new Map<string, number>();
+  for (const member of members) classes.set(member.name, (classes.get(member.name) ?? 0) + 1);
+  for (const member of members) member.cap /= classes.get(member.name) ?? 1;
+  const total = members.reduce((sum, member) => sum + member.cap, 0);
+  const dateMatch = typeof data?.date === "string" ? /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(data.date) : null;
+  return {
+    date: dateMatch && MONTH_NAMES[dateMatch[1]!] ? `${dateMatch[3]}-${MONTH_NAMES[dateMatch[1]!]}-${dateMatch[2]!.padStart(2, "0")}` : null,
+    holdings: total > 0 ? members.map((member) => ({ symbol: member.symbol, name: member.name, weight: (member.cap / total) * 100 })) : [],
+    sourceLabel: "udział w kapitalizacji spółek Nasdaq-100 (lista Nasdaq), przybliżenie wagi",
+  };
+};
+
 const downloadHoldings = async (source: MarketHeatmapDefinition["source"]): Promise<Holdings | null> => {
   if (source.kind === "ssga") {
     const response = await fetchWithTimeout(`https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-${source.fund}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -107,10 +135,19 @@ const downloadHoldings = async (source: MarketHeatmapDefinition["source"]): Prom
       return null;
     }
   }
-  const response = await fetchWithTimeout(`https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/${encodeURIComponent(source.fund)}/holdings/fund?idType=ticker&interval=monthly&productType=ETF`, "application/json");
-  if (!response) return null;
+  const response = await fetchWithTimeout(`https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/${encodeURIComponent(source.fund)}/holdings/fund?idType=ticker&interval=monthly&productType=ETF`, "*/*");
   try {
-    return parseInvescoHoldings(JSON.parse(await response.text()));
+    const holdings = response ? parseInvescoHoldings(JSON.parse(await response.text())) : null;
+    if (holdings?.holdings.length) return holdings;
+  } catch {
+    // Read below from Nasdaq instead.
+  }
+  // Invesco's service refuses repeated requests at times (HTTP 406); Nasdaq lists the same companies.
+  if (source.fund !== "QQQ") return null;
+  const nasdaq = await fetchWithTimeout("https://api.nasdaq.com/api/quote/list-type/nasdaq100", "application/json");
+  if (!nasdaq) return null;
+  try {
+    return parseNasdaq100List(JSON.parse(await nasdaq.text()));
   } catch {
     return null;
   }
@@ -176,7 +213,7 @@ export const getMarketHeatmap = (id: MarketHeatmapId): Promise<MarketHeatmapResu
       const quote = quotes.get(toYahooUsSymbol(holding.symbol));
       return { symbol: holding.symbol, name: holding.name, weight: holding.weight, price: quote?.price ?? null, changePercent: quote?.changePercent ?? null, currency: quote?.currency ?? "USD" };
     }).sort((left, right) => right.weight - left.weight);
-    const result = { id, label: definition.label, sourceLabel: definition.sourceLabel, holdingsDate: holdings.date, members };
+    const result = { id, label: definition.label, sourceLabel: holdings.sourceLabel ?? definition.sourceLabel, holdingsDate: holdings.date, members };
     // Without any price (Yahoo down) the next viewer asks again instead of reading the empty answer.
     if (members.some((member) => member.price !== null)) resultMemo.set(id, result);
     return result;

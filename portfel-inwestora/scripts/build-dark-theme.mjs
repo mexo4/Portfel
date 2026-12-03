@@ -26,6 +26,7 @@ export const MODULE_SOURCES = [
   "src/components/PrivacyDataPanel.module.css",
   "src/components/PublicCalendarSubscription.module.css",
   "src/components/PublicToolShell.module.css",
+  "src/app/home.module.css",
   "src/app/kalendarz-gpw/page.module.css",
   "src/app/narzedzia/kalkulator-fire/page.module.css",
   "src/app/narzedzia/procent-skladany/page.module.css",

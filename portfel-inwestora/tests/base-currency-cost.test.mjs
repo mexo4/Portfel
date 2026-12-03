@@ -79,3 +79,16 @@ test("the app loads the past rates only for a view in another currency, and the 
   const route = await readFile(new URL("../src/app/api/fx/history/route.ts", import.meta.url), "utf8");
   assert.match(route, /getCurrentAuthenticatedUser\(\)/);
 });
+
+test("the result since purchase splits into the price's move, the currency's move and the fees", () => {
+  // 10 × 100 USD bought at 4.00 zł with a 10 zł fee, now 110 USD at 3.60 zł.
+  const [group] = getGroupedPortfolioAssets([lot({ feePln: 10 })], today, "PLN");
+  // Price: 10 × 10 USD × 4.00 = 400 zł; currency: 10 × 110 × (3.60 − 4.00) = −440 zł; fee −10 zł.
+  assert.deepEqual(group.resultSplit, { price: 400, currency: -440, fees: -10 });
+  assert.equal(group.resultSplit.price + group.resultSplit.currency + group.resultSplit.fees, group.profitLossBase);
+  const [inDollars] = getGroupedPortfolioAssets([lot({ feePln: 10 })], today, "USD");
+  // In its own currency nothing comes from the rate; the fee was 10 / 4.00 = 2.50 USD.
+  assert.deepEqual(inDollars.resultSplit, { price: 100, currency: 0, fees: -2.5 });
+  const cfd = lot({ instrumentType: "CFD", contractMultiplier: 20, leverage: 20, quantity: 0.01, purchasePrice: 20000, latestPrice: 19800 });
+  assert.equal(getGroupedPortfolioAssets([cfd], today, "PLN")[0].resultSplit, undefined, "a CFD has no value to split");
+});

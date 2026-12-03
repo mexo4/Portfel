@@ -66,6 +66,12 @@ export type PortfolioAssetGroup = {
    * opened against deposit and result today, so a currency move shows.
    */
   marginReturnPercent?: number;
+  /**
+   * A held position's result since purchase split in the portfolio currency: the price's move at the
+   * purchase day's rate, the currency's move on today's value, and the fees. They add up to
+   * profitLossBase. Missing for CFDs, shorts and lots priced in another currency than they are quoted.
+   */
+  resultSplit?: { price: number; currency: number; fees: number };
   totalInvestedPln: number;
   totalValuePln: number;
   totalProfitLossPln: number;
@@ -586,6 +592,23 @@ export const getGroupedPortfolioAssets = (
     const marginReturnPercent = heldValueBase !== undefined && marginOpenBase > 0
       ? round(((heldValueBase - marginOpenBase) / marginOpenBase) * 100, 2)
       : undefined;
+    // value − cost = P1·q·r1 − (P0·q·r0 + fees) = (P1 − P0)·q·r0 + P1·q·(r1 − r0) − fees, where r0 is
+    // the price currency's rate in the portfolio currency on the purchase day and r1 today's.
+    const canSplit = !isNonCashGroup && hasBaseValuation && dailyChangeConversionRate > 0 &&
+      sortedLots.every((lot) => getAssetPurchasePriceCurrency(lot) === lot.marketCurrency && hasAssetLivePrice(lot));
+    const resultSplit = canSplit
+      ? sortedLots.reduce((split, lot) => {
+          const baseRate = getAssetBaseRateAtPurchase(lot, baseCurrency, fxRates, baseRateAt);
+          const purchaseRate = baseRate > 0 ? getAssetPurchaseFxRateToPln(lot, fxRates) / baseRate : 0;
+          const units = lot.quantity * getContractMultiplier(lot);
+          const price = lot.latestPrice ?? 0;
+          return {
+            price: split.price + (price - lot.purchasePrice) * units * purchaseRate,
+            currency: split.currency + price * units * (dailyChangeConversionRate - purchaseRate),
+            fees: split.fees - (baseRate > 0 ? lot.feePln / baseRate : 0),
+          };
+        }, { price: 0, currency: 0, fees: 0 })
+      : undefined;
     const marketValueQuote =
       weightedLatestUnitPrice === undefined
         ? undefined
@@ -640,6 +663,9 @@ export const getGroupedPortfolioAssets = (
       fxChangePercent,
       dailyChangeBase,
       marginReturnPercent,
+      resultSplit: resultSplit
+        ? { price: round(resultSplit.price), currency: round(resultSplit.currency), fees: round(resultSplit.fees) }
+        : undefined,
       totalInvestedPln,
       totalValuePln,
       totalProfitLossPln,

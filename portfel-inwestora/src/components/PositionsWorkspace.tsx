@@ -240,6 +240,14 @@ function Preview({ group, showPortfolio }: { group: PortfolioAssetGroup; showPor
             <div><dt>{showPortfolio ? "Portfel" : "Zakupy"}</dt><dd>{showPortfolio ? group.portfolioName ?? "—" : group.lotsCount}</dd></div>
         </dl>
       )}
+      {/* Where the result in the portfolio currency comes from, when the holding is priced in another one. */}
+      {!cfd && group.resultSplit && group.marketCurrency !== base ? (
+        <p className="positions-split">
+          Zysk od zakupu: z ceny <span className={tone(group.resultSplit.price)}>{signed(group.resultSplit.price, base)}</span>
+          {" · "}z kursu {fxPair?.label ?? `${group.marketCurrency}/${base}`} <span className={tone(group.resultSplit.currency)}>{signed(group.resultSplit.currency, base)}</span>
+          {group.resultSplit.fees !== 0 ? <>{" · "}prowizje <span className={tone(group.resultSplit.fees)}>{signed(group.resultSplit.fees, base)}</span></> : null}
+        </p>
+      ) : null}
 
       {group.kind === "etf" && !cfd ? <FundTypeChoice group={group} /> : null}
 

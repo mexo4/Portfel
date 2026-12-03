@@ -1250,7 +1250,11 @@ export const fetchInstrumentHistories = async ({
     body: JSON.stringify({ instruments, startDate }),
   });
 
-export type IntradayBarResponse = { t: number; open: number; high: number; low: number; close: number };
+/** The members of an index with today's change, for the heat map. */
+export const fetchMarketHeatmap = async (id: import("@/lib/market-heatmap").MarketHeatmapId, signal?: AbortSignal) =>
+  requestJson<import("@/lib/market-heatmap").MarketHeatmapResult>(`/api/market-heatmap?id=${encodeURIComponent(id)}`, { signal });
+
+export type IntradayBarResponse ={ t: number; open: number; high: number; low: number; close: number };
 
 /** Prices through the day of one instrument for the 1D and 7D chart ranges. */
 export const fetchInstrumentIntraday = async ({ instrument, span, signal }: {

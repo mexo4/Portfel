@@ -1,38 +1,48 @@
+import Image from "next/image";
 import Link from "next/link";
 import PricingPlans from "@/components/PricingPlans";
-import { FREE_PLAN_ASSET_LIMIT } from "@/lib/constants";
 import PublicLegalLinks from "@/components/PublicLegalLinks";
+import { FREE_PLAN_ASSET_LIMIT } from "@/lib/constants";
 import { getCurrentAccountData } from "@/lib/server/auth";
+import frame from "@/components/PublicToolShell.module.css";
 
+/** The price list in the frame of the public pages: the free beta and the planned paid plans. */
 export default async function PricingPage() {
   const accountData = await getCurrentAccountData();
 
   return (
-    <main className="marketing-shell">
-      <nav className="marketing-nav" aria-label="Nawigacja">
-        <Link href="/" className="brand-link">
-          Portfel Inwestora
-        </Link>
-        <div className="marketing-nav-actions">
-          <Link href="/privacy" className="marketing-nav-legal">Prywatność</Link>
-          <Link href="/terms" className="marketing-nav-legal">Regulamin</Link>
-          <Link href={accountData ? "/app" : "/login"} className="ghost-button">
-            {accountData ? "Aplikacja" : "Logowanie"}
+    <div className={frame.shell}>
+      <header className={frame.top}>
+        <div className={frame.topInner}>
+          <Link href="/" className={frame.brand}>
+            <Image src="/mexo-mark-transparent.png" alt="" width={22} height={22} priority />
+            Mexo
           </Link>
+          <nav className={frame.account} aria-label="Konto">
+            {accountData ? (
+              <Link href="/app" className={frame.register}>Otwórz aplikację</Link>
+            ) : (
+              <>
+                <Link href="/login">Logowanie</Link>
+                <Link href="/register" className={frame.register}>Załóż konto</Link>
+              </>
+            )}
+          </nav>
         </div>
-      </nav>
-
-      <section className="pricing-hero">
-        <p className="eyebrow">Monetyzacja</p>
-        <h1>Pięć planów Mexo</h1>
-        <p>
-          Free jest obecnie dostępny. Ceny planów Basic, Standard, Pro i Expert są docelową konfiguracją;
-          ich zakup nie jest aktywny, a szczegółowy zakres nowych poziomów wymaga zatwierdzenia.
-        </p>
-      </section>
-
-      <PricingPlans account={accountData?.user ?? null} freeLimit={FREE_PLAN_ASSET_LIMIT} />
-      <footer className="marketing-footer"><PublicLegalLinks /></footer>
-    </main>
+      </header>
+      <div className={frame.pageBar}>
+        <div className={frame.pageBarInner}>
+          <div className={frame.titleRow}><h1>Cennik</h1></div>
+        </div>
+      </div>
+      <main className={frame.content}>
+        <p className={frame.lead}>Mexo jest w darmowej becie: wszystko, co opisujemy niżej jako plan Free, działa bez opłat.</p>
+        <PricingPlans account={accountData?.user ?? null} freeLimit={FREE_PLAN_ASSET_LIMIT} />
+      </main>
+      <footer className={frame.footer}>
+        <span>© Mexo · Szczegóły w <Link href="/terms">regulaminie</Link>.</span>
+        <PublicLegalLinks />
+      </footer>
+    </div>
   );
 }

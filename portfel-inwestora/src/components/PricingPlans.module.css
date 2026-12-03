@@ -1,0 +1,45 @@
+/* The price list in the look of the app: the free beta first, the planned paid plans below. */
+.beta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 3px; background: var(--surface-strong); }
+.betaCopy { flex: 1 1 420px; min-width: 0; }
+.badge { display: inline-flex; margin: 0 0 10px; padding: 2px 9px; border: 1px solid var(--buy-line); border-radius: 3px; color: var(--buy-text); background: var(--buy-bg); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.beta h2, .planned h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: normal; }
+.beta p { margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.features { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.features li { display: flex; gap: 8px; line-height: 1.45; }
+.features li::before { flex: none; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; background: var(--positive); content: ""; }
+.betaAction { display: flex; flex: 0 1 240px; flex-direction: column; align-items: stretch; gap: 10px; }
+.primary { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; padding: 0 20px; border: 1px solid var(--solid-trade); border-radius: 3px; color: #ffffff; background: var(--solid-trade); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.primary:hover:not(:disabled) { border-color: var(--solid-trade-hover); background: var(--solid-trade-hover); }
+.primary:disabled { border-color: var(--line-strong); color: var(--muted); background: var(--surface-soft); cursor: default; }
+.secondaryLink { color: var(--accent); font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+.secondaryLink:hover { text-decoration: underline; }
+.error { margin: 0; color: var(--negative); font-size: 13.5px; }
+.planned { padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 3px; background: var(--surface-strong); }
+.note { max-width: 760px; margin: 8px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.tableWrap { margin-top: 14px; overflow-x: auto; }
+.table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.table thead th { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.table small { color: var(--accent); font-weight: 600; }
+@media (max-width: 620px) {
+  .betaAction { flex-basis: 100%; }
+}
+
+/* dark theme: written by scripts/build-dark-theme.mjs, do not edit below */
+@media screen {
+:global(html[data-theme="dark"]) .beta { border-color: var(--line); background-color: var(--surface-strong); background-image: none; }
+:global(html[data-theme="dark"]) .badge { border-color: var(--buy-line); color: var(--buy-text); background-color: var(--buy-bg); background-image: none; }
+:global(html[data-theme="dark"]) .beta p { color: var(--muted); }
+:global(html[data-theme="dark"]) .features li::before { background-color: var(--positive); background-image: none; }
+:global(html[data-theme="dark"]) .primary { border-color: var(--solid-trade); color: #ffffff; background-color: var(--solid-trade); background-image: none; }
+:global(html[data-theme="dark"]) .primary:hover:not(:disabled) { border-color: var(--solid-trade-hover); background-color: var(--solid-trade-hover); background-image: none; }
+:global(html[data-theme="dark"]) .primary:disabled { border-color: var(--line-strong); color: var(--muted); background-color: var(--surface-soft); background-image: none; }
+:global(html[data-theme="dark"]) .secondaryLink { color: var(--accent); }
+:global(html[data-theme="dark"]) .error { color: var(--negative); }
+:global(html[data-theme="dark"]) .planned { border-color: var(--line); background-color: var(--surface-strong); background-image: none; }
+:global(html[data-theme="dark"]) .note { color: var(--muted); }
+:global(html[data-theme="dark"]) .table th,
+:global(html[data-theme="dark"]) .table td { border-bottom-color: var(--line); }
+:global(html[data-theme="dark"]) .table thead th { color: var(--muted); }
+:global(html[data-theme="dark"]) .table small { color: var(--accent); }
+}

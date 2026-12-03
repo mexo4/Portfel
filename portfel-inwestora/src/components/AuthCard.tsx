@@ -302,6 +302,12 @@ export default function AuthCard({
               </p>
             ) : null}
 
+            {isRegister ? (
+              <p className="field-note auth-terms-note">
+                Zakładając konto, akceptujesz <Link href="/terms" target="_blank">Regulamin</Link> i potwierdzasz, że znasz <Link href="/privacy" target="_blank">Politykę prywatności</Link>.
+              </p>
+            ) : null}
+
             <button
               className="primary-button auth-submit-button"
               type="submit"

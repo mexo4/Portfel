@@ -1,0 +1,18 @@
+/* The text of the terms and the privacy policy: one readable column on a flat panel. */
+.document { width: 100%; max-width: 860px; padding: clamp(18px, 3vw, 32px); border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: var(--surface-strong); }
+.document section + section { margin-top: 22px; }
+.document h2 { margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: normal; }
+.document p { margin: 6px 0 0; color: var(--text); font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+.draft { margin: 0 0 22px; padding: 12px 14px; border: 1px solid var(--dividend-line); border-radius: 3px; color: var(--dividend-text); background: var(--dividend-bg); }
+.draft strong { font-size: 14px; }
+.draft p { margin: 4px 0 0; color: inherit; font-size: 14px; line-height: 1.5; }
+.meta { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+
+/* dark theme: written by scripts/build-dark-theme.mjs, do not edit below */
+@media screen {
+:global(html[data-theme="dark"]) .document { border-color: var(--line); color: var(--text); background-color: var(--surface-strong); background-image: none; }
+:global(html[data-theme="dark"]) .document p { color: var(--text); }
+:global(html[data-theme="dark"]) .draft { border-color: var(--dividend-line); color: var(--dividend-text); background-color: var(--dividend-bg); background-image: none; }
+:global(html[data-theme="dark"]) .draft p { color: inherit; }
+:global(html[data-theme="dark"]) .meta { color: var(--muted); }
+}

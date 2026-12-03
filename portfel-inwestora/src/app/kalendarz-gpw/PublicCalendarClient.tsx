@@ -16,6 +16,7 @@ import {
   type GpwCalendarCategory,
   type PublicGpwCalendarEvent,
 } from "@/lib/public-gpw-calendar";
+import { polishCount } from "@/lib/gpw-calendar-integrity";
 import styles from "./page.module.css";
 
 type CalendarMonth = ReturnType<typeof getCalendarMonth>;
@@ -45,7 +46,7 @@ function EventCard({ event, agendaDate }: { event: PublicGpwCalendarEvent; agend
       <div className={styles.eventBody}>
         <div className={styles.eventHeading}>
           <span className={styles.company}>{event.companyName} <span className={styles.ticker}>{event.ticker}</span></span>
-          <span className={`${styles.eventType} ${styles[`type_${type}`]}`}>{type === "reports" ? "RAPORT" : type === "meetings" ? "WZA" : "DYWIDENDA"}</span>
+          <span className={`${styles.eventType} ${styles[`type_${type}`]}`}>{type === "reports" ? "Raport" : type === "meetings" ? "WZA" : "Dywidenda"}</span>
         </div>
         <div className={styles.eventName}>{getGpwEventLabel(event)}</div>
         <div className={styles.eventMeta}>
@@ -103,21 +104,21 @@ export default function PublicCalendarClient({ month, category, company, events,
       <form className={styles.filters} onSubmit={submitFilters} role="search">
         <label className={styles.filterField}><span>Spółka / ticker</span><input name="spolka" type="search" maxLength={64} defaultValue={company} placeholder="Np. Orlen, DNP..." autoComplete="off" /></label>
         <label className={styles.filterField}><span>Typ wydarzenia</span><select name="typ" defaultValue={category}>{OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
-        <button type="submit" className={styles.filterSubmit}>Filtruj <span aria-hidden="true">→</span></button>
+        <button type="submit" className={styles.filterSubmit}>Filtruj</button>
         {company || category !== "all" ? <Link scroll={false} onClick={navigate} href={getGpwCalendarHref(month.key, "all", "")} className={styles.clearFilters}>Wyczyść</Link> : null}
       </form>
 
       <div className={styles.metrics} aria-label="Liczba wydarzeń w wybranym miesiącu">
-        <div><span>WYDARZENIA</span><strong>{sourceUnavailable ? "—" : events.length}</strong></div>
-        <div><span>RAPORTY</span><strong>{sourceUnavailable ? "—" : totals.reports}</strong></div>
-        <div><span>WALNE ZGROMADZENIA</span><strong>{sourceUnavailable ? "—" : totals.meetings}</strong></div>
-        <div><span>DYWIDENDY</span><strong>{sourceUnavailable ? "—" : totals.dividends}</strong></div>
+        <div><span>Wydarzenia w miesiącu</span><strong>{sourceUnavailable ? "—" : events.length}</strong></div>
+        <div><span>Raporty okresowe</span><strong>{sourceUnavailable ? "—" : totals.reports}</strong></div>
+        <div><span>Walne zgromadzenia</span><strong>{sourceUnavailable ? "—" : totals.meetings}</strong></div>
+        <div><span>Dywidendy</span><strong>{sourceUnavailable ? "—" : totals.dividends}</strong></div>
       </div>
 
       <div className={styles.contentGrid}>
         <section className={styles.calendarPanel} aria-label={`Kalendarz na ${month.label}`}>
           <div className={styles.monthToolbar}>
-            <div><p>WYBRANY MIESIĄC</p><h3>{month.label}</h3></div>
+            <h3>{month.label}</h3>
             <div className={styles.monthButtons}>
               <Link scroll={false} onClick={navigate} aria-label="Poprzedni miesiąc" href={getGpwCalendarHref(month.prevKey, category, company)} className={styles.monthButton}>‹</Link>
               <Link scroll={false} onClick={navigate} href={getGpwCalendarHref(getCalendarMonth(undefined).key, category, company)} className={styles.todayButton}>Dziś</Link>
@@ -148,8 +149,8 @@ export default function PublicCalendarClient({ month, category, company, events,
 
         <section className={styles.agendaPanel} aria-labelledby="agenda-title" aria-live="polite">
           <div className={styles.agendaHeading}>
-            <div><p>HARMONOGRAM</p><h3 id="agenda-title">{selectedDate ? formatDate(selectedDate) : "Najbliżej w miesiącu"}</h3></div>
-            <span>{selectedEvents ? selectedEvents.length : events.length} pozycji</span>
+            <h3 id="agenda-title">{selectedDate ? formatDate(selectedDate) : "Wydarzenia miesiąca"}</h3>
+            <span>{polishCount(selectedEvents ? selectedEvents.length : events.length, "pozycja", "pozycje", "pozycji")}</span>
           </div>
           <div className={styles.agendaScroll}>
             {sourceUnavailable ? <div className={styles.empty}><strong>Źródło chwilowo niedostępne</strong><p>Nie udało się odczytać danych. To nie oznacza braku wydarzeń. Spróbuj ponownie za chwilę.</p></div> :

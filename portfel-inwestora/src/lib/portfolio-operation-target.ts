@@ -4,6 +4,13 @@ export type PortfolioOperationTargetResult =
   | { ok: true; portfolio: InvestmentPortfolio }
   | { ok: false; reason: "TARGET_REQUIRED" | "TARGET_OUT_OF_SCOPE" | "TARGET_NOT_FOUND" };
 
+/**
+ * The target before the user chooses one: the only portfolio of a scope that has just one (then there
+ * is nothing to choose), otherwise none. Never the first of several.
+ */
+export const getDefaultOperationTarget = (selectedPortfolioIds: readonly string[]) =>
+  selectedPortfolioIds.length === 1 ? selectedPortfolioIds[0]! : "";
+
 /** Resolve writes without ever falling back to the first portfolio in an aggregate scope. */
 export const resolvePortfolioOperationTarget = ({
   portfolios,

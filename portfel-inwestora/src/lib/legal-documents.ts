@@ -1,3 +1,5 @@
+import { TERMS_DRAFT } from "@/lib/legal-terms";
+
 export type LegalDocumentKind = "privacy" | "terms";
 export type LegalSection = { heading: string; paragraphs: string[] };
 export type LegalDocumentVersion = {
@@ -50,33 +52,7 @@ export const LEGAL_DRAFTS: Record<LegalDocumentKind, LegalDocumentVersion> = {
       ] },
     ],
   },
-  terms: {
-    kind: "terms",
-    version: "0.1.0-draft",
-    title: "Projekt regulaminu Mexo",
-    status: "draft",
-    sections: [
-      { heading: "Status projektu i operator", paragraphs: [
-        "To jest projekt do weryfikacji przez operatora Mexo i prawnika. Nie jest zatwierdzonym ani obowiązującym regulaminem. Dane usługodawcy, kontakt, adres i zasady reklamacji: DO UZUPEŁNIENIA.",
-      ] },
-      { heading: "Usługa", paragraphs: [
-        "Mexo jest aplikacją internetową do zapisywania i przeglądania informacji o portfelach, instrumentach i operacjach użytkownika oraz do prezentacji danych rynkowych i analiz. Zakres funkcji, dostępność, ograniczenia i wymagania techniczne: DO UZUPEŁNIENIA po zatwierdzeniu zakresu premiery.",
-        "Usługa nie powinna być opisywana jako gwarancja poprawności danych rynkowych ani jako indywidualna rekomendacja inwestycyjna. Ostateczne postanowienia o charakterze informacji, odpowiedzialności i prawach konsumenta wymagają przeglądu prawnego.",
-      ] },
-      { heading: "Konto i dane użytkownika", paragraphs: [
-        "Użytkownik powinien chronić dane logowania, podawać prawdziwe dane wymagane do obsługi konta i sprawdzać poprawność wpisywanych transakcji. Zakres zabronionego użycia, bezpieczeństwo konta, moderacja, zawieszenie usługi, procedura reklamacji i kontakt operatora: DO UZUPEŁNIENIA po przeglądzie prawnym.",
-      ] },
-      { heading: "Dane inwestycyjne i źródła rynkowe", paragraphs: [
-        "Użytkownik odpowiada za poprawność danych ręcznie wprowadzonych i importowanych. Dane rynkowe, kursy, wydarzenia korporacyjne i wyniki obliczeń mogą zależeć od dostępności, kompletności, opóźnień, licencji i jakości zewnętrznych źródeł. Zakres ograniczeń dostawców oraz dozwolony sposób użycia: DO UZUPEŁNIENIA. Mexo nie jest w tym projekcie przedstawiane jako doradca inwestycyjny; indywidualne rekomendacje nie są deklarowaną usługą.",
-      ] },
-      { heading: "Plany i płatności", paragraphs: [
-        "Konfiguracja produktu przewiduje Free (0 zł), Basic (3,99 zł), Standard (6,99 zł), Pro (11,99 zł) i Expert (14,99 zł) za 30 dni. W tej wersji samodzielny zakup płatnych planów nie jest aktywny; powyższe ceny nie stanowią działającej oferty zakupu. Macierz funkcji i limity planów, warunki płatności, odstąpienia, odnowienia, rozliczeń i reklamacji wymagają osobnego zatwierdzenia przed uruchomieniem sprzedaży.",
-      ] },
-      { heading: "Prawa i postanowienia końcowe", paragraphs: [
-        "Użytkownik może pobrać dane i zainicjować zamknięcie konta z ustawień po ponownym uwierzytelnieniu. Okresy retencji kopii, wyjątki, procedury reklamacyjne i pozasądowe, prawo właściwe, wymagane informacje dla usług elektronicznych, zasady zmian regulaminu, data wejścia w życie i dane usługodawcy: DO UZUPEŁNIENIA po konsultacji prawnej. Nie należy uznawać tego projektu za podstawę do rozpoczęcia świadczenia usługi na nowych warunkach.",
-      ] },
-    ],
-  },
+  terms: TERMS_DRAFT,
 };
 
 export type LegalApproval = { version: string; approvedAt: string; approvedBy: string };

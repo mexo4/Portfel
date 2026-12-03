@@ -7,6 +7,8 @@ import {
   synchronizeGlobalGeneralMeetings,
   synchronizeGlobalReportSchedules,
 } from "../src/lib/server/corporate-events.ts";
+import { getGpwCalendarIntegrity } from "../src/lib/server/gpw-calendar-integrity.ts";
+import { confirmReportCalendar, getReportApprovalDraft, publishReportDates } from "../src/lib/server/report-date-approvals.ts";
 import { expandGpwStoredCalendarEvent } from "../src/lib/public-gpw-calendar.ts";
 import { toIcalMilestones } from "../src/lib/gpw-ical.ts";
 import { gpwWrappedScheduleRows } from "./fixtures/gpw-wrapped-schedule-rows-2026-11-18.mjs";
@@ -823,6 +825,160 @@ test("PostgreSQL: a convocation whose agenda says 'przeniesienie' becomes a gene
     const projection = await query(
       "SELECT corporate_events_projection_status AS status FROM espi_reports WHERE id = $1", [`fixture-${runId}-cri`]);
     assert.equal(projection[0]?.status, "SUCCESS");
+  } finally {
+    await releaseIsolatedDatabase(runId, instrumentId);
+  }
+});
+
+// --- An administrator's decision about a report date notice (3.12.2026) -----------------------------------------------
+// Made-up notices: dates are counted from today, so the test does not age.
+
+const dayFromNow = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const MONTHS_GENITIVE = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+const polishDay = (iso) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${day} ${MONTHS_GENITIVE[month - 1]} ${year}`;
+};
+/** A change notice that names a quarter two years before its new day: the parser holds it for review. */
+const heldChangeNotice = ({ oldDate, newDate }) => ({
+  reportNumber: "7/2000", isCorrection: false, publishedAt: new Date(Date.now() - 3_600_000).toISOString(),
+  sourceTitle: "Zmiana terminu publikacji raportu okresowego", title: "Zmiana terminu publikacji raportu okresowego",
+  text: `Zarząd Spółki informuje o zmianie terminu publikacji raportu kwartalnego za III kwartał ${Number(newDate.slice(0, 4)) - 2} roku. ` +
+    `Raport, który miał zostać opublikowany w dniu ${polishDay(oldDate)} roku, zostanie opublikowany w dniu ${polishDay(newDate)} roku.`,
+});
+const noticeState = async (id) => (await query(
+  "SELECT report_schedule_projection_status AS status, report_schedule_review_reasons AS reasons FROM espi_reports WHERE id = $1", [id]))[0];
+const reportRows = (instrumentId) => query(
+  `SELECT id, event_identity, event_date, status FROM corporate_events
+   WHERE instrument_id = $1 AND active = TRUE ORDER BY event_date, event_identity`, [instrumentId]);
+
+test("PostgreSQL: an approved notice goes into the calendar at once and every later reading keeps it", {
+  skip: !databaseUrl,
+}, async () => {
+  await useIsolatedDatabase();
+  const runId = randomUUID();
+  const ticker = `AP${runId.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+  const instrumentId = `corporate-event-instrument:gpw:ticker:${ticker}`;
+  const now = new Date().toISOString();
+  const noticeId = `fixture-${runId}-held`;
+  const sourceUrl = `https://fixture.invalid/${runId}/held-change`;
+  const [oldDate, staleDate, newDate, laterDate, newestDate] = [20, 30, 45, 50, 60].map(dayFromNow);
+  const fiscalYear = String(Number(newDate.slice(0, 4)) - 1);
+  const identity = `QUARTERLY_REPORT:Q3:${fiscalYear}`;
+  const staleId = `fixture-${runId}-stale`;
+  const otherInstrumentId = `${instrumentId}-OTHER`;
+  const otherRowId = `fixture-${runId}-other-row`;
+  const approval = (eventDate) => [{ eventType: "QUARTERLY_REPORT", fiscalPeriod: "Q3", fiscalYearLabel: fiscalYear, eventDate }];
+  try {
+    await insertFixtureInstrument(instrumentId, ticker, now);
+    await insertFixtureInstrument(otherInstrumentId, `${ticker}X`, now);
+    // An old reading of the same report, stored without its year, and a row of another issuer.
+    await insertNoticeRow({ id: staleId, instrumentId, type: "QUARTERLY_REPORT", date: staleDate, period: "Q3", year: null,
+      identity: "QUARTERLY_REPORT:Q3:", status: "UNKNOWN", publishedAt: now, now, urls: [`https://fixture.invalid/${runId}/older`] });
+    await insertNoticeRow({ id: otherRowId, instrumentId: otherInstrumentId, type: "QUARTERLY_REPORT", date: staleDate, period: "Q3",
+      year: null, identity: "QUARTERLY_REPORT:Q3:", status: "UNKNOWN", publishedAt: now, now, urls: [`https://fixture.invalid/${runId}/other`] });
+    await insertNoticeReport({ id: noticeId, sourceId: `fixture:approval:${runId}`, instrumentId, ticker,
+      notice: heldChangeNotice({ oldDate, newDate }), sourceUrl, now });
+
+    const first = await synchronizeGlobalReportSchedules({ refreshSource: false, force: true });
+    assert.equal(first.errors, 0);
+    assert.equal((await noticeState(noticeId)).status, "REVIEW_REQUIRED", "the parser holds the notice back");
+    assert.deepEqual((await reportRows(instrumentId)).map((row) => row.id), [staleId], "nothing new in the calendar");
+
+    const draft = await getReportApprovalDraft(sourceUrl);
+    const proposal = draft.proposals.find((entry) => entry.eventDate === newDate);
+    assert.ok(proposal && proposal.heldReasons.length > 0, JSON.stringify(draft.proposals));
+    assert.ok(draft.notice.noticeDates.includes(newDate));
+    assert.deepEqual(draft.calendarRows.map((row) => row.id), [staleId]);
+    assert.deepEqual(draft.approvals, []);
+
+    // A row of another issuer cannot be named as replaced, and a refused request changes nothing.
+    await assert.rejects(publishReportDates({ sourceUrl, adminId: "fixture-admin", reports: approval(newDate), replaceRowIds: [otherRowId] }),
+      (error) => error.status === 400);
+    await assert.rejects(publishReportDates({ sourceUrl, adminId: "fixture-admin", reports: [] }), (error) => error.status === 400);
+    await assert.rejects(publishReportDates({ sourceUrl: `${sourceUrl}-missing`, adminId: "fixture-admin", reports: approval(newDate) }),
+      (error) => error.status === 404);
+    assert.deepEqual((await reportRows(instrumentId)).map((row) => row.id), [staleId]);
+    assert.equal((await reportRows(otherInstrumentId)).length, 1);
+
+    const result = await publishReportDates({ sourceUrl, adminId: "fixture-admin", reports: approval(newDate), replaceRowIds: [staleId] });
+    assert.equal(result.retired, 1);
+    assert.equal(result.published.length, 1);
+    let rows = await reportRows(instrumentId);
+    assert.deepEqual(rows.map((row) => [row.event_identity, row.event_date]), [[identity, newDate]]);
+    const rowId = rows[0].id;
+    assert.deepEqual(await noticeState(noticeId), { status: "SUCCESS", reasons: [] });
+    const sources = await query("SELECT source_url FROM corporate_event_sources WHERE corporate_event_id = $1", [rowId]);
+    assert.deepEqual(sources.map((source) => source.source_url), [sourceUrl], "the calendar row links the approved notice");
+    const retirement = await query("SELECT reason FROM corporate_event_projection_changes WHERE corporate_event_id = $1", [staleId]);
+    assert.deepEqual(retirement.map((entry) => entry.reason), ["ADMIN_REPLACED_BY_APPROVED_DATE"]);
+
+    await synchronizeGlobalReportSchedules({ refreshSource: false, force: true });
+    rows = await reportRows(instrumentId);
+    assert.deepEqual(rows.map((row) => [row.id, row.event_identity, row.event_date]), [[rowId, identity, newDate]],
+      "reading the notice again keeps the approved report and adds nothing");
+    assert.deepEqual(await noticeState(noticeId), { status: "SUCCESS", reasons: [] });
+
+    // A mistake is put right by approving again: the same row moves.
+    await publishReportDates({ sourceUrl, adminId: "fixture-admin", reports: approval(laterDate) });
+    await synchronizeGlobalReportSchedules({ refreshSource: false, force: true });
+    rows = await reportRows(instrumentId);
+    assert.deepEqual(rows.map((row) => [row.id, row.event_date, row.status]), [[rowId, laterDate, "CHANGED"]]);
+    const history = await query(
+      "SELECT previous_event_date, next_event_date FROM corporate_event_history WHERE corporate_event_id = $1", [rowId]);
+    assert.ok(history.some((entry) => entry.previous_event_date === newDate && entry.next_event_date === laterDate));
+
+    const integrity = await getGpwCalendarIntegrity();
+    const listed = integrity.reportChanges.list.find((change) => change.sourceUrl === sourceUrl);
+    assert.equal(listed?.approval?.action, "PUBLISH", JSON.stringify(listed));
+    assert.deepEqual(listed.approval.reports, [`Q3 ${fiscalYear}: ${laterDate}`]);
+
+    // A newer notice has since moved the report: an approval of the older one is refused as a whole.
+    await execute("UPDATE corporate_events SET event_date = $2, status = 'CHANGED', source_published_at = $3 WHERE id = $1",
+      [rowId, newestDate, new Date(Date.now() + 86_400_000).toISOString()]);
+    await assert.rejects(publishReportDates({ sourceUrl, adminId: "fixture-admin", reports: approval(newDate) }),
+      (error) => error.status === 409);
+    assert.deepEqual((await reportRows(instrumentId)).map((row) => row.event_date), [newestDate]);
+    const kept = await query("SELECT event_date FROM report_date_approvals WHERE espi_report_id = $1", [noticeId]);
+    assert.deepEqual(kept.map((row) => row.event_date), [laterDate], "the refused approval is not remembered");
+  } finally {
+    await execute("DELETE FROM corporate_event_instruments WHERE id = $1", [otherInstrumentId]);
+    await releaseIsolatedDatabase(runId, instrumentId);
+  }
+});
+
+test("PostgreSQL: confirming the calendar closes a held notice and moves nothing", {
+  skip: !databaseUrl,
+}, async () => {
+  await useIsolatedDatabase();
+  const runId = randomUUID();
+  const ticker = `CF${runId.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+  const instrumentId = `corporate-event-instrument:gpw:ticker:${ticker}`;
+  const now = new Date().toISOString();
+  const noticeId = `fixture-${runId}-confirm`;
+  const sourceUrl = `https://fixture.invalid/${runId}/confirmed-change`;
+  const [oldDate, newDate] = [25, 40].map(dayFromNow);
+  const fiscalYear = Number(newDate.slice(0, 4)) - 1;
+  try {
+    await insertFixtureInstrument(instrumentId, ticker, now);
+    await insertNoticeRow({ id: `fixture-${runId}-right`, instrumentId, type: "QUARTERLY_REPORT", date: newDate, period: "Q3",
+      year: fiscalYear, identity: `QUARTERLY_REPORT:Q3:${fiscalYear}`, status: "CONFIRMED", publishedAt: now, now,
+      urls: [`https://fixture.invalid/${runId}/schedule`] });
+    await insertNoticeReport({ id: noticeId, sourceId: `fixture:confirm:${runId}`, instrumentId, ticker,
+      notice: heldChangeNotice({ oldDate, newDate }), sourceUrl, now });
+    await synchronizeGlobalReportSchedules({ refreshSource: false, force: true });
+    assert.equal((await noticeState(noticeId)).status, "REVIEW_REQUIRED");
+    const before = await reportRows(instrumentId);
+
+    await confirmReportCalendar({ sourceUrl, adminId: "fixture-admin" });
+    assert.deepEqual(await noticeState(noticeId), { status: "SUCCESS", reasons: [] });
+    assert.deepEqual(await reportRows(instrumentId), before);
+
+    await synchronizeGlobalReportSchedules({ refreshSource: false, force: true });
+    assert.deepEqual(await noticeState(noticeId), { status: "SUCCESS", reasons: [] }, "the review item does not come back");
+    assert.deepEqual(await reportRows(instrumentId), before);
+    const integrity = await getGpwCalendarIntegrity();
+    assert.equal(integrity.reportChanges.list.find((change) => change.sourceUrl === sourceUrl)?.approval?.action, "CONFIRM");
   } finally {
     await releaseIsolatedDatabase(runId, instrumentId);
   }

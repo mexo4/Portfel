@@ -4589,6 +4589,61 @@ textarea {
   padding-right: 4px;
 }
 
+/* The approval window under a report date notice takes the whole width of its row. */
+.espi-missing-list li > .admin-approval {
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.admin-approval-form {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-approval-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid rgba(20, 35, 48, 0.08);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.admin-approval-row label {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-approval-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.admin-approval-replace {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-approval-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-approval-check input {
+  width: auto;
+  flex: none;
+}
+
+.admin-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 @media (max-width: 640px) {
   .espi-missing-list li,
   .espi-missing-list.admin-review-list > li {

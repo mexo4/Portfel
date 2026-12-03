@@ -7,6 +7,7 @@ import {
   isReportDateChangeTitle,
   noticeStatesDate,
   type GpwCalendarIntegrity,
+  type IntegrityReportChange,
   type IntegrityReportMismatch,
 } from "@/lib/gpw-calendar-integrity";
 import { query } from "@/lib/server/db";
@@ -200,6 +201,25 @@ const getReportChanges = async (today: string): Promise<NonNullable<GpwCalendarI
      ORDER BY event_date`,
     [notices.map((notice) => notice.issuer_id), today]
   );
+  // An administrator's decision about a notice settles it (see src/lib/report-date-approvals.ts).
+  const decisions = await query<{ source_url: string; action: "PUBLISH" | "CONFIRM"; approved_at: string;
+    event_type: string | null; fiscal_period: string | null; fiscal_year_label: string | null; event_date: string | null }>(
+    `SELECT report.source_url, approval.action, approval.approved_at, approval.event_type, approval.fiscal_period,
+            approval.fiscal_year_label, approval.event_date
+     FROM report_date_approvals AS approval
+     JOIN espi_reports AS report ON report.id = approval.espi_report_id
+     WHERE report.source_url = ANY($1::text[])
+     ORDER BY approval.approved_at, approval.id`,
+    [notices.map((notice) => notice.source_url)]
+  );
+  const approvals = new Map<string, NonNullable<IntegrityReportChange["approval"]>>();
+  for (const decision of decisions) {
+    const entry = approvals.get(decision.source_url) ?? { action: decision.action, approvedAt: decision.approved_at, reports: [] };
+    if (decision.fiscal_period && decision.fiscal_year_label && decision.event_date) {
+      entry.reports.push(`${decision.fiscal_period} ${decision.fiscal_year_label}: ${decision.event_date}`);
+    }
+    approvals.set(decision.source_url, entry);
+  }
   const list = notices.map((notice) => {
     const rows = linked.filter((row) => row.source_url === notice.source_url);
     const noticeDates = getDatesInText(notice.text, warsawDay(notice.published_at));
@@ -215,14 +235,17 @@ const getReportChanges = async (today: string): Promise<NonNullable<GpwCalendarI
       upcoming: next.map(describeRow),
       noticeDates,
       projectionStatus: notice.projection_status,
+      approval: approvals.get(notice.source_url) ?? null,
     };
   });
-  const rank = (change: (typeof list)[number]) => (change.status === "APPLIED" ? 2 : 0) + (change.ahead ? 0 : 1);
+  const settled = (change: (typeof list)[number]) => change.status === "APPLIED" || Boolean(change.approval);
+  const rank = (change: (typeof list)[number]) => (settled(change) ? 2 : 0) + (change.ahead ? 0 : 1);
   list.sort((left, right) => rank(left) - rank(right) || right.publishedAt.localeCompare(left.publishedAt));
   return {
     since: warsawDay(since),
     checked: list.length,
     applied: list.filter((change) => change.status === "APPLIED").length,
+    approved: list.filter((change) => change.status !== "APPLIED" && change.approval).length,
     list: list.slice(0, REPORT_CHANGE_LIST_LIMIT),
   };
 };

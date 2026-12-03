@@ -52,6 +52,8 @@ import {
   countReportReviewItems,
   type KnownReportRow,
 } from "@/lib/report-schedule-publication";
+import { buildApprovedEvent, mergeApprovedEvents } from "@/lib/report-date-approval-events";
+import { getApprovedReports, type StoredReportApproval } from "@/lib/report-date-approvals";
 import {
   DIVIDEND_PROJECTION_VERSION,
   GENERAL_MEETING_PROJECTION_VERSION,
@@ -83,7 +85,7 @@ export type GpwCorporateEventInstrumentInput = Pick<
   "id" | "symbol" | "name" | "isin" | "assetKind" | "marketCurrency"
 >;
 
-type CanonicalInstrument = {
+export type CanonicalInstrument = {
   id: string;
   canonical_key: string;
   ticker: string;
@@ -1101,7 +1103,7 @@ export const shouldApplyEvent = (
   return incomingTimestamp >= existingTimestamp && incomingPriority >= existing.source_priority;
 };
 
-const upsertParsedEvents = async (
+export const upsertParsedEvents = async (
   transaction: DatabaseTransaction,
   instrument: CanonicalInstrument,
   batch: ProviderEventBatch
@@ -1817,13 +1819,27 @@ type GlobalGeneralMeetingReportRow = {
 };
 
 /** The issuer's active report rows (identity and date), read for the publication policy's change-notice check. */
-const getKnownReportRows = async (instrumentId: string): Promise<KnownReportRow[]> =>
+export const getKnownReportRows = async (instrumentId: string): Promise<KnownReportRow[]> =>
   (await query<{ event_identity: string; event_date: string }>(
     `SELECT event_identity, event_date FROM corporate_events
      WHERE instrument_id = $1 AND active = TRUE
        AND event_type IN ('QUARTERLY_REPORT', 'HALF_YEAR_REPORT', 'ANNUAL_REPORT')`,
     [instrumentId]
   )).map((row) => ({ identity: row.event_identity, date: row.event_date }));
+
+/** The administrator's decisions about one notice (see src/lib/report-date-approvals.ts), oldest first. */
+export const getReportDateApprovals = async (reportId: string): Promise<StoredReportApproval[]> =>
+  (await query<{
+    action: StoredReportApproval["action"]; event_type: StoredReportApproval["eventType"]; fiscal_period: string | null;
+    fiscal_year_label: string | null; event_date: string | null; approved_by: string; approved_at: string;
+  }>(
+    `SELECT action, event_type, fiscal_period, fiscal_year_label, event_date, approved_by, approved_at
+     FROM report_date_approvals WHERE espi_report_id = $1 ORDER BY approved_at, id`,
+    [reportId]
+  )).map((row) => ({
+    action: row.action, eventType: row.event_type, fiscalPeriod: row.fiscal_period, fiscalYearLabel: row.fiscal_year_label,
+    eventDate: row.event_date, approvedBy: row.approved_by, approvedAt: row.approved_at,
+  }));
 
 /**
  * Whether a later formal correction replaced this notice. The ESPI link `correction_of_report_id` is rarely set (the
@@ -2007,6 +2023,14 @@ export const synchronizeGlobalReportSchedules = ({ force = false, refreshSource 
               phase: "attachment", error: error instanceof Error ? error.name : "unknown" });
           }
         }
+        // What an administrator approved for this notice outranks what the parser made of it, on every reading.
+        const approvals = await getReportDateApprovals(report.id);
+        const approvedReports = getApprovedReports(approvals);
+        if (approvedReports.length > 0) {
+          const approvedKnownRows = await getKnownReportRows(instrument.id);
+          mergeApprovedEvents(events, approvedReports.map((approved) => buildApprovedEvent(approved, approvedKnownRows)));
+        }
+        const calendarConfirmed = approvals.some((approval) => approval.action === "CONFIRM");
         // A change notice moves a row the issuer already has: read those rows only when there is such a notice.
         const knownReportRows = [...events.values()].some((event) => event.isScheduleChange && event.requiresReview)
           ? await getKnownReportRows(instrument.id) : [];
@@ -2191,9 +2215,10 @@ export const synchronizeGlobalReportSchedules = ({ force = false, refreshSource 
               report_schedule_projected_at = $1, report_schedule_projection_version = $2,
               report_schedule_review_reasons = $5::jsonb WHERE id = $3`,
             [new Date().toISOString(), REPORT_SCHEDULE_PROJECTION_VERSION, report.id,
-              !parseComplete ? "PARSE_ERROR" : reviewReasons.length ? "REVIEW_REQUIRED"
+              // An administrator who confirmed the calendar for this notice has answered its review items.
+              !parseComplete ? "PARSE_ERROR" : reviewReasons.length && !calendarConfirmed ? "REVIEW_REQUIRED"
                 : getReportScheduleProjectionStatus(events.size, parseComplete),
-              JSON.stringify(reviewReasons)]
+              JSON.stringify(calendarConfirmed ? [] : reviewReasons)]
           );
           return { upsert, changed: upsert.changed > 0 || retired > 0 };
         });
@@ -2593,7 +2618,7 @@ const detachEventSource = async (transaction: DatabaseTransaction, ids: string[]
   return targets.length;
 };
 
-const deactivateEventProjection = async (
+export const deactivateEventProjection = async (
   transaction: DatabaseTransaction,
   ids: string[],
   reason: string,

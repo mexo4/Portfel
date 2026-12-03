@@ -92,3 +92,11 @@ test("the result since purchase splits into the price's move, the currency's mov
   const cfd = lot({ instrumentType: "CFD", contractMultiplier: 20, leverage: 20, quantity: 0.01, purchasePrice: 20000, latestPrice: 19800 });
   assert.equal(getGroupedPortfolioAssets([cfd], today, "PLN")[0].resultSplit, undefined, "a CFD has no value to split");
 });
+
+test("amounts in another currency have two decimals, prices under one unit keep four", async () => {
+  const { formatCurrency } = await import("../src/lib/utils.ts");
+  assert.match(formatCurrency(19053.9047, "USD"), /^19\s053,90\sUSD$/);
+  assert.match(formatCurrency(-8.5313, "USD"), /^-8,53\sUSD$/);
+  assert.match(formatCurrency(0.4567, "USD"), /^0,4567\sUSD$/);
+  assert.match(formatCurrency(12345.5, "PLN"), /^12\s345,50\szł$/);
+});

@@ -58,6 +58,9 @@ export const formatCurrency = (value: number, currency: CurrencyCode = "PLN") =>
   // A unit price of a few millionths (PEPE, SHIB, BONK) would print as 0,0000.
   // Below one cent keep three significant digits instead of fixed decimals.
   const isSubCent = Number.isFinite(value) && value !== 0 && Math.abs(value) < 0.01;
+  // Amounts in any currency have two decimals (19 053,90 USD, not 19 053,9047 USD); a price under one
+  // unit (0,4567 USD) keeps four so it does not lose its precision.
+  const fractionDigits = currency === "PLN" || Math.abs(value) >= 1 ? 2 : 4;
 
   try {
     return createNumberFormat({
@@ -65,12 +68,12 @@ export const formatCurrency = (value: number, currency: CurrencyCode = "PLN") =>
       currency,
       ...(isSubCent
         ? { maximumSignificantDigits: 3 }
-        : { maximumFractionDigits: currency === "PLN" ? 2 : 4 }),
+        : { maximumFractionDigits: fractionDigits }),
     }).format(value);
   } catch {
     return `${createNumberFormat({
       minimumFractionDigits: 0,
-      maximumFractionDigits: currency === "PLN" ? 2 : 4,
+      maximumFractionDigits: fractionDigits,
     }).format(value)} ${currency}`;
   }
 };

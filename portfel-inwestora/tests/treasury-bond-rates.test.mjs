@@ -112,7 +112,11 @@ test("the chart values the holding with the same calculation, from each purchase
 
 test("adding a bond keeps the bond form open with its confirmation", async () => {
   const app = await readFile(new URL("../src/components/PortfolioApp.tsx", import.meta.url), "utf8");
-  assert.match(app, /resetAssetEntryForm\(\);\r?\n.*\r?\n\s*setEntryMode\("bond"\);\r?\n\s*setBondSuccess\(`Obligacja została dodana/);
+  // Since 3.12.2026 the bond form has a page of its own and is always shown there, so clearing the
+  // form leaves it open; the confirmation is set after the clearing.
+  assert.match(app, /resetAssetEntryForm\(\);\r?\n.*\r?\n\s*setBondSuccess\(`Obligacja została dodana/);
+  const page = await readFile(new URL("../src/components/BondsWorkspace.tsx", import.meta.url), "utf8");
+  assert.match(page, /\{workspace\.bondEntryForm\}/);
 });
 
 test("an old series is said to be sold in its month only, and a rate that was not read is not 0%", async () => {

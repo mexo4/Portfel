@@ -21,8 +21,10 @@ import {
   CRYPTO_UI_ENABLED,
   FALLBACK_FX_RATES,
   FREE_PLAN_ASSET_LIMIT,
+  getEntryModeFundType,
   isAssetEntryModeEnabled,
   SEARCH_DEBOUNCE_MS,
+  toAssetSearchMode,
 } from "@/lib/constants";
 import { canAddAsset, canCreatePortfolio, resolveEffectiveEntitlements } from "@/lib/entitlements";
 import { parsePortfolioBackup } from "@/lib/portfolio-export";
@@ -3239,19 +3241,20 @@ export default function PortfolioApp({
     if (lot) {
       const mode = getAssetEntryMode(lot);
       if (mode === "bond") {
-        setEntryMode("bond");
+        // Bonds have their own page (Majątek → Obligacje Skarbowe) with only the bond form.
         setBondDraft({ ...createEmptyTreasuryBondDraft(), code: normalizeTreasuryBondCode(lot.symbol) });
       } else if (isAssetEntryModeEnabled(mode)) {
+        const lotSearchMode = toAssetSearchMode(mode);
         quoteRequestSeqRef.current += 1;
         lastPreviewRequestKeyRef.current = "";
         isManualSymbolRef.current = false;
         // Buying an ETF needs a verified listing; without one the user picks it from the results.
-        const needsListing = side === "buy" && mode === "etf" &&
+        const needsListing = side === "buy" && lotSearchMode === "etf" &&
           !hasStableEtfListingIdentity(lot.instrumentIdentity, Boolean(lot.instrumentIdentity?.currency));
         const fields: Partial<AssetDraft> = needsListing ? { query: lot.symbol } : getHeldInstrumentDraftFields(lot);
         setEntryMode(mode);
-        setSearchMode(mode);
-        setDraft(applyEntryVariant({ ...createDraftFromMode(mode), ...fields }, entryVariantRef.current));
+        setSearchMode(lotSearchMode);
+        setDraft(applyEntryVariant({ ...createDraftFromMode(lotSearchMode), fundType: getEntryModeFundType(mode), ...fields }, entryVariantRef.current));
         setPrefilledInstrument(needsListing ? null : { query: lot.name, symbol: lot.symbol });
         setResults([]);
         setEtfResultGroups([]);
@@ -3308,15 +3311,21 @@ export default function PortfolioApp({
       return;
     }
 
-    resetBondInteractionState();
-    setEntryMode(mode);
+    // Bonds are entered on their own page; the form's tabs no longer offer them.
+    if (mode === "bond") return;
 
-    if (mode === "bond") {
-      setBondError(null);
+    const fundType = getEntryModeFundType(mode);
+    // ETF and ETC search the same products: switching between them keeps what was found and
+    // only changes what gets recorded.
+    if (fundType && searchMode === "etf" && getEntryModeFundType(entryMode)) {
+      setEntryMode(mode);
+      setDraft((currentDraft) => ({ ...currentDraft, fundType }));
       return;
     }
 
-    handleSearchModeChange(mode);
+    setEntryMode(mode);
+    handleSearchModeChange(toAssetSearchMode(mode));
+    if (fundType) setDraft((currentDraft) => ({ ...currentDraft, fundType }));
   };
 
   const getBondGroup = (
@@ -3671,7 +3680,8 @@ export default function PortfolioApp({
       issuerCountrySource: result.issuerCountrySource,
       isin: result.isin,
       instrumentIdentity: selectedEtf?.instrumentIdentity,
-      fundType: selectedEtf ? suggestExchangeProductType(result.name, selectedEtf.instrumentIdentity.securityType, selectedEtf.instrumentIdentity.securityType2) : undefined,
+      // The ETF or ETC tab decides; a draft from elsewhere falls back to a guess from the name.
+      fundType: selectedEtf ? currentDraft.fundType ?? suggestExchangeProductType(result.name, selectedEtf.instrumentIdentity.securityType, selectedEtf.instrumentIdentity.securityType2) : undefined,
       marketCurrencyConfirmed: Boolean(selectedEtf?.instrumentIdentity.currency),
       latestPrice: undefined,
       latestPriceDate: undefined,
@@ -3941,8 +3951,7 @@ export default function PortfolioApp({
         expectedScopeKey
       );
       resetAssetEntryForm();
-      // The bond form stays open for the next series, with the confirmation in it.
-      setEntryMode("bond");
+      // The bond page keeps its form open for the next series, with the confirmation in it.
       setBondSuccess(`Obligacja została dodana do portfela „${targetPortfolio.name}”.`);
       announceTrade({ action: "buy-bond", quantity: nextAsset.quantity, name: nextAsset.name, symbol: nextAsset.symbol, price: nextAsset.purchasePrice, currency: "PLN", portfolioName: targetPortfolio.name });
     } catch (error) {
@@ -6191,8 +6200,10 @@ export default function PortfolioApp({
   const assetEntryWorkspace = <>
     <section className="panel panel-compact workspace-entry-head"><div><p className="eyebrow">Nowa operacja</p><h2 className="section-title">Dodaj instrument</h2><p className="section-copy">Wybierz klasę aktywa i dodaj zakup lub sprzedaż {isAllPortfoliosSelected ? "do wybranego portfela docelowego z bieżącego zakresu" : "do aktywnego portfela"}.</p></div><AssetModeSelector value={entryMode} onChange={handleEntryModeChange} /></section>
     <CashModePanel portfolio={entryTargetPortfolio} context="entry" />
-    {entryMode === "bond" ? <TreasuryBondForm draft={bondDraft} series={bondSeries} quote={bondQuote} redemptionPreview={bondRedemptionPreview} swapPreview={bondSwapPreview} isLoadingSeries={isBondLoading} isLoadingRedemption={isBondRedemptionLoading} isLoadingSwap={isBondSwapLoading} error={bondError} redemptionError={bondRedemptionError} swapError={bondSwapError} successMessage={bondSuccess} targetPortfolios={isAllPortfoliosSelected ? selectedPortfolios : undefined} targetPortfolioId={operationTargetPortfolioId} onTargetPortfolioChange={isAllPortfoliosSelected ? handleOperationTargetChange : undefined} isTargetPortfolioPending={isPortfolioMutationPending || isBondRedemptionLoading || isBondSwapLoading} onChange={(nextDraft: TreasuryBondDraft) => { if (nextDraft.code !== bondDraft.code || nextDraft.purchaseDate !== bondDraft.purchaseDate) { setBondSeries(null); setBondQuote(null); setBondError(null); setIsBondLoading(false); } setBondDraft(nextDraft); setBondSuccess(null); resetBondInteractionState(); }} onCodeChange={(code: string) => { setBondDraft((currentDraft) => ({ ...currentDraft, code: normalizeTreasuryBondCode(code) })); setBondSeries(null); setBondQuote(null); setIsBondLoading(false); setBondError(null); setBondSuccess(null); resetBondInteractionState(); }} onBuySubmit={() => { void handleAddBondAsset(); }} onSellSubmit={() => { void handleSellBondAsset(); }} onRedeemSubmit={() => { void handleRedeemBondAsset(); }} onSwapSubmit={() => { void handleSwapBondAsset(); }} /> : assetEntryForm}
+    {assetEntryForm}
   </>;
+  // Treasury bonds have their own page in Majątek (Obligacje Skarbowe).
+  const bondEntryForm = <TreasuryBondForm draft={bondDraft} series={bondSeries} quote={bondQuote} redemptionPreview={bondRedemptionPreview} swapPreview={bondSwapPreview} isLoadingSeries={isBondLoading} isLoadingRedemption={isBondRedemptionLoading} isLoadingSwap={isBondSwapLoading} error={bondError} redemptionError={bondRedemptionError} swapError={bondSwapError} successMessage={bondSuccess} targetPortfolios={isAllPortfoliosSelected ? selectedPortfolios : undefined} targetPortfolioId={operationTargetPortfolioId} onTargetPortfolioChange={isAllPortfoliosSelected ? handleOperationTargetChange : undefined} isTargetPortfolioPending={isPortfolioMutationPending || isBondRedemptionLoading || isBondSwapLoading} onChange={(nextDraft: TreasuryBondDraft) => { if (nextDraft.code !== bondDraft.code || nextDraft.purchaseDate !== bondDraft.purchaseDate) { setBondSeries(null); setBondQuote(null); setBondError(null); setIsBondLoading(false); } setBondDraft(nextDraft); setBondSuccess(null); resetBondInteractionState(); }} onCodeChange={(code: string) => { setBondDraft((currentDraft) => ({ ...currentDraft, code: normalizeTreasuryBondCode(code) })); setBondSeries(null); setBondQuote(null); setIsBondLoading(false); setBondError(null); setBondSuccess(null); resetBondInteractionState(); }} onBuySubmit={() => { void handleAddBondAsset(); }} onSellSubmit={() => { void handleSellBondAsset(); }} onRedeemSubmit={() => { void handleRedeemBondAsset(); }} onSwapSubmit={() => { void handleSwapBondAsset(); }} />;
 
   const portfolioManagement = <PortfolioAccountManagement portfolios={portfolios} activePortfolio={activePortfolio} activePortfolioId={activePortfolioId} isAllPortfoliosSelected={isAllPortfoliosSelected} canCreateAnotherPortfolio={canCreatePortfolio(account, portfolios.length)} summaries={portfolioSummaries} isPending={isSavingPortfolio || isPortfolioMutationPending} onSelect={(portfolioId: string) => { void handleSelectPortfolio(portfolioId); }} onRename={() => { void handleRenamePortfolio(); }} onDelete={() => { void handleDeletePortfolio(); }} onCreate={handleCreatePortfolio} onSetCashMode={async (mode: "tracked" | "off") => { if (activePortfolio) await handleSetCashMode(activePortfolio.id, mode); }} onRestore={handleRestorePortfolio} onUpdateAccount={(input: Parameters<ComponentProps<typeof PortfolioAccountManagement>["onUpdateAccount"]>[0]) => { void handleUpdatePortfolioAccount(input); }} />;
 
@@ -6287,6 +6298,7 @@ export default function PortfolioApp({
     onQuickAdd: () => { router.push(getWorkspaceReadHref("/portfolio/positions?add=asset", selectedPortfolioId, activeBaseCurrency, portfolioScope)); },
     resetAssetEntryForm,
     entryForm: assetEntryForm,
+    bondEntryForm,
     entryTargetPortfolio: entryTargetPortfolio ?? null,
     onSetCashMode: handleSetCashMode,
     onAddMissingDeposits: handleAddMissingDeposits,

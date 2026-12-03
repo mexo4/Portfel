@@ -90,7 +90,11 @@ export type AssetSearchMode =
   | "etf"
   | "crypto";
 
-export type AssetEntryMode = AssetSearchMode | "bond";
+/**
+ * A tab of the add-transaction form. ETC has a tab of its own but is searched like an ETF; bonds
+ * are entered on their own page in Majątek.
+ */
+export type AssetEntryMode = AssetSearchMode | "etc" | "bond";
 
 export type CurrencyCode = string;
 

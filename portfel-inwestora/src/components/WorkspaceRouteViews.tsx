@@ -14,6 +14,7 @@ import CurrencyExposure from "@/components/CurrencyExposure";
 import StructureOverTime from "@/components/StructureOverTime";
 import WealthTimeline from "@/components/WealthTimeline";
 import type { WealthSectionId } from "@/lib/wealth-sections";
+import BondsWorkspace from "@/components/BondsWorkspace";
 import DerivativeWorkspace from "@/components/DerivativeWorkspace";
 import CashModePanel from "@/components/CashModePanel";
 import { getAssetEntryHref, getEntryVariant } from "@/lib/asset-entry-prefill";
@@ -355,6 +356,7 @@ function AggregateDividendHistory() {
 export function WorkspacePortfoliosPage() { const workspace = usePortfolioWorkspace(); return <div className="workspace-page workspace-portfolios-page"><SelectedPortfolioOverview />{workspace.portfolioManagementWorkspace}</div>; }
 export function WorkspaceCfdPage() { const { view } = usePageView("cfd"); return <DerivativeWorkspace variant="cfd" view={view} />; }
 export function WorkspaceShortSellingPage() { const { view } = usePageView("shortSelling"); return <DerivativeWorkspace variant="short" view={view} />; }
+export function WorkspaceBondsPage() { const { view } = usePageView("bonds"); return <BondsWorkspace view={view} />; }
 
 /** The wealth screen: the overview, or the page of one kind of holding. */
 const withWealthSection = (element: ReactNode, getHref: (href: string) => string, section?: WealthSectionId) =>

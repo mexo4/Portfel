@@ -59,6 +59,8 @@ export type PortfolioWorkspaceValue = {
   resetAssetEntryForm: (variant?: import("@/lib/asset-entry-prefill").EntryVariant) => void;
   /** The transaction form alone, as the pages of CFD and short sales show it. */
   entryForm: ReactNode;
+  /** The treasury bond form (buy, sell, redeem, swap), shown on Majątek → Obligacje Skarbowe. */
+  bondEntryForm: ReactNode;
   /** The portfolio a transaction entered now would go to. */
   entryTargetPortfolio: InvestmentPortfolio | null;
   onSetCashMode: (portfolioId: string, mode: "tracked" | "off") => Promise<void>;

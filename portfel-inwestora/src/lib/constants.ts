@@ -108,19 +108,26 @@ export const SEARCH_MODE_OPTIONS: Array<{
   },
 ];
 
+/**
+ * The tabs of the add-transaction form. ETF and ETC are separate tabs over one search; treasury
+ * bonds are not here: they have their own page in Majątek (BOND_ENTRY_PATH).
+ */
 export const ASSET_ENTRY_MODE_OPTIONS: Array<{
   value: AssetEntryMode;
   label: string;
-}> = [
-  ...SEARCH_MODE_OPTIONS.map((option) => ({
-    value: option.value,
-    label: option.label,
-  })),
-  {
-    value: "bond",
-    label: "Obligacje",
-  },
-];
+}> = SEARCH_MODE_OPTIONS.flatMap((option): Array<{ value: AssetEntryMode; label: string }> =>
+  option.value === "etf"
+    ? [{ value: "etf", label: "ETF" }, { value: "etc", label: "ETC" }]
+    : [{ value: option.value, label: option.label }]
+);
+
+/** The search behind a form tab: an ETC is looked up among exchange-traded products, like an ETF. */
+export const toAssetSearchMode = (mode: Exclude<AssetEntryMode, "bond">): AssetSearchMode =>
+  mode === "etc" ? "etf" : mode;
+
+/** Which product a fund tab records; other tabs record none. */
+export const getEntryModeFundType = (mode: AssetEntryMode): "ETF" | "ETC" | undefined =>
+  mode === "etc" ? "ETC" : mode === "etf" ? "ETF" : undefined;
 
 /** Options exposed by user-facing add/search controls. */
 export const VISIBLE_SEARCH_MODE_OPTIONS = SEARCH_MODE_OPTIONS.filter(

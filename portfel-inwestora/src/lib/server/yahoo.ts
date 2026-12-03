@@ -29,6 +29,8 @@ type YahooChartResponse = {
         chartPreviousClose?: number;
         previousClose?: number;
         regularMarketTime?: number;
+        /** Seconds the exchange's local time is ahead of UTC. */
+        gmtoffset?: number;
         instrumentType?: string;
         shortName?: string;
         longName?: string;
@@ -329,8 +331,7 @@ const toYahooChartQuote = (
     return null;
   }
 
-  const rawPreviousClose =
-    getPositiveNumber(meta.chartPreviousClose) ?? getPositiveNumber(meta.previousClose);
+  const rawPreviousClose = getPreviousSessionClose(result);
 
   return buildYahooQuote({
     requestedSymbol,
@@ -555,6 +556,33 @@ const setCachedQuote = (providerId: string, quote: AssetQuote) => {
   });
 };
 
+/**
+ * The close of the session before the one the price belongs to, from the chart's daily candles.
+ * `chartPreviousClose` is the close before the chart's range: with range=5d it lay about five
+ * sessions back (XTB on 3.12.2026: 112.18 from 27.11 instead of 123.12 from 2.12), so the daily
+ * change compared today with last week. Without candles there is no previous close.
+ */
+export const getPreviousSessionClose = (result: YahooChartResult) => {
+  const timestamps = result.timestamp ?? [];
+  // The traded close, as a quote's previous close is: an adjusted one would hide a dividend's drop.
+  const closes = result.indicators?.quote?.[0]?.close ?? [];
+  const offset = typeof result.meta?.gmtoffset === "number" && Number.isFinite(result.meta.gmtoffset) ? result.meta.gmtoffset : 0;
+  const localDay = (seconds: number) => new Date((seconds + offset) * 1_000).toISOString().slice(0, 10);
+  const sessions = timestamps.flatMap((timestamp, index) => {
+    const close = closes[index];
+    return typeof timestamp === "number" && typeof close === "number" && Number.isFinite(close) && close > 0
+      ? [{ day: localDay(timestamp), close }]
+      : [];
+  });
+  const marketTime = result.meta?.regularMarketTime;
+  if (typeof marketTime === "number" && marketTime > 0) {
+    const priceDay = localDay(marketTime);
+    return sessions.filter((session) => session.day < priceDay).at(-1)?.close ?? null;
+  }
+  // Without the price's time, the last candle is taken for the price's own session.
+  return sessions.length > 1 ? sessions.at(-2)!.close : null;
+};
+
 const getLatestClose = (result: YahooChartResult) => {
   const closes = result.indicators?.quote?.[0]?.close ?? [];
   const adjustedCloses = result.indicators?.adjclose?.[0]?.adjclose ?? [];
@@ -707,6 +735,59 @@ export type YahooDailyHistory = {
   instrumentType?: string;
   /** Yahoo's own name for the symbol, e.g. "Chainlink USD". */
   name?: string;
+};
+
+export type IntradaySpan = "1D" | "7D";
+
+export type YahooIntraday = {
+  /** Bars in time order; `t` is the bar's start in milliseconds (UTC). */
+  bars: Array<{ t: number; open: number; high: number; low: number; close: number }>;
+  /** 1D only: the close of the session before the one drawn. */
+  previousClose?: number;
+  currency?: string;
+  instrumentType?: string;
+  name?: string;
+};
+
+/**
+ * Prices through the day for the short chart ranges: the latest session in five-minute bars (1D),
+ * or the last seven days in half-hour bars (7D). `null` means the request failed.
+ */
+export const fetchYahooIntraday = async ({ symbol, span, now = Date.now() }: { symbol: string; span: IntradaySpan; now?: number }): Promise<YahooIntraday | null> => {
+  const period2 = Math.floor(now / 1_000);
+  const query = span === "1D"
+    ? "range=1d&interval=5m"
+    : `period1=${period2 - 7 * 86_400}&period2=${period2}&interval=30m`;
+  const payload = await safeFetchJson<YahooChartResponse>(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${query}&includePrePost=false`,
+    YAHOO_HISTORY_TIMEOUT_MS
+  );
+  const result = payload?.chart?.result?.[0];
+  if (!result) return null;
+  const quote = result.indicators?.quote?.[0];
+  const positive = (value: number | null | undefined) =>
+    typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+  const bars = (result.timestamp ?? []).flatMap((timestamp, index) => {
+    const close = positive(quote?.close?.[index]);
+    if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || close === null) return [];
+    const open = positive(quote?.open?.[index]) ?? close;
+    return [{
+      t: timestamp * 1_000,
+      open,
+      high: Math.max(positive(quote?.high?.[index]) ?? close, open, close),
+      low: Math.min(positive(quote?.low?.[index]) ?? close, open, close),
+      close,
+    }];
+  });
+  // With range=1d the chart's previous close is the session before the one drawn; a longer range's is not.
+  const previousClose = span === "1D" ? positive(result.meta?.chartPreviousClose) ?? positive(result.meta?.previousClose) ?? undefined : undefined;
+  return {
+    bars,
+    previousClose,
+    currency: result.meta?.currency,
+    instrumentType: result.meta?.instrumentType,
+    name: result.meta?.longName?.trim() || result.meta?.shortName?.trim() || undefined,
+  };
 };
 
 /**

@@ -187,9 +187,13 @@ const applySnapshot = (
       ? undefined
       : snapshot.latestPriceMarketTimestamp ?? asset.latestPriceMarketTimestamp,
     latestPriceFetchedAt: snapshot.latestPriceFetchedAt ?? asset.latestPriceFetchedAt,
+    // A stored close of another session would make a fresh price look like a move of several days.
     previousClose: snapshot.priceSource === "MANUAL"
       ? undefined
-      : snapshot.previousClose ?? asset.previousClose,
+      : snapshot.previousClose ??
+        (snapshot.latestPriceDate && asset.latestPriceDate && snapshot.latestPriceDate === asset.latestPriceDate
+          ? asset.previousClose
+          : undefined),
     lastUpdatedAt: snapshot.lastUpdatedAt ?? asset.lastUpdatedAt,
     // These fields are quote metadata, not display identity.  Keeping them
     // with a valid quote prevents mixing a unit price with a stale currency.

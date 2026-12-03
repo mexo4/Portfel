@@ -108,6 +108,8 @@ export type FxRatesResponse = {
   rates: FxRates;
   fetchedAt: string;
   quality?: Partial<Record<CurrencyCode, FxRateQuality>>;
+  /** Today's request only: each currency's rate at the previous session, when known. */
+  previousRates?: Partial<FxRates>;
 };
 
 const fxRequestsInFlight = new Map<string, Promise<FxRatesResponse>>();
@@ -550,6 +552,17 @@ const keepExistingAssetForUnchangedQuote = (
 ) => (hasSameStoredQuoteSnapshot(current, next) ? current : next);
 
 /**
+ * The previous close that goes with a new price. A quote without one keeps the stored one only for
+ * the same session: a close from an older session made a fresh price look like a move of several
+ * days (the stored 27.11 close next to the 3.12 price, when a source stopped sending it).
+ */
+export const getPreviousCloseForQuote = (
+  stored: { latestPriceDate?: string; previousClose?: number },
+  quote: { priceDate?: string; previousClose?: number }
+) => quote.previousClose ??
+  (quote.priceDate && stored.latestPriceDate && quote.priceDate === stored.latestPriceDate ? stored.previousClose : undefined);
+
+/**
  * Quote refresh updates market data, not the user's stored instrument
  * identity.  Polish equities are particularly sensitive because a bare
  * ticker can collide with an unrelated US listing (for example DIA).
@@ -603,7 +616,7 @@ export const mergeQuoteIntoPortfolioAsset = (
       latestPriceMarketTimestamp:
         quote.marketTimestamp ?? asset.latestPriceMarketTimestamp,
       latestPriceFetchedAt: quote.fetchedAt,
-      previousClose: quote.previousClose ?? asset.previousClose,
+      previousClose: getPreviousCloseForQuote(asset, quote),
       lastUpdatedAt: quote.fetchedAt,
       instrumentType: keepChosenInstrumentType(asset.instrumentType, quote.instrumentType),
     });
@@ -618,7 +631,7 @@ export const mergeQuoteIntoPortfolioAsset = (
     latestPriceMarketTimestamp:
       quote.marketTimestamp ?? asset.latestPriceMarketTimestamp,
     latestPriceFetchedAt: quote.fetchedAt,
-    previousClose: quote.previousClose ?? asset.previousClose,
+    previousClose: getPreviousCloseForQuote(asset, quote),
     marketCurrency: quote.marketCurrency,
     provider: quote.provider,
     providerId: quote.providerId ?? asset.providerId,
@@ -1235,6 +1248,20 @@ export const fetchInstrumentHistories = async ({
     method: "POST",
     signal,
     body: JSON.stringify({ instruments, startDate }),
+  });
+
+export type IntradayBarResponse = { t: number; open: number; high: number; low: number; close: number };
+
+/** Prices through the day of one instrument for the 1D and 7D chart ranges. */
+export const fetchInstrumentIntraday = async ({ instrument, span, signal }: {
+  instrument: InstrumentHistoryRequestItem;
+  span: "1D" | "7D";
+  signal?: AbortSignal;
+}) =>
+  requestJson<{ bars: IntradayBarResponse[]; previousClose?: number }>("/api/instrument-intraday", {
+    method: "POST",
+    signal,
+    body: JSON.stringify({ instrument, span }),
   });
 
 export const fetchPoloniaRates = async (signal?: AbortSignal) =>

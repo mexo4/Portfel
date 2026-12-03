@@ -168,7 +168,7 @@ const DISPLAY_SUFFIX_TO_EODHD_EXCHANGES: Record<string, string[]> = {
 const quoteCache = new Map<string, { quote: AssetQuote; expiresAt: number }>();
 const quoteNoData = createTtlMemo<true>({ ttlMs: EODHD_QUOTE_NO_DATA_TTL_MS, maxEntries: 500 });
 const quoteTrouble = createTtlMemo<true>({ ttlMs: EODHD_QUOTE_TROUBLE_TTL_MS, maxEntries: 500 });
-const fxRateCache = new Map<string, { rate: number; asOf: string | null; expiresAt: number }>();
+const fxRateCache = new Map<string, { rate: number; asOf: string | null; previousRate?: number; expiresAt: number }>();
 const issuerSearchInFlight = new Map<string, Promise<EodhdSearchItem[] | null>>();
 
 const hasEodhdApiKey = () => Boolean(EODHD_API_KEY);
@@ -934,8 +934,13 @@ export const fetchEodhdQuote = async ({
 
 export const fetchEodhdEtfQuote = fetchEodhdQuote;
 
-type EodhdFxRate = { rate: number; asOf: string | null };
-type EodhdFxRatesDetailed = { rates: FxRates; asOf: Partial<Record<CurrencyCode, string | null>> };
+/** A rate to PLN, with the previous session's close when the source states it (for today's change). */
+type EodhdFxRate = { rate: number; asOf: string | null; previousRate?: number };
+type EodhdFxRatesDetailed = {
+  rates: FxRates;
+  asOf: Partial<Record<CurrencyCode, string | null>>;
+  previousRates: Partial<FxRates>;
+};
 
 const getCachedFxRate = (code: string): EodhdFxRate | null => {
   const normalizedCode = normalizeSymbol(code);
@@ -955,13 +960,14 @@ const getCachedFxRate = (code: string): EodhdFxRate | null => {
     return null;
   }
 
-  return { rate: cachedEntry.rate, asOf: cachedEntry.asOf };
+  return { rate: cachedEntry.rate, asOf: cachedEntry.asOf, previousRate: cachedEntry.previousRate };
 };
 
-const setCachedFxRate = (code: string, rate: number, asOf: string | null) => {
+const setCachedFxRate = (code: string, rate: number, asOf: string | null, previousRate?: number) => {
   fxRateCache.set(normalizeSymbol(code), {
     rate,
     asOf,
+    previousRate,
     expiresAt: Date.now() + FX_RATE_CACHE_TTL_MS,
   });
 };
@@ -990,7 +996,10 @@ const fetchFxPairRate = (pair: string): Promise<EodhdFxRate | null> => {
 
     if (typeof response?.close === "number" && response.close > 0) {
       fxPairFailures.delete(pair);
-      return { rate: round(response.close, 6), asOf };
+      const previousRate = typeof response.previousClose === "number" && response.previousClose > 0
+        ? round(response.previousClose, 6)
+        : undefined;
+      return { rate: round(response.close, 6), asOf, previousRate };
     }
 
     if (typeof response?.previousClose === "number" && response.previousClose > 0) {
@@ -1012,7 +1021,11 @@ const fetchFxRateToPlnDetailed = async (code: CurrencyCode): Promise<EodhdFxRate
 
   if (normalizedCode === "GBX") {
     const gbpRate = await fetchFxRateToPlnDetailed("GBP");
-    return gbpRate === null ? null : { rate: round(gbpRate.rate / 100, 6), asOf: gbpRate.asOf };
+    return gbpRate === null ? null : {
+      rate: round(gbpRate.rate / 100, 6),
+      asOf: gbpRate.asOf,
+      previousRate: gbpRate.previousRate === undefined ? undefined : round(gbpRate.previousRate / 100, 6),
+    };
   }
 
   const cachedRate = getCachedFxRate(normalizedCode);
@@ -1025,7 +1038,7 @@ const fetchFxRateToPlnDetailed = async (code: CurrencyCode): Promise<EodhdFxRate
   const directRate = await fetchFxPairRate(directPair);
 
   if (directRate !== null) {
-    setCachedFxRate(normalizedCode, directRate.rate, directRate.asOf);
+    setCachedFxRate(normalizedCode, directRate.rate, directRate.asOf, directRate.previousRate);
     return directRate;
   }
 
@@ -1033,7 +1046,7 @@ const fetchFxRateToPlnDetailed = async (code: CurrencyCode): Promise<EodhdFxRate
 
   if (normalizedCode === "USD") {
     if (usdToPln !== null) {
-      setCachedFxRate(normalizedCode, usdToPln.rate, usdToPln.asOf);
+      setCachedFxRate(normalizedCode, usdToPln.rate, usdToPln.asOf, usdToPln.previousRate);
       return usdToPln;
     }
 
@@ -1050,8 +1063,11 @@ const fetchFxRateToPlnDetailed = async (code: CurrencyCode): Promise<EodhdFxRate
   const asOf = codeToUsd.asOf && usdToPln.asOf
     ? (codeToUsd.asOf < usdToPln.asOf ? codeToUsd.asOf : usdToPln.asOf)
     : null;
-  const result = { rate: fallbackRate, asOf };
-  setCachedFxRate(normalizedCode, fallbackRate, asOf);
+  const previousRate = codeToUsd.previousRate !== undefined && usdToPln.previousRate !== undefined
+    ? round(codeToUsd.previousRate * usdToPln.previousRate, 6)
+    : undefined;
+  const result = { rate: fallbackRate, asOf, previousRate };
+  setCachedFxRate(normalizedCode, fallbackRate, asOf, previousRate);
   return result;
 };
 
@@ -1072,10 +1088,11 @@ export const fetchEodhdFxRatesDetailed = async (codes: CurrencyCode[]): Promise<
     if (quote !== null) {
       result.rates[code] = quote.rate;
       result.asOf[code] = quote.asOf;
+      if (quote.previousRate !== undefined) result.previousRates[code] = quote.previousRate;
     }
 
     return result;
-  }, { rates: { PLN: 1 }, asOf: { PLN: new Date().toISOString().slice(0, 10) } });
+  }, { rates: { PLN: 1 }, asOf: { PLN: new Date().toISOString().slice(0, 10) }, previousRates: { PLN: 1 } });
 };
 
 export const fetchEodhdFxRates = async (codes: CurrencyCode[]): Promise<FxRates> =>

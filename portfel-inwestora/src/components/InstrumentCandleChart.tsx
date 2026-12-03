@@ -39,7 +39,8 @@ const toTime = (date: string) => Date.parse(`${date}T00:00:00.000Z`);
 const percent = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const quantity = createNumberFormat({ maximumFractionDigits: 6 });
 
-function CandleShape({ x = 0, y = 0, width = 0, height = 0, payload }: { x?: number; y?: number; width?: number; height?: number; payload?: CandleRow }) {
+/** One candle drawn over a bar that spans its low to its high; shared with the chart of the day. */
+export function CandleShape({ x = 0, y = 0, width = 0, height = 0, payload }: { x?: number; y?: number; width?: number; height?: number; payload?: Pick<CandleRow, "open" | "high" | "low" | "close"> }) {
   if (!payload) return null;
   const { open, high, low, close } = payload;
   // The bar spans low to high, so prices inside it are placed in proportion.

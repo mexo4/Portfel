@@ -1161,6 +1161,8 @@ export default function PortfolioApp({
     window.dispatchEvent(new Event(ASSET_SORT_MODE_EVENT));
   }, []);
   const [fxRates, setFxRates] = useState<FxRates>(FALLBACK_FX_RATES);
+  // The rates at the previous session, for today's change of holdings in another currency.
+  const [previousFxRates, setPreviousFxRates] = useState<Partial<FxRates>>({});
   const [verifiedFxCurrencies, setVerifiedFxCurrencies] = useState<CurrencyCode[]>(["PLN"]);
   const [fxQualityNote, setFxQualityNote] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -1445,13 +1447,13 @@ export default function PortfolioApp({
   );
   const valuedGroups = useMemo(() => {
     if (!isAllPortfoliosSelected) {
-      return getGroupedPortfolioAssets(assets, fxRates, activeBaseCurrency);
+      return getGroupedPortfolioAssets(assets, fxRates, activeBaseCurrency, previousFxRates);
     }
 
     // Deliberately group each portfolio independently. A bare ticker is not a
     // global identity and a shared ticker must stay attributable to its owner.
-    return getAllPortfolioScopedGroups(selectedPortfolios, fxRates, activeBaseCurrency);
-  }, [activeBaseCurrency, assets, fxRates, isAllPortfoliosSelected, selectedPortfolios]);
+    return getAllPortfolioScopedGroups(selectedPortfolios, fxRates, activeBaseCurrency, previousFxRates);
+  }, [activeBaseCurrency, assets, fxRates, isAllPortfoliosSelected, previousFxRates, selectedPortfolios]);
   const groupedAssets = useListingVenues(valuedGroups);
   const effectiveRealizedAdjustments = useMemo(() => {
     const automaticBondCoupons = isAllPortfoliosSelected
@@ -2862,6 +2864,12 @@ export default function PortfolioApp({
       };
       fxRatesRef.current = nextRates;
       setFxRates(nextRates);
+      // Only together with today's rates of the same answer: an older previous rate would invent a move.
+      setPreviousFxRates((current) => {
+        const next = { ...current };
+        for (const code of Object.keys(response.rates)) delete next[code as CurrencyCode];
+        return { ...next, ...(response.previousRates ?? {}) };
+      });
       setFxUpdatedAt(response.fetchedAt);
       const unverified = Object.entries(response.quality ?? {})
         .filter(([, detail]) => detail?.status === "fallback" || detail?.status === "stale" || detail?.status === "unavailable")

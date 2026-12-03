@@ -2169,7 +2169,16 @@ const fetchNbpHistoricalFxRates = async (codes: CurrencyCode[], date: string) =>
 };
 
 export type FxRateProvenance = { status: FxRateQuality; source: "eodhd" | "nbp" | "fallback" | "unavailable"; asOf: string | null };
-export type FxRatesDetailed = { rates: FxRates; quality: Partial<Record<CurrencyCode, FxRateProvenance>>; fetchedAt: string };
+export type FxRatesDetailed = {
+  rates: FxRates;
+  quality: Partial<Record<CurrencyCode, FxRateProvenance>>;
+  fetchedAt: string;
+  /**
+   * Today's rates only: each currency's rate at the previous session, from the same source as its
+   * current rate, for today's change of a holding in another currency. Missing when unknown.
+   */
+  previousRates?: Partial<FxRates>;
+};
 
 export const fetchFxRatesServerDetailed = async (
   codes: CurrencyCode[] = [],
@@ -2225,6 +2234,10 @@ export const fetchFxRatesServerDetailed = async (
   const eodhdFx = await fetchEodhdFxRatesDetailed(normalizedCodes);
   const missingCodes = normalizedCodes.filter((code) => eodhdFx.rates[code] === undefined);
   Object.assign(rates, eodhdFx.rates);
+  const previousRates: Partial<FxRates> = { PLN: 1 };
+  for (const code of normalizedCodes) {
+    if (eodhdFx.rates[code] !== undefined && eodhdFx.previousRates[code] !== undefined) previousRates[code] = eodhdFx.previousRates[code];
+  }
   for (const code of normalizedCodes) {
     if (code === "PLN") continue;
     if (typeof eodhdFx.rates[code] === "number") {
@@ -2253,8 +2266,20 @@ export const fetchFxRatesServerDetailed = async (
         asOf: rate ? asOf ?? null : null,
       };
     }
+    // The previous NBP table for the rates that came from NBP: a previous close of another source
+    // would turn the gap between two sources into a move of the currency.
+    const fromNbp = missingCodes.filter((code) => code !== "PLN" && rates[code] !== undefined && quality[code]?.asOf);
+    const tableDays = [...new Set(fromNbp.map((code) => quality[code]!.asOf!))];
+    for (const tableDay of tableDays) {
+      const codes = fromNbp.filter((code) => quality[code]!.asOf === tableDay);
+      const previous = await fetchNbpHistoricalFxRates(codes, shiftDateInputValue(tableDay, -1)).catch(() => null);
+      for (const code of codes) {
+        const rate = previous?.rates[code];
+        if (typeof rate === "number" && rate > 0) previousRates[code] = rate;
+      }
+    }
   }
-  return { rates, quality, fetchedAt };
+  return { rates, quality, fetchedAt, previousRates };
 };
 
 export const fetchFxRatesServer = async (

@@ -1,6 +1,6 @@
 import { matchCfdScale, type CfdQuoteSource, type CfdReference } from "@/lib/cfd";
 import type { Candle } from "@/lib/instrument-chart";
-import { YAHOO_UNKNOWN_CURRENCY, fetchYahooDailyHistory, fetchYahooQuote, normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
+import { YAHOO_UNKNOWN_CURRENCY, fetchYahooDailyHistory, fetchYahooIntraday, fetchYahooQuote, normalizeYahooMoneyUnit, type IntradaySpan } from "@/lib/server/yahoo";
 import type { AssetQuote, CurrencyCode, QuoteProvider } from "@/types/portfolio";
 
 const shiftDays = (date: string, days: number) =>
@@ -120,5 +120,28 @@ export const fetchCfdQuoteServer = async (
     priceDate: day,
     marketTimestamp: quote.marketTimestamp,
     previousClose: previousClose === undefined ? undefined : previousClose * (unit?.priceScale ?? 1) * scale,
+  };
+};
+
+/**
+ * A CFD's bars through the day (1D, 7D) from its public source, in the broker's unit: only when the
+ * source fits the holder's trade prices, as for its daily chart. Empty otherwise.
+ */
+export const fetchCfdIntraday = async (
+  source: CfdQuoteSource,
+  references: readonly CfdReference[],
+  span: IntradaySpan,
+  { fetchIntraday = fetchYahooIntraday, fetchHistory = fetchYahooDailyHistory }: { fetchIntraday?: typeof fetchYahooIntraday; fetchHistory?: typeof fetchYahooDailyHistory } = {}
+) => {
+  const scale = await findCfdScale(source, references, fetchHistory);
+  if (scale === null) return { bars: [] };
+  const result = await fetchIntraday({ symbol: source.yahooSymbol, span }).catch(() => null);
+  if (!result?.bars.length) return { bars: [] };
+  const unit = normalizeYahooMoneyUnit(result.currency, YAHOO_UNKNOWN_CURRENCY);
+  if (unit.currency !== source.sourceCurrency) return { bars: [] };
+  const factor = unit.priceScale * scale;
+  return {
+    bars: result.bars.map((bar) => ({ t: bar.t, open: bar.open * factor, high: bar.high * factor, low: bar.low * factor, close: bar.close * factor })),
+    previousClose: result.previousClose === undefined ? undefined : result.previousClose * factor,
   };
 };

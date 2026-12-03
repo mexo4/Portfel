@@ -6,13 +6,14 @@ import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EventTooltipLines, LANE_ROOM, describeDividendDates, maxEventSlots } from "@/components/chart-event-parts";
 import InstrumentCandleChart from "@/components/InstrumentCandleChart";
+import InstrumentIntradayChart, { type IntradayBar } from "@/components/InstrumentIntradayChart";
 import InstrumentSearchPicker from "@/components/InstrumentSearchPicker";
 import { AXIS, BUY, MAX, MIN, PRICE, SELL, eventDots, monthTick, tradeDots } from "@/components/instrument-chart-parts";
 import { usePortfolioWorkspace } from "@/components/PortfolioWorkspaceContext";
 import { useChartAnnouncements } from "@/components/useChartAnnouncements";
 import { setChartStyle, useChartStyle } from "@/components/useChartStyle";
 import { toggleChartEvents, useHiddenChartEvents } from "@/components/useHiddenChartEvents";
-import { fetchInstrumentHistories } from "@/lib/api";
+import { fetchInstrumentHistories, fetchInstrumentIntraday } from "@/lib/api";
 import { formatUnitPrice, getCfdQuoteSource, getForexPair, getQuantityUnit, getRateDigits } from "@/lib/cfd";
 import { findEventSlot, getEspiChartTicker, listChartDividends, niceTicks, placeChartEvents, toEventMarks, type ChartEvent, type EventMark, type EventSlot } from "@/lib/chart-events";
 import { canAccessFeature } from "@/lib/entitlements";
@@ -42,8 +43,13 @@ import { createNumberFormat } from "@/lib/regional-format";
 const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
 const MAX_COMPARED = SERIES.length;
 
-type RangeKey = "6M" | "1Y" | "3Y" | "5Y" | "ALL";
-const RANGE_LABELS: Record<RangeKey, string> = { "6M": "6M", "1Y": "1R", "3Y": "3L", "5Y": "5L", ALL: "Od 1. zakupu" };
+type RangeKey = "1D" | "7D" | "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "ALL";
+const RANGE_LABELS: Record<RangeKey, string> = { "1D": "1D", "7D": "7D", "1M": "1M", "3M": "3M", "6M": "6M", "1Y": "1R", "3Y": "3L", "5Y": "5L", ALL: "Od 1. zakupu" };
+/** The ranges drawn from prices through the day rather than from daily closes. */
+const INTRADAY_RANGES = new Set<RangeKey>(["1D", "7D"]);
+const isIntradayRange = (range: RangeKey): range is "1D" | "7D" => INTRADAY_RANGES.has(range);
+/** The ranges a comparison of several instruments offers: it compares daily closes. */
+const DAILY_RANGES: RangeKey[] = ["1M", "3M", "6M", "1Y", "3Y", "5Y", "ALL"];
 
 const quantityFormatter = createNumberFormat({ maximumFractionDigits: 6 });
 const percentFormatter = createNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -83,6 +89,10 @@ const fetchStartFor = (instrument: ChartInstrument) => {
 const rangeStart = (range: RangeKey, firstTradeDate: string) => {
   const today = todayIso();
   switch (range) {
+    case "1D":
+    case "7D": return shiftIso(today, { days: -7 });
+    case "1M": return shiftIso(today, { months: -1 });
+    case "3M": return shiftIso(today, { months: -3 });
     case "6M": return shiftIso(today, { months: -6 });
     case "1Y": return shiftIso(today, { months: -12 });
     case "3Y": return shiftIso(today, { months: -36 });
@@ -134,10 +144,10 @@ const loadHistory = (instrument: ChartInstrument, startDate = fetchStartFor(inst
   return request;
 };
 
-function RangePicker({ value, onChange, label }: { value: RangeKey; onChange: (value: RangeKey) => void; label: string }) {
+function RangePicker({ value, onChange, label, ranges = Object.keys(RANGE_LABELS) as RangeKey[] }: { value: RangeKey; onChange: (value: RangeKey) => void; label: string; ranges?: RangeKey[] }) {
   return (
     <div className="risk-period-selector" role="group" aria-label={label}>
-      {(Object.keys(RANGE_LABELS) as RangeKey[]).map((item) => (
+      {ranges.map((item) => (
         <button key={item} type="button" className={value === item ? "is-active" : ""} aria-pressed={value === item} onClick={() => onChange(item)}>{RANGE_LABELS[item]}</button>
       ))}
     </div>
@@ -215,7 +225,40 @@ export function useInstrumentChartData(instrument: ChartInstrument | undefined, 
     [announcements, dividends, hidden]
   );
 
-  return { current, timeline, points, candles, rows, extremes, lastDate, markers, tradesByDate, events, dividends, announcements, espi, hidden };
+  const intraday = useIntradayData(instrument, range);
+
+  return { current, timeline, points, candles, rows, extremes, lastDate, markers, tradesByDate, events, dividends, announcements, espi, hidden, range, intraday };
+}
+
+type IntradayState = { status: "loading" | "ok" | "error"; bars: IntradayBar[]; previousClose?: number };
+const intradayCache = new Map<string, { at: number; request: Promise<{ bars: IntradayBar[]; previousClose?: number }> }>();
+/** Bars of the day are asked again after two minutes, as the server refreshes them. */
+const INTRADAY_CACHE_MS = 120_000;
+
+/** Prices through the day for the 1D and 7D ranges; nothing is asked for the longer ones. */
+function useIntradayData(instrument: ChartInstrument | undefined, range: RangeKey): IntradayState | null {
+  const [state, setState] = useState<{ key: string; value: IntradayState } | null>(null);
+  const key = instrument && isIntradayRange(range) ? `${instrument.key}|${range}|${(instrument.cfdReferences ?? []).map((item) => `${item.date}@${item.price}`).join(",")}` : null;
+  useEffect(() => {
+    if (!key || !instrument || !isIntradayRange(range)) return;
+    let cancelled = false;
+    const cached = intradayCache.get(key);
+    const entry = cached && Date.now() - cached.at < INTRADAY_CACHE_MS ? cached : {
+      at: Date.now(),
+      request: fetchInstrumentIntraday({
+        span: range,
+        instrument: { key: instrument.key, symbol: instrument.symbol, kind: instrument.kind, marketCurrency: instrument.marketCurrency, provider: instrument.provider, providerId: instrument.providerId, priceScale: instrument.priceScale, isCfd: instrument.isCfd, cfdReferences: instrument.cfdReferences },
+      }),
+    };
+    intradayCache.set(key, entry);
+    entry.request.catch(() => intradayCache.delete(key));
+    entry.request
+      .then((result) => { if (!cancelled) setState({ key, value: { status: "ok", bars: result.bars, previousClose: result.previousClose } }); })
+      .catch(() => { if (!cancelled) setState({ key, value: { status: "error", bars: [] } }); });
+    return () => { cancelled = true; };
+  }, [instrument, key, range]);
+  if (!key) return null;
+  return state?.key === key ? state.value : { status: "loading", bars: [] };
 }
 
 type ChartData = ReturnType<typeof useInstrumentChartData>;
@@ -246,7 +289,7 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
   const isNarrow = useNarrowScreen();
   const style = useChartStyle();
   const [width, setWidth] = useState(0);
-  const { current, points, candles, rows, extremes, lastDate, markers, tradesByDate, timeline, events } = data;
+  const { current, points, candles, rows, extremes, lastDate, markers, tradesByDate, timeline, events, intraday, range } = data;
   const placement = useMemo(() => placeChartEvents(points.map((point) => point.date), events, maxEventSlots(width, isNarrow)), [events, isNarrow, points, width]);
   const eventMarks = useMemo(() => {
     const toMarks = (kind: ChartEvent["kind"]): LineEventMark[] => toEventMarks(placement.slots, kind).map((mark) => ({ ...mark, t: toTime(mark.session), date: mark.session }));
@@ -266,6 +309,14 @@ export function InstrumentPriceChartBody({ instrument, data, height }: { instrum
   const lastPrice = extremes?.last.close ?? null;
   const buys = timeline?.trades.filter((trade) => trade.side === "buy").length ?? 0;
   const sells = (timeline?.trades.length ?? 0) - buys;
+  if (intraday && isIntradayRange(range)) {
+    if (intraday.status === "loading") return <p className="empty-row mt-4">Wczytywanie notowań z dnia…</p>;
+    if (intraday.bars.length < 2) {
+      return <p className="empty-row mt-4">{intraday.status === "error" ? "Nie udało się pobrać notowań z dnia." : "Brak notowań z dnia dla tego waloru. Wybierz dłuższy zakres."}</p>;
+    }
+    const label = `Kurs ${instrument.name} ${range === "1D" ? "w ostatniej sesji" : "w ostatnich 7 dniach"}. Transakcje i wydarzenia widać na zakresach od 1M.`;
+    return <InstrumentIntradayChart bars={intraday.bars} previousClose={range === "1D" ? intraday.previousClose : undefined} span={range} style={style} formatPrice={formatPrice} formatAxis={formatAxis} height={height} isNarrow={isNarrow} ariaLabel={label} />;
+  }
   if (!current) return <p className="empty-row mt-4">Wczytywanie notowań…</p>;
   if (current.error || points.length === 0) {
     const source = instrument.isCfd ? getCfdQuoteSource({ instrumentType: "CFD", symbol: instrument.symbol, marketCurrency: instrument.marketCurrency }) : null;
@@ -333,8 +384,26 @@ function EventLegendToggle({ kind, isShown, label }: { kind: ChartEvent["kind"];
 }
 
 export function InstrumentChartLegend({ data }: { data: ChartData }) {
-  const showCandles = useChartStyle() === "candle" && data.candles.length > 1;
+  const style = useChartStyle();
+  const showCandles = style === "candle" && data.candles.length > 1;
   const { dividends, announcements, espi, hidden } = data;
+  // The chart of the day has no trades or events on it: its legend names only what it draws.
+  if (data.intraday) {
+    return (
+      <ul className="instrument-legend" aria-label="Legenda">
+        {style === "candle" ? (
+          <>
+            <li><i className="is-candle" />Wzrost</li>
+            <li><i className="is-candle is-down" />Spadek</li>
+          </>
+        ) : <li><i className="is-line" style={{ background: PRICE }} />Kurs</li>}
+        {data.range === "1D" ? <li><i className="is-dash" style={{ borderColor: "#8b95a3" }} />Wczorajsze zamknięcie</li> : null}
+        <li><i className="is-line" style={{ background: MAX }} />Maksimum</li>
+        <li><i className="is-line" style={{ background: MIN }} />Minimum</li>
+        <li>Transakcje i wydarzenia: zakresy od 1M</li>
+      </ul>
+    );
+  }
   return (
     <ul className="instrument-legend" aria-label="Legenda">
       {showCandles ? (
@@ -605,7 +674,7 @@ function InstrumentComparison({ instruments: held }: { instruments: ChartInstrum
           <p className="eyebrow">Porównanie walorów</p>
           <h2 className="section-title">Zmiana kursu na wspólnym wykresie</h2>
         </div>
-        <RangePicker value={range} onChange={setRange} label="Zakres porównania" />
+        <RangePicker value={range} onChange={setRange} label="Zakres porównania" ranges={DAILY_RANGES} />
       </div>
 
       <InstrumentSearchPicker onPick={addFound} />

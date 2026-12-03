@@ -51,7 +51,14 @@ export type PortfolioAssetGroup = {
   /** Every lot has both a quote and known FX conversions for base-currency P/L. */
   hasBaseValuation: boolean;
   hasDailyChange: boolean;
+  /** Today's change of a held position's value in the portfolio currency (a CFD's or a short's: its price move). */
   dailyChangePercent?: number;
+  /** Today's move of the price in its own currency. */
+  priceChangePercent?: number;
+  /** Price currency → portfolio currency now (1 when they are the same). */
+  conversionRate?: number;
+  /** Today's move of that conversion rate, in percent (0 when the previous rate is not known). */
+  fxChangePercent?: number;
   /** Today's position-value movement in the selected portfolio currency. */
   dailyChangeBase?: number;
   totalInvestedPln: number;
@@ -102,6 +109,10 @@ export const createPortfolioEngineCache = (): PortfolioEngineCache => {
 
 const hasPositiveNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
+
+/** Only the usable rates of a partial table, so a missing or broken one falls back to today's. */
+const withPositiveRates = (rates: Partial<FxRates>) =>
+  Object.fromEntries(Object.entries(rates).filter(([, rate]) => hasPositiveNumber(rate))) as FxRates;
 
 const getRateToPln = (currency: CurrencyCode, fxRates: FxRates) => {
   if (currency === BASE_CURRENCY) {
@@ -329,10 +340,16 @@ export const getAssetValuation = (
   };
 };
 
+/**
+ * `previousFxRates`: the currencies' rates at the previous session. With them today's change is the
+ * change of the position's value in the portfolio currency, the currency's move included (a fund up
+ * 5% in dollars while the dollar fell 25% lost money in złoty); without them only the price moves.
+ */
 export const getGroupedPortfolioAssets = (
   assets: PortfolioAsset[],
   fxRates: FxRates,
-  baseCurrency: CurrencyCode = BASE_CURRENCY
+  baseCurrency: CurrencyCode = BASE_CURRENCY,
+  previousFxRates?: Partial<FxRates>
 ): PortfolioAssetGroup[] => {
   const groups = new Map<string, PortfolioAsset[]>();
 
@@ -386,7 +403,7 @@ export const getGroupedPortfolioAssets = (
             8
           )
         : undefined;
-    const dailyChangePercent =
+    const priceChangePercent =
       weightedLatestUnitPrice !== undefined && previousClose !== undefined && previousClose > 0
         ? round(((weightedLatestUnitPrice - previousClose) / previousClose) * 100, 2)
         : undefined;
@@ -395,18 +412,40 @@ export const getGroupedPortfolioAssets = (
       baseCurrency,
       fxRates
     );
+    // A currency without a known previous rate keeps today's: it adds no move of its own.
+    const previousConversionRate = previousFxRates
+      ? getCurrencyConversionRate(representativeLot.marketCurrency, baseCurrency, { ...fxRates, ...withPositiveRates(previousFxRates) })
+      : dailyChangeConversionRate;
+    const fxChangePercent = dailyChangeConversionRate > 0 && previousConversionRate > 0
+      ? round((dailyChangeConversionRate / previousConversionRate - 1) * 100, 4)
+      : undefined;
+    const isNonCashGroup = representativeLot.instrumentType === "CFD" || positionDirection === "SHORT";
+    const size = quantity * contractMultiplier;
+    // A CFD or a short adds its marked result to the portfolio, so its change is the change of that result.
+    const entryValueQuote = isNonCashGroup
+      ? sortedLots.reduce((total, lot) => total + lot.purchasePrice * lot.quantity * contractMultiplier, 0)
+      : 0;
+    const direction = positionDirection === "SHORT" ? -1 : 1;
     const dailyChangeBase =
       weightedLatestUnitPrice !== undefined &&
       previousClose !== undefined &&
-      dailyChangeConversionRate > 0
+      dailyChangeConversionRate > 0 &&
+      previousConversionRate > 0
         ? round(
-            (weightedLatestUnitPrice - previousClose) *
-              quantity *
-              contractMultiplier *
-              dailyChangeConversionRate *
-              (positionDirection === "SHORT" ? -1 : 1)
+            isNonCashGroup
+              ? direction * ((weightedLatestUnitPrice * size - entryValueQuote) * dailyChangeConversionRate -
+                (previousClose * size - entryValueQuote) * previousConversionRate)
+              : weightedLatestUnitPrice * size * dailyChangeConversionRate - previousClose * size * previousConversionRate
           )
         : undefined;
+    // A held position moves with its value in the portfolio currency; a CFD's or a short's percent stays
+    // the price's move, as brokers show it.
+    const dailyChangePercent =
+      priceChangePercent === undefined
+        ? undefined
+        : isNonCashGroup || !(previousConversionRate > 0) || !(dailyChangeConversionRate > 0)
+          ? priceChangePercent
+          : round(((weightedLatestUnitPrice! * dailyChangeConversionRate) / (previousClose! * previousConversionRate) - 1) * 100, 2);
     const purchaseCurrencies = new Set(sortedLots.map(getAssetPurchasePriceCurrency));
     const averagePurchasePriceCurrency =
       purchaseCurrencies.size === 1
@@ -492,6 +531,9 @@ export const getGroupedPortfolioAssets = (
       hasBaseValuation,
       hasDailyChange: dailyChangePercent !== undefined,
       dailyChangePercent,
+      priceChangePercent,
+      conversionRate: dailyChangeConversionRate > 0 ? round(dailyChangeConversionRate, 8) : undefined,
+      fxChangePercent,
       dailyChangeBase,
       totalInvestedPln,
       totalValuePln,
@@ -675,10 +717,11 @@ export const aggregatePortfolioSummaries = (
 export const getAllPortfolioScopedGroups = (
   portfolios: InvestmentPortfolio[],
   fxRates: FxRates,
-  displayCurrency: CurrencyCode
+  displayCurrency: CurrencyCode,
+  previousFxRates?: Partial<FxRates>
 ) =>
   portfolios.flatMap((portfolio) =>
-    getGroupedPortfolioAssets(portfolio.assets, fxRates, displayCurrency).map((group) => ({
+    getGroupedPortfolioAssets(portfolio.assets, fxRates, displayCurrency, previousFxRates).map((group) => ({
       ...group,
       key: `${portfolio.id}:${group.key}`,
       portfolioId: portfolio.id,

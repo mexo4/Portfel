@@ -1819,8 +1819,8 @@ type GlobalGeneralMeetingReportRow = {
 };
 
 /** The issuer's active report rows, read for the publication policy's change-notice check and for approvals. */
-export const getKnownReportRows = async (instrumentId: string): Promise<KnownReportRow[]> =>
-  (await query<{ event_identity: string; event_date: string; status: string }>(
+export const getKnownReportRows = async (instrumentId: string, run: DatabaseTransaction["query"] = query): Promise<KnownReportRow[]> =>
+  (await run<{ event_identity: string; event_date: string; status: string }>(
     `SELECT event_identity, event_date, status FROM corporate_events
      WHERE instrument_id = $1 AND active = TRUE
        AND event_type IN ('QUARTERLY_REPORT', 'HALF_YEAR_REPORT', 'ANNUAL_REPORT')`,
@@ -1828,8 +1828,8 @@ export const getKnownReportRows = async (instrumentId: string): Promise<KnownRep
   )).map((row) => ({ identity: row.event_identity, date: row.event_date, status: row.status }));
 
 /** The administrator's decisions about one notice (see src/lib/report-date-approvals.ts), oldest first. */
-export const getReportDateApprovals = async (reportId: string): Promise<StoredReportApproval[]> =>
-  (await query<{
+export const getReportDateApprovals = async (reportId: string, run: DatabaseTransaction["query"] = query): Promise<StoredReportApproval[]> =>
+  (await run<{
     action: StoredReportApproval["action"]; event_type: StoredReportApproval["eventType"]; fiscal_period: string | null;
     fiscal_year_label: string | null; event_date: string | null; approved_by: string; approved_at: string;
   }>(
@@ -2074,6 +2074,9 @@ export const synchronizeGlobalReportSchedules = ({ force = false, refreshSource 
             "SELECT pg_advisory_xact_lock(hashtext($1)) AS locked",
             [`corporate-events:${instrument.canonical_key}`]
           );
+          // An administrator may have decided about this notice while it was being read. The approval writes the
+          // calendar itself under this lock, so the older reading is dropped instead of undoing it.
+          if (JSON.stringify(await getReportDateApprovals(report.id, transaction.query)) !== JSON.stringify(approvals)) return null;
           const oldProjections = await transaction.query<StoredReportProjection>(
             `SELECT event.id, event.event_type, event.event_identity, event.event_date,
                     ARRAY_AGG(DISTINCT provenance.source_url) AS source_urls
@@ -2222,6 +2225,7 @@ export const synchronizeGlobalReportSchedules = ({ force = false, refreshSource 
           );
           return { upsert, changed: upsert.changed > 0 || retired > 0 };
         });
+        if (!result) continue;
         reviewed += result.upsert.reviewReasons.length;
         created += result.upsert.created;
         duplicates += result.upsert.duplicates;

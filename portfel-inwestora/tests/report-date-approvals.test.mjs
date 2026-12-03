@@ -181,6 +181,10 @@ test("the integrity check only reads decisions; writing them is the approval mod
   const approvals = read("../src/lib/server/report-date-approvals.ts");
   // One advisory lock per issuer, the same one the projection takes, around every write.
   assert.match(approvals, /pg_advisory_xact_lock\(hashtext\(\$1\)\) AS locked", \[`corporate-events:\$\{instrument\.canonical_key\}`\]/);
-  assert.match(approvals, /export const publishReportDates/);
-  assert.match(approvals, /export const confirmReportCalendar/);
+  assert.match(approvals, /export const publishReportDates[\s\S]*?await lockIssuer\(transaction, instrument\);/);
+  assert.match(approvals, /export const confirmReportCalendar[\s\S]*?await lockIssuer\(transaction, toInstrument\(notice\)\);/);
+  // A projection that started before a decision was stored drops its reading once it holds the lock.
+  const service = read("../src/lib/server/corporate-events.ts");
+  assert.match(service, /getReportDateApprovals\(report\.id, transaction\.query\)\) !== JSON\.stringify\(approvals\)\) return null;/);
+  assert.match(service, /if \(!result\) continue;/);
 });

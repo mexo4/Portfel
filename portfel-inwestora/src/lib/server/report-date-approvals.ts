@@ -17,7 +17,7 @@ import {
   upsertParsedEvents,
   type CanonicalInstrument,
 } from "@/lib/server/corporate-events";
-import { query, withTransaction } from "@/lib/server/db";
+import { query, withTransaction, type DatabaseTransaction } from "@/lib/server/db";
 import { invalidatePublicGpwEventsCache } from "@/lib/server/public-gpw-cache";
 
 /*
@@ -70,6 +70,10 @@ const toInstrument = (notice: NoticeRow): CanonicalInstrument => ({
   id: notice.issuer_id, canonical_key: notice.canonical_key, ticker: notice.ticker, company_name: notice.company_name,
   isin: notice.isin, last_checked_at: notice.last_checked_at, last_source_status: notice.last_source_status,
 });
+
+/** The issuer's advisory lock, the one the calendar's projection takes for it. */
+const lockIssuer = (transaction: DatabaseTransaction, instrument: CanonicalInstrument) =>
+  transaction.query<{ locked: number }>("SELECT pg_advisory_xact_lock(hashtext($1)) AS locked", [`corporate-events:${instrument.canonical_key}`]);
 
 /** What the window shows: the notice, how the parser reads it, the issuer's rows, the decisions so far. */
 export const getReportApprovalDraft = async (sourceUrl: string): Promise<ReportApprovalDraft> => {
@@ -139,10 +143,8 @@ export const publishReportDates = async ({ sourceUrl, adminId, reports, replaceR
   const instrument = toInstrument(notice);
   const now = new Date().toISOString();
   const retired = await withTransaction(async (transaction) => {
-    await transaction.query<{ locked: number }>(
-      "SELECT pg_advisory_xact_lock(hashtext($1)) AS locked", [`corporate-events:${instrument.canonical_key}`]
-    );
-    const knownRows = await getKnownReportRows(instrument.id);
+    await lockIssuer(transaction, instrument);
+    const knownRows = await getKnownReportRows(instrument.id, transaction.query);
     await upsertParsedEvents(transaction, instrument, {
       events: approved.map((report) => buildApprovedEvent(report, knownRows)),
       source: { sourceType: "ISSUER_CURRENT_REPORT", sourceUrl: notice.source_url, sourcePublishedAt: notice.published_at,
@@ -212,6 +214,7 @@ export const confirmReportCalendar = async ({ sourceUrl, adminId }: { sourceUrl:
   const notice = await loadNotice(sourceUrl);
   const now = new Date().toISOString();
   await withTransaction(async (transaction) => {
+    await lockIssuer(transaction, toInstrument(notice));
     await transaction.execute("DELETE FROM report_date_approvals WHERE espi_report_id = $1", [notice.id]);
     await transaction.execute(
       `INSERT INTO report_date_approvals (id, espi_report_id, action, approved_by, approved_at)

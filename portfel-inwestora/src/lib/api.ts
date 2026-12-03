@@ -1250,6 +1250,20 @@ export const fetchInstrumentHistories = async ({
     body: JSON.stringify({ instruments, startDate }),
   });
 
+export type IntradayBarResponse = { t: number; open: number; high: number; low: number; close: number };
+
+/** Prices through the day of one instrument for the 1D and 7D chart ranges. */
+export const fetchInstrumentIntraday = async ({ instrument, span, signal }: {
+  instrument: InstrumentHistoryRequestItem;
+  span: "1D" | "7D";
+  signal?: AbortSignal;
+}) =>
+  requestJson<{ bars: IntradayBarResponse[]; previousClose?: number }>("/api/instrument-intraday", {
+    method: "POST",
+    signal,
+    body: JSON.stringify({ instrument, span }),
+  });
+
 export const fetchPoloniaRates = async (signal?: AbortSignal) =>
   requestJson<{
     rates: RiskFreeRatePoint[];

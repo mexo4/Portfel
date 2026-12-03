@@ -737,6 +737,59 @@ export type YahooDailyHistory = {
   name?: string;
 };
 
+export type IntradaySpan = "1D" | "7D";
+
+export type YahooIntraday = {
+  /** Bars in time order; `t` is the bar's start in milliseconds (UTC). */
+  bars: Array<{ t: number; open: number; high: number; low: number; close: number }>;
+  /** 1D only: the close of the session before the one drawn. */
+  previousClose?: number;
+  currency?: string;
+  instrumentType?: string;
+  name?: string;
+};
+
+/**
+ * Prices through the day for the short chart ranges: the latest session in five-minute bars (1D),
+ * or the last seven days in half-hour bars (7D). `null` means the request failed.
+ */
+export const fetchYahooIntraday = async ({ symbol, span, now = Date.now() }: { symbol: string; span: IntradaySpan; now?: number }): Promise<YahooIntraday | null> => {
+  const period2 = Math.floor(now / 1_000);
+  const query = span === "1D"
+    ? "range=1d&interval=5m"
+    : `period1=${period2 - 7 * 86_400}&period2=${period2}&interval=30m`;
+  const payload = await safeFetchJson<YahooChartResponse>(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${query}&includePrePost=false`,
+    YAHOO_HISTORY_TIMEOUT_MS
+  );
+  const result = payload?.chart?.result?.[0];
+  if (!result) return null;
+  const quote = result.indicators?.quote?.[0];
+  const positive = (value: number | null | undefined) =>
+    typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+  const bars = (result.timestamp ?? []).flatMap((timestamp, index) => {
+    const close = positive(quote?.close?.[index]);
+    if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || close === null) return [];
+    const open = positive(quote?.open?.[index]) ?? close;
+    return [{
+      t: timestamp * 1_000,
+      open,
+      high: Math.max(positive(quote?.high?.[index]) ?? close, open, close),
+      low: Math.min(positive(quote?.low?.[index]) ?? close, open, close),
+      close,
+    }];
+  });
+  // With range=1d the chart's previous close is the session before the one drawn; a longer range's is not.
+  const previousClose = span === "1D" ? positive(result.meta?.chartPreviousClose) ?? positive(result.meta?.previousClose) ?? undefined : undefined;
+  return {
+    bars,
+    previousClose,
+    currency: result.meta?.currency,
+    instrumentType: result.meta?.instrumentType,
+    name: result.meta?.longName?.trim() || result.meta?.shortName?.trim() || undefined,
+  };
+};
+
 /**
  * Daily closes for one Yahoo symbol. It deliberately returns the raw `close`,
  * not `adjclose`: Stooq, the other benchmark source, is not dividend-adjusted.

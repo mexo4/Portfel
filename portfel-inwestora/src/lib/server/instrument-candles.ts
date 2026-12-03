@@ -1,6 +1,7 @@
 import type { Candle } from "@/lib/instrument-chart";
 import { getCachedOrFetchHistoryRange, resolveHistoryDefinition, toYahooStockSymbol } from "@/lib/server/portfolio-history";
-import { fetchYahooDailyHistory, normalizeYahooMoneyUnit } from "@/lib/server/yahoo";
+import { createTtlMemo } from "@/lib/server/ttl-memo";
+import { fetchYahooDailyHistory, fetchYahooIntraday, normalizeYahooMoneyUnit, type IntradaySpan } from "@/lib/server/yahoo";
 import { isConfirmedYahooCrypto, toYahooCryptoSymbol, toYahooSymbolFromEodhdProviderId } from "@/lib/server/yahoo-backup";
 import { round, uniqueBy } from "@/lib/utils";
 import type { AssetKind, CurrencyCode, QuoteProvider } from "@/types/portfolio";
@@ -87,4 +88,58 @@ export const fetchInstrumentCandles = async (
   } catch {
     return [];
   }
+};
+
+export type IntradayBar = { t: number; open: number; high: number; low: number; close: number };
+export type InstrumentIntraday = { bars: IntradayBar[]; previousClose?: number };
+
+/** A day's bars change every few minutes; a week's every half hour. */
+const intradayMemo = createTtlMemo<InstrumentIntraday>({ ttlMs: 2 * 60_000, maxEntries: 400 });
+
+type IntradaySource = { yahooSymbols: string[]; currency: CurrencyCode; priceScale?: number; requireCrypto?: { symbol: string; providerId?: string } };
+
+/**
+ * Bars through the day for the 1D and 7D ranges, under the same rules as the daily candles: only in
+ * the holding's own quote currency, and for a coin only when Yahoo confirms it. No bars rather than
+ * another instrument's.
+ */
+export const fetchInstrumentIntraday = async (
+  source: IntradaySource,
+  span: IntradaySpan,
+  { fetchIntraday = fetchYahooIntraday }: { fetchIntraday?: typeof fetchYahooIntraday } = {}
+): Promise<InstrumentIntraday> => {
+  for (const yahooSymbol of source.yahooSymbols) {
+    const key = `${yahooSymbol}|${source.currency}|${source.priceScale ?? 1}|${span}|${source.requireCrypto ? "crypto" : "-"}`;
+    const cachedBars = intradayMemo.get(key);
+    if (cachedBars) return cachedBars;
+    const result = await fetchIntraday({ symbol: yahooSymbol, span }).catch(() => null);
+    if (!result?.bars.length || !result.currency) continue;
+    const unit = normalizeYahooMoneyUnit(result.currency, source.currency);
+    if (unit.currency !== source.currency) continue;
+    if (source.requireCrypto && (
+      result.instrumentType?.trim().toUpperCase() !== "CRYPTOCURRENCY" ||
+      !isConfirmedYahooCrypto({ symbol: source.requireCrypto.symbol, providerId: source.requireCrypto.providerId, yahooName: result.name })
+    )) continue;
+    const scale = unit.priceScale !== 1 ? unit.priceScale : source.priceScale ?? 1;
+    const scaled: InstrumentIntraday = {
+      bars: result.bars.map((bar) => ({ t: bar.t, open: round(bar.open * scale, 8), high: round(bar.high * scale, 8), low: round(bar.low * scale, 8), close: round(bar.close * scale, 8) })),
+      previousClose: result.previousClose === undefined ? undefined : round(result.previousClose * scale, 8),
+    };
+    intradayMemo.set(key, scaled);
+    return scaled;
+  }
+  return { bars: [] };
+};
+
+/** Where a share, a fund or a coin is asked for through the day; null for anything else. */
+export const getIntradaySource = (definition: CandleDefinition): IntradaySource | null => {
+  const { resolved, symbols } = getYahooCandleSymbols(definition);
+  if (resolved.kind === "crypto") {
+    const coinSymbol = toYahooCryptoSymbol(resolved.symbol);
+    return coinSymbol && resolved.marketCurrency === "USD"
+      ? { yahooSymbols: [coinSymbol], currency: "USD", requireCrypto: { symbol: resolved.symbol, providerId: resolved.providerId } }
+      : null;
+  }
+  if (resolved.kind !== "stock" && resolved.kind !== "etf") return null;
+  return symbols.length > 0 ? { yahooSymbols: symbols, currency: resolved.marketCurrency, priceScale: resolved.priceScale } : null;
 };
